@@ -5,18 +5,59 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { DEFAULT_CARS } from './seedData.mjs';
 import { createStore } from './storage.mjs';
+import {
+  IS_PROD,
+  validateEnv,
+  securityHeaders,
+  logSecurity,
+  getSecurityEvents,
+  isProbePath,
+  RateLimiter,
+  hashPassword,
+  verifyPassword,
+  needsRehash,
+  checkPasswordStrength,
+  safeEqual,
+  hmac,
+  cleanStr,
+  validateCar,
+  validateCarList,
+  validateNameList,
+  validateBookingRequest,
+  CAR_ID_RE,
+} from './security.mjs';
+
+// Vérifie les variables d'environnement avant tout (bloque le démarrage en production si invalide)
+validateEnv();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const DATA_DIR = path.join(__dirname, 'data');
 const DIST_DIR = path.join(__dirname, '..', 'dist');
-const PORT = process.env.PORT || 3001;
-const IS_PROD = process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER);
+const PORT = Number(process.env.PORT) || 3001;
 const HOST = process.env.HOST || (IS_PROD ? '0.0.0.0' : '127.0.0.1');
 // Derrière un hébergeur (Render…), l'IP du visiteur arrive dans les en-têtes du proxy
 const TRUST_PROXY = process.env.TRUST_PROXY ? process.env.TRUST_PROXY === '1' : IS_PROD;
+const MAX_BODY_BYTES = 100 * 1024;
+
+// Cookies de session : préfixe __Host- en production (oblige Secure + Path=/ + pas de Domain)
+const SESSION_COOKIE = IS_PROD ? '__Host-bw_admin_session' : 'bw_admin_session';
+const CSRF_COOKIE = IS_PROD ? '__Host-bw_csrf' : 'bw_csrf';
 const COOKIE_SECURE = IS_PROD ? '; Secure' : '';
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 h
+const REMEMBER_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 jours
+
+// Origines autorisées à appeler l'API (CORS fermé + vérification CSRF)
+const ALLOWED_ORIGINS = new Set(
+  [
+    ...(process.env.ALLOWED_ORIGINS || '').split(','),
+    process.env.RENDER_EXTERNAL_URL || '',
+    ...(IS_PROD ? [] : ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:3001', 'http://127.0.0.1:3001']),
+  ]
+    .map((s) => s.trim().replace(/\/$/, ''))
+    .filter(Boolean)
+);
 
 const DEFAULT_CATEGORIES = [
   'Sport & Supercars',
@@ -48,27 +89,18 @@ function persist(key, value) {
   return run;
 }
 
-// --- Password & Crypto Helpers ---
-function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
-  const derivedKey = crypto.scryptSync(password, salt, 64).toString('hex');
-  return { salt, hash: derivedKey };
-}
-
-function verifyPassword(password, salt, expectedHash) {
-  const derivedKey = crypto.scryptSync(password, salt, 64);
-  const expectedBuf = Buffer.from(expectedHash, 'hex');
-  if (derivedKey.length !== expectedBuf.length) return false;
-  return crypto.timingSafeEqual(derivedKey, expectedBuf);
-}
-
-function buildAdminFromEnv() {
+async function buildAdminFromEnv() {
   const initialPassword = process.env.ADMIN_PASSWORD || 'admin2026';
   const initialEmail = process.env.ADMIN_EMAIL || 'admin@bw.com';
-  const { salt, hash } = hashPassword(initialPassword);
+  if (!process.env.ADMIN_PASSWORD) {
+    console.warn('⚠️  Compte admin local par défaut (admin@bw.com / admin2026) : à n’utiliser qu’en développement.');
+  }
+  const { salt, hash, kdf } = await hashPassword(initialPassword);
   return {
     email: initialEmail.trim().toLowerCase(),
     salt,
     passwordHash: hash,
+    kdf,
     sessionSecret: crypto.randomBytes(32).toString('hex'),
   };
 }
@@ -80,14 +112,15 @@ async function initAdmin() {
     if (IS_PROD && !process.env.ADMIN_PASSWORD) {
       throw new Error('ADMIN_PASSWORD doit être défini en production (pas de mot de passe admin par défaut en ligne).');
     }
-    admin = buildAdminFromEnv();
+    admin = await buildAdminFromEnv();
     await store.set('admin', admin);
     console.log(reset ? '🔑 Compte admin réinitialisé depuis ADMIN_EMAIL / ADMIN_PASSWORD.' : '🔑 Compte admin créé.');
+    if (reset) logSecurity('admin_reset_from_env', { ip: 'server', severity: 'warn' });
   }
   adminCache = admin;
 }
 
-function loadOrInitAdmin() {
+function loadAdmin() {
   return structuredClone(adminCache);
 }
 
@@ -161,65 +194,92 @@ function saveDb(db) {
   return persist('db', db);
 }
 
-// --- Session Cookie Helpers (HMAC-SHA256 + HttpOnly) ---
+// --- Sessions admin : jeton signé HMAC-SHA256 dans un cookie HttpOnly + SameSite=Strict ---
+// La déconnexion change le secret de session : tous les jetons émis avant deviennent invalides.
 function createSessionToken(email, secret, ttlMs) {
   const payload = JSON.stringify({
     email,
+    iat: Date.now(),
     exp: Date.now() + ttlMs,
-    nonce: crypto.randomBytes(8).toString('hex'),
+    nonce: crypto.randomBytes(16).toString('hex'),
   });
   const payloadB64 = Buffer.from(payload).toString('base64url');
-  const sig = crypto.createHmac('sha256', secret).update(payloadB64).digest('base64url');
-  return `${payloadB64}.${sig}`;
+  return `${payloadB64}.${hmac(secret, payloadB64)}`;
 }
 
 function verifySessionToken(token, secret) {
-  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
-  const [payloadB64, sig] = token.split('.');
-  const expectedSig = crypto.createHmac('sha256', secret).update(payloadB64).digest('base64url');
-  const sigBuf = Buffer.from(sig);
-  const expectedBuf = Buffer.from(expectedSig);
-  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
-    return null;
-  }
+  if (!token || typeof token !== 'string' || token.length > 1000) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payloadB64, sig] = parts;
+  if (!safeEqual(sig, hmac(secret, payloadB64))) return null;
   try {
     const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
-    if (!parsed.exp || Date.now() > parsed.exp) return null;
+    if (!parsed.exp || Date.now() > parsed.exp || !parsed.nonce) return null;
     return parsed;
   } catch {
     return null;
   }
 }
 
+// Jeton CSRF lié à la session (cookie lisible par le site, renvoyé dans l'en-tête X-CSRF-Token)
+function csrfFor(session, secret) {
+  return hmac(secret, `csrf:${session.nonce}`);
+}
+
+function sessionCookies(admin, ttlMs, persistent) {
+  const token = createSessionToken(admin.email, admin.sessionSecret, ttlMs);
+  const session = verifySessionToken(token, admin.sessionSecret);
+  const maxAge = persistent ? `; Max-Age=${Math.floor(ttlMs / 1000)}` : '';
+  return [
+    `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/${maxAge}${COOKIE_SECURE}`,
+    `${CSRF_COOKIE}=${csrfFor(session, admin.sessionSecret)}; SameSite=Strict; Path=/${maxAge}${COOKIE_SECURE}`,
+  ];
+}
+
+const CLEAR_COOKIES = [
+  `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${COOKIE_SECURE}`,
+  `${CSRF_COOKIE}=; SameSite=Strict; Path=/; Max-Age=0${COOKIE_SECURE}`,
+];
+
 function parseCookies(req) {
-  const header = req.headers.cookie || '';
+  const header = String(req.headers.cookie || '').slice(0, 8192);
   const cookies = {};
-  header.split(';').forEach((part) => {
+  for (const part of header.split(';')) {
     const idx = part.indexOf('=');
-    if (idx > -1) {
-      const k = part.slice(0, idx).trim();
-      const v = decodeURIComponent(part.slice(idx + 1).trim());
-      cookies[k] = v;
+    if (idx < 0) continue;
+    const k = part.slice(0, idx).trim();
+    let v = part.slice(idx + 1).trim();
+    try {
+      v = decodeURIComponent(v);
+    } catch {
+      /* valeur mal encodée : ignorée telle quelle */
     }
-  });
+    cookies[k] = v;
+  }
   return cookies;
 }
 
-function getAuthenticatedAdmin(req) {
-  const admin = loadOrInitAdmin();
-  const cookies = parseCookies(req);
-  const token = cookies.bw_admin_session;
-  const session = verifySessionToken(token, admin.sessionSecret);
-  if (!session) return null;
-  return { email: session.email };
+function getAdminSession(req) {
+  const admin = adminCache;
+  const session = verifySessionToken(parseCookies(req)[SESSION_COOKIE], admin.sessionSecret);
+  if (!session || session.email !== admin.email) return null;
+  return session;
 }
 
+function hasValidCsrf(req, session) {
+  const header = req.headers['x-csrf-token'];
+  const cookie = parseCookies(req)[CSRF_COOKIE];
+  if (!header || !cookie || !safeEqual(header, cookie)) return false;
+  return safeEqual(header, csrfFor(session, adminCache.sessionSecret));
+}
 
 // --- Booking helpers (server is the source of truth for IDs, prices & status) ---
 const BOOKING_STATUSES = ['en_attente', 'confirmée', 'clés_remises', 'terminée', 'annulée'];
 const PAYMENT_METHODS = ['cash_los_santos', 'maze_bank', 'facture_entreprise'];
 const OPTION_KEYS = ['extraDriver', 'childSeat', 'gpsPro', 'zeroDeductible', 'snowChains', 'expressCheckin'];
 const ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const BOOKING_ID_RE = /^BW-\d{4}-[A-Z0-9]{5,8}$/i;
 
 function generateBookingId(existing) {
   let id;
@@ -230,18 +290,6 @@ function generateBookingId(existing) {
     id = `BW-${new Date().getFullYear()}-${suffix}`;
   } while (existing.some((b) => b.id === id));
   return id;
-}
-
-function str(value, max = 120) {
-  return String(value ?? '').trim().slice(0, max);
-}
-
-function isIsoDate(v) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(`${v}T00:00`).getTime());
-}
-
-function isTime(v) {
-  return /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 }
 
 function computeDays(pickupDate, pickupTime, returnDate, returnTime) {
@@ -264,37 +312,16 @@ function computeTotalPrice(car, days, options) {
 }
 
 function buildBookingFromRequest(body, db) {
-  const car = db.cars.find((c) => c.id === body.carId);
+  const v = validateBookingRequest(body);
+  if (v.error) return { error: v.error };
+  const { carId, pickupDate, returnDate, pickupTime, returnTime, pickupAgency, returnAgency, driver } = v.data;
+
+  const car = db.cars.find((c) => c.id === carId);
   if (!car) return { error: 'Véhicule introuvable.' };
   if (!car.available) return { error: 'Ce véhicule n’est pas disponible actuellement.' };
 
-  const pickupDate = str(body.pickupDate, 10);
-  const returnDate = str(body.returnDate, 10);
-  const pickupTime = str(body.pickupTime, 5);
-  const returnTime = str(body.returnTime, 5);
-  if (!isIsoDate(pickupDate) || !isIsoDate(returnDate) || !isTime(pickupTime) || !isTime(returnTime)) {
-    return { error: 'Dates ou heures invalides.' };
-  }
-
-  const rawDriver = body.driver || {};
-  const driver = {
-    civility: rawDriver.civility === 'Mme' ? 'Mme' : 'M.',
-    firstName: str(rawDriver.firstName, 60),
-    lastName: str(rawDriver.lastName, 60),
-    email: str(rawDriver.email, 120).toLowerCase(),
-    phone: str(rawDriver.phone, 30),
-    birthDate: str(rawDriver.birthDate, 10),
-    licenseNumber: str(rawDriver.licenseNumber, 40),
-    licenseYear: str(rawDriver.licenseYear, 4),
-    flightOrTrainNumber: str(rawDriver.flightOrTrainNumber, 60),
-    specialRequests: str(rawDriver.specialRequests, 500),
-  };
-  if (!driver.firstName || !driver.lastName || !driver.email.includes('@') || driver.phone.length < 8 || !driver.licenseNumber) {
-    return { error: 'Informations conducteur incomplètes.' };
-  }
-
   const options = {};
-  for (const k of OPTION_KEYS) options[k] = Boolean(body.options && body.options[k]);
+  for (const k of OPTION_KEYS) options[k] = Boolean(body.options && body.options[k] === true);
 
   const paymentMethodAtCounter = PAYMENT_METHODS.includes(body.paymentMethodAtCounter)
     ? body.paymentMethodAtCounter
@@ -306,8 +333,8 @@ function buildBookingFromRequest(body, db) {
     booking: {
       id: generateBookingId(db.bookings),
       car,
-      pickupAgency: str(body.pickupAgency, 60),
-      returnAgency: str(body.returnAgency, 60),
+      pickupAgency,
+      returnAgency,
       pickupDate,
       pickupTime,
       returnDate,
@@ -326,81 +353,47 @@ function buildBookingFromRequest(body, db) {
 
 // A client can only see / cancel a booking if they know both its reference and the driver's email
 function findClientBooking(db, id, email) {
-  const ref = str(id, 40).toLowerCase();
-  const mail = str(email, 120).toLowerCase();
-  if (!ref || !mail) return -1;
+  const ref = cleanStr(id, 40).toLowerCase();
+  const mail = cleanStr(email, 120).toLowerCase();
+  if (!ref || !mail || !BOOKING_ID_RE.test(ref)) return -1;
   return db.bookings.findIndex(
     (b) => b.id.toLowerCase() === ref && String(b.driver?.email || '').toLowerCase() === mail
   );
 }
 
-function sanitizeCar(input, id) {
-  if (!input || typeof input !== 'object') return null;
-  const name = str(input.name, 80);
-  const pricePerDay = Number(input.pricePerDay);
-  if (!name || !Number.isFinite(pricePerDay) || pricePerDay < 0) return null;
-  return { ...input, id, name, pricePerDay };
-}
-
-// --- Simple In-Memory Rate Limiter for Login ---
-const loginAttempts = new Map();
-const MAX_ATTEMPTS = 5;
-const WINDOW_MS = 15 * 60 * 1000;
-
-function checkRateLimit(ip) {
-  const now = Date.now();
-  const record = loginAttempts.get(ip);
-  if (!record || now > record.resetAt) {
-    return { allowed: true };
-  }
-  if (record.count >= MAX_ATTEMPTS) {
-    return { allowed: false, retryAfterSec: Math.ceil((record.resetAt - now) / 1000) };
-  }
-  return { allowed: true };
-}
-
-function recordFailedAttempt(ip) {
-  const now = Date.now();
-  const record = loginAttempts.get(ip);
-  if (!record || now > record.resetAt) {
-    loginAttempts.set(ip, { count: 1, resetAt: now + WINDOW_MS });
-  } else {
-    record.count += 1;
-  }
-}
-
-function clearFailedAttempts(ip) {
-  loginAttempts.delete(ip);
-}
-
-// Generic fixed-window limiter for public routes (anti-spam / anti brute-force)
-const publicHits = new Map();
-function hitPublicLimit(key, max, windowMs) {
-  const now = Date.now();
-  const record = publicHits.get(key);
-  if (!record || now > record.resetAt) {
-    publicHits.set(key, { count: 1, resetAt: now + windowMs });
-    return true;
-  }
-  record.count += 1;
-  return record.count <= max;
-}
+// --- Limites de requêtes ---
+const apiLimiter = new RateLimiter(300, 5 * 60 * 1000); // toutes les routes /api : 300 / 5 min / IP
+const staticLimiter = new RateLimiter(1200, 5 * 60 * 1000); // fichiers du site
+const loginIpLimiter = new RateLimiter(5, 15 * 60 * 1000); // 5 échecs / 15 min / IP
+const loginAccountLimiter = new RateLimiter(20, 15 * 60 * 1000); // 20 échecs / 15 min, toutes IP confondues
+const createBookingLimiter = new RateLimiter(20, 60 * 60 * 1000);
+const lookupLimiter = new RateLimiter(30, 15 * 60 * 1000);
+const adminWriteLimiter = new RateLimiter(120, 5 * 60 * 1000);
+const passwordChangeLimiter = new RateLimiter(5, 60 * 60 * 1000);
 
 // --- HTTP Helpers ---
 function sendJson(res, statusCode, data, extraHeaders = {}) {
   res.writeHead(statusCode, {
+    ...securityHeaders(),
     'Content-Type': 'application/json; charset=utf-8',
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
     'Cache-Control': 'no-store',
     ...extraHeaders,
   });
   res.end(JSON.stringify(data));
 }
 
-function readJsonBody(req, maxBytes = 1024 * 1024) {
+function tooMany(res, retryAfterSec, message) {
+  return sendJson(res, 429, { error: message }, { 'Retry-After': String(retryAfterSec) });
+}
+
+function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
   return new Promise((resolve, reject) => {
-    let body = '';
+    const declared = Number(req.headers['content-length'] || 0);
+    if (declared > maxBytes) {
+      reject(new Error('PAYLOAD_TOO_LARGE'));
+      return;
+    }
+    const chunks = [];
     let size = 0;
     req.on('data', (chunk) => {
       size += chunk.length;
@@ -409,12 +402,17 @@ function readJsonBody(req, maxBytes = 1024 * 1024) {
         req.destroy();
         return;
       }
-      body += chunk.toString('utf8');
+      chunks.push(chunk);
     });
     req.on('end', () => {
+      const body = Buffer.concat(chunks).toString('utf8');
       if (!body) return resolve({});
+      const type = String(req.headers['content-type'] || '');
+      if (!type.startsWith('application/json')) return reject(new Error('UNSUPPORTED_TYPE'));
       try {
-        resolve(JSON.parse(body));
+        const parsed = JSON.parse(body);
+        if (!parsed || typeof parsed !== 'object') return reject(new Error('INVALID_JSON'));
+        resolve(parsed);
       } catch {
         reject(new Error('INVALID_JSON'));
       }
@@ -434,7 +432,6 @@ const MIME = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
-  '.json': 'application/json; charset=utf-8',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
 };
@@ -447,16 +444,19 @@ function serveStatic(req, res, pathname) {
   } catch {
     return false;
   }
+  if (rel.includes('\0')) return false;
   let file = path.join(DIST_DIR, path.normalize(rel));
-  if (!file.startsWith(DIST_DIR)) return false;
-  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+  // Jamais en dehors de dist/, jamais de fichier caché ni de type non listé
+  const insideDist = file === DIST_DIR || file.startsWith(DIST_DIR + path.sep);
+  const hidden = rel.split('/').some((seg) => seg.startsWith('.'));
+  if (!insideDist || hidden || !fs.existsSync(file) || fs.statSync(file).isDirectory() || !MIME[path.extname(file).toLowerCase()]) {
     file = path.join(DIST_DIR, 'index.html'); // application monopage
   }
   const ext = path.extname(file).toLowerCase();
   const isAsset = file.includes(`${path.sep}assets${path.sep}`);
   res.writeHead(200, {
-    'Content-Type': MIME[ext] || 'application/octet-stream',
-    'X-Content-Type-Options': 'nosniff',
+    ...securityHeaders(),
+    'Content-Type': MIME[ext],
     'Cache-Control': isAsset ? 'public, max-age=31536000, immutable' : 'no-cache',
   });
   if (req.method === 'HEAD') return res.end(), true;
@@ -467,44 +467,105 @@ function serveStatic(req, res, pathname) {
 function getClientIp(req) {
   if (TRUST_PROXY) {
     const direct = req.headers['true-client-ip'] || req.headers['cf-connecting-ip'];
-    if (direct) return String(direct).trim();
+    if (direct) return String(direct).trim().slice(0, 64);
     const xff = req.headers['x-forwarded-for'];
-    if (xff) return String(xff).split(',')[0].trim();
+    if (xff) return String(xff).split(',')[0].trim().slice(0, 64);
   }
   return req.socket.remoteAddress || 'unknown';
+}
+
+// L'origine de la requête doit être le site lui-même (protection CSRF + CORS fermé)
+function isAllowedOrigin(req) {
+  let origin = req.headers.origin;
+  if (!origin && req.headers.referer) {
+    try {
+      origin = new URL(req.headers.referer).origin;
+    } catch {
+      return false;
+    }
+  }
+  if (!origin || origin === 'null') return false;
+  origin = origin.replace(/\/$/, '');
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  const proto = IS_PROD ? 'https' : 'http';
+  return origin === `${proto}://${req.headers.host}`;
 }
 
 await initAdmin();
 await initDb();
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  let url;
+  try {
+    url = new URL(req.url, 'http://localhost');
+  } catch {
+    return sendJson(res, 400, { error: 'URL invalide.' });
+  }
   const pathname = url.pathname;
   const method = req.method;
   const clientIp = getClientIp(req);
+  const isApi = pathname.startsWith('/api/');
 
   try {
+    // HTTPS obligatoire en production (Render termine le TLS et indique le protocole d'origine)
+    if (IS_PROD && req.headers['x-forwarded-proto'] === 'http') {
+      const host = process.env.RENDER_EXTERNAL_HOSTNAME || req.headers.host;
+      res.writeHead(308, { ...securityHeaders(), Location: `https://${host}${req.url}` });
+      return res.end();
+    }
+
     if (method === 'GET' && pathname === '/api/health') {
       return sendJson(res, 200, { ok: true });
     }
 
-    if ((method === 'GET' || method === 'HEAD') && !pathname.startsWith('/api/')) {
+    // Robots qui cherchent des fichiers sensibles : on journalise et on répond 404
+    if (isProbePath(pathname)) {
+      logSecurity('probe_sensitive_path', { ip: clientIp, path: pathname.slice(0, 200), ua: String(req.headers['user-agent'] || '').slice(0, 120) });
+      return sendJson(res, 404, { error: 'Route introuvable.' });
+    }
+
+    // Limite globale par IP
+    const limiter = isApi ? apiLimiter : staticLimiter;
+    const global = limiter.hit(clientIp);
+    if (!global.allowed) {
+      if (global.count === limiter.max + 1) logSecurity('rate_limit_global', { ip: clientIp, path: pathname.slice(0, 200) });
+      return tooMany(res, global.retryAfterSec, 'Trop de requêtes. Réessayez dans quelques minutes.');
+    }
+
+    // CORS fermé : aucune autre origine n'est autorisée, les requêtes préliminaires sont refusées
+    if (method === 'OPTIONS') {
+      return sendJson(res, 403, { error: 'Origine non autorisée.' });
+    }
+
+    if ((method === 'GET' || method === 'HEAD') && !isApi) {
       if (serveStatic(req, res, pathname)) return;
+    }
+
+    // Protection CSRF n°1 : toute écriture doit venir du site lui-même
+    const isWrite = !['GET', 'HEAD'].includes(method);
+    if (isApi && isWrite && !isAllowedOrigin(req)) {
+      logSecurity('csrf_bad_origin', {
+        ip: clientIp,
+        path: pathname.slice(0, 200),
+        origin: String(req.headers.origin || req.headers.referer || '').slice(0, 200),
+      });
+      return sendJson(res, 403, { error: 'Origine non autorisée.' });
     }
 
     // --- PUBLIC ROUTES ---
     if (method === 'GET' && pathname === '/api/public/catalog') {
-      const db = loadDb();
       return sendJson(res, 200, {
-        cars: db.cars,
-        categories: db.categories,
-        collections: db.collections,
+        cars: dbCache.cars,
+        categories: dbCache.categories,
+        collections: dbCache.collections,
       });
     }
 
     if (method === 'POST' && pathname === '/api/public/bookings') {
-      if (!hitPublicLimit(`create:${clientIp}`, 20, 60 * 60 * 1000)) {
-        return sendJson(res, 429, { error: 'Trop de réservations depuis cet appareil. Réessayez plus tard.' });
+      const rl = createBookingLimiter.hit(clientIp);
+      if (!rl.allowed) {
+        logSecurity('rate_limit_booking', { ip: clientIp });
+        return tooMany(res, rl.retryAfterSec, 'Trop de réservations depuis cet appareil. Réessayez plus tard.');
       }
       const body = await readJsonBody(req);
       const db = loadDb();
@@ -517,25 +578,40 @@ const server = http.createServer(async (req, res) => {
 
     // Lookup a single booking: reference + driver email required (never returns all bookings)
     if (method === 'POST' && pathname === '/api/public/bookings/lookup') {
-      if (!hitPublicLimit(`lookup:${clientIp}`, 30, 15 * 60 * 1000)) {
-        return sendJson(res, 429, { error: 'Trop de recherches. Réessayez dans quelques minutes.' });
+      const rl = lookupLimiter.hit(clientIp);
+      if (!rl.allowed) {
+        logSecurity('rate_limit_lookup', { ip: clientIp });
+        return tooMany(res, rl.retryAfterSec, 'Trop de recherches. Réessayez dans quelques minutes.');
       }
       const body = await readJsonBody(req);
-      const db = loadDb();
-      const idx = findClientBooking(db, body.id, body.email);
-      if (idx === -1) return sendJson(res, 404, { error: 'Réservation introuvable pour cette référence et cet email.' });
-      return sendJson(res, 200, { booking: db.bookings[idx] });
+      const idx = findClientBooking(dbCache, body.id, body.email);
+      if (idx === -1) {
+        logSecurity('booking_lookup_failed', { ip: clientIp, severity: 'info' });
+        return sendJson(res, 404, { error: 'Réservation introuvable pour cette référence et cet email.' });
+      }
+      return sendJson(res, 200, { booking: dbCache.bookings[idx] });
     }
 
-    if (method === 'POST' && pathname.match(/^\/api\/public\/bookings\/[^/]+\/cancel$/)) {
-      if (!hitPublicLimit(`lookup:${clientIp}`, 30, 15 * 60 * 1000)) {
-        return sendJson(res, 429, { error: 'Trop de tentatives. Réessayez dans quelques minutes.' });
+    const cancelMatch = pathname.match(/^\/api\/public\/bookings\/([^/]+)\/cancel$/);
+    if (method === 'POST' && cancelMatch) {
+      const rl = lookupLimiter.hit(clientIp);
+      if (!rl.allowed) {
+        logSecurity('rate_limit_lookup', { ip: clientIp });
+        return tooMany(res, rl.retryAfterSec, 'Trop de tentatives. Réessayez dans quelques minutes.');
       }
-      const id = decodeURIComponent(pathname.split('/')[4]);
+      let id;
+      try {
+        id = decodeURIComponent(cancelMatch[1]);
+      } catch {
+        return sendJson(res, 400, { error: 'Référence invalide.' });
+      }
       const body = await readJsonBody(req);
       const db = loadDb();
       const idx = findClientBooking(db, id, body.email);
-      if (idx === -1) return sendJson(res, 404, { error: 'Réservation introuvable pour cette référence et cet email.' });
+      if (idx === -1) {
+        logSecurity('booking_cancel_failed', { ip: clientIp, severity: 'info' });
+        return sendJson(res, 404, { error: 'Réservation introuvable pour cette référence et cet email.' });
+      }
       if (!['en_attente', 'confirmée'].includes(db.bookings[idx].status)) {
         return sendJson(res, 409, { error: 'Cette réservation ne peut plus être annulée en ligne.' });
       }
@@ -546,161 +622,182 @@ const server = http.createServer(async (req, res) => {
 
     // --- ADMIN AUTH ROUTES ---
     if (method === 'GET' && pathname === '/api/admin/me') {
-      const adminSession = getAuthenticatedAdmin(req);
+      const session = getAdminSession(req);
       return sendJson(res, 200, {
-        authenticated: Boolean(adminSession),
-        email: adminSession ? adminSession.email : null,
+        authenticated: Boolean(session),
+        email: session ? session.email : null,
       });
     }
 
     if (method === 'POST' && pathname === '/api/admin/login') {
-      const rate = checkRateLimit(clientIp);
-      if (!rate.allowed) {
-        return sendJson(res, 429, {
-          error: `Trop de tentatives. Réessayez dans ${rate.retryAfterSec} secondes.`,
-        });
+      const ipRate = loginIpLimiter.peek(clientIp);
+      const accountRate = loginAccountLimiter.peek('admin');
+      if (!ipRate.allowed || !accountRate.allowed) {
+        const wait = Math.max(ipRate.retryAfterSec, accountRate.retryAfterSec);
+        logSecurity('login_blocked', { ip: clientIp, severity: accountRate.allowed ? 'warn' : 'high' });
+        return tooMany(res, wait, `Trop de tentatives. Réessayez dans ${Math.ceil(wait / 60)} minute(s).`);
       }
 
-      const body = await readJsonBody(req);
-      const email = String(body.email || '').trim().toLowerCase();
-      const password = String(body.password || '');
-      const rememberMe = Boolean(body.rememberMe);
+      const body = await readJsonBody(req, 4 * 1024);
+      const email = cleanStr(body.email, 120).toLowerCase();
+      const password = String(body.password || '').slice(0, 200);
+      const rememberMe = body.rememberMe === true;
 
-      const admin = loadOrInitAdmin();
-      const emailMatch = email === admin.email;
-      const passwordMatch = verifyPassword(password, admin.salt, admin.passwordHash);
+      const admin = loadAdmin();
+      // Le mot de passe est toujours vérifié (même si l'email est faux) pour un temps de réponse constant
+      const passwordMatch = await verifyPassword(password, admin);
+      const emailMatch = safeEqual(email, admin.email);
 
       if (!emailMatch || !passwordMatch) {
-        recordFailedAttempt(clientIp);
+        loginIpLimiter.hit(clientIp);
+        loginAccountLimiter.hit('admin');
+        logSecurity('login_failed', { ip: clientIp, email: email.slice(0, 60), severity: 'warn' });
         return sendJson(res, 401, { error: 'Identifiant ou mot de passe incorrect.' });
       }
 
-      clearFailedAttempts(clientIp);
-      const ttlMs = rememberMe ? 7 * 24 * 60 * 60 * 1000 : 12 * 60 * 60 * 1000;
-      const token = createSessionToken(admin.email, admin.sessionSecret, ttlMs);
-      const maxAgeAttr = rememberMe ? `; Max-Age=${Math.floor(ttlMs / 1000)}` : '';
-      const cookie = `bw_admin_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/${maxAgeAttr}${COOKIE_SECURE}`;
-
+      loginIpLimiter.reset(clientIp);
+      // Mise à niveau transparente d'un ancien hachage
+      if (needsRehash(admin)) {
+        const { salt, hash, kdf } = await hashPassword(password);
+        Object.assign(admin, { salt, passwordHash: hash, kdf });
+        await saveAdmin(admin);
+      }
+      logSecurity('login_success', { ip: clientIp, severity: 'info' });
+      const ttl = rememberMe ? REMEMBER_TTL_MS : SESSION_TTL_MS;
       return sendJson(
         res,
         200,
         { authenticated: true, email: admin.email },
-        { 'Set-Cookie': cookie }
-      );
-    }
-
-    if (method === 'POST' && pathname === '/api/admin/logout') {
-      return sendJson(
-        res,
-        200,
-        { authenticated: false },
-        { 'Set-Cookie': `bw_admin_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${COOKIE_SECURE}` }
+        { 'Set-Cookie': sessionCookies(admin, ttl, rememberMe) }
       );
     }
 
     // --- PROTECTED ADMIN ROUTES ---
     if (pathname.startsWith('/api/admin/')) {
-      const adminSession = getAuthenticatedAdmin(req);
-      if (!adminSession) {
-        return sendJson(res, 401, { error: 'Accès non autorisé. Authentification requise.' });
+      const session = getAdminSession(req);
+      if (!session) {
+        logSecurity('admin_unauthorized', { ip: clientIp, path: pathname.slice(0, 200), method, severity: 'info' });
+        return sendJson(res, 401, { error: 'Accès non autorisé. Authentification requise.' }, { 'Set-Cookie': CLEAR_COOKIES });
+      }
+
+      // Protection CSRF n°2 : jeton lié à la session obligatoire pour toute écriture admin
+      if (isWrite) {
+        if (!hasValidCsrf(req, session)) {
+          logSecurity('csrf_bad_token', { ip: clientIp, path: pathname.slice(0, 200), severity: 'high' });
+          return sendJson(res, 403, { error: 'Jeton de sécurité invalide. Rechargez la page.' });
+        }
+        const rl = adminWriteLimiter.hit(clientIp);
+        if (!rl.allowed) return tooMany(res, rl.retryAfterSec, 'Trop de modifications. Patientez un instant.');
+      }
+
+      if (method === 'POST' && pathname === '/api/admin/logout') {
+        // Nouveau secret : toutes les sessions admin ouvertes sont fermées
+        const admin = loadAdmin();
+        admin.sessionSecret = crypto.randomBytes(32).toString('hex');
+        await saveAdmin(admin);
+        logSecurity('logout', { ip: clientIp, severity: 'info' });
+        return sendJson(res, 200, { authenticated: false }, { 'Set-Cookie': CLEAR_COOKIES });
+      }
+
+      if (method === 'GET' && pathname === '/api/admin/security-events') {
+        return sendJson(res, 200, { events: getSecurityEvents() });
       }
 
       if (method === 'POST' && pathname === '/api/admin/change-password') {
-        const body = await readJsonBody(req);
-        const currentPassword = String(body.currentPassword || '');
+        const rl = passwordChangeLimiter.hit(clientIp);
+        if (!rl.allowed) return tooMany(res, rl.retryAfterSec, 'Trop de tentatives. Réessayez plus tard.');
+        const body = await readJsonBody(req, 4 * 1024);
+        const currentPassword = String(body.currentPassword || '').slice(0, 200);
         const newPassword = String(body.newPassword || '');
-        if (newPassword.length < 6) {
-          return sendJson(res, 400, { error: 'Le nouveau mot de passe doit contenir au moins 6 caractères.' });
-        }
-        const admin = loadOrInitAdmin();
-        if (!verifyPassword(currentPassword, admin.salt, admin.passwordHash)) {
+        const weak = checkPasswordStrength(newPassword);
+        if (weak) return sendJson(res, 400, { error: weak });
+        const admin = loadAdmin();
+        if (!(await verifyPassword(currentPassword, admin))) {
+          logSecurity('password_change_failed', { ip: clientIp, severity: 'high' });
           return sendJson(res, 403, { error: 'Mot de passe actuel incorrect.' });
         }
-        const { salt, hash } = hashPassword(newPassword);
-        admin.salt = salt;
-        admin.passwordHash = hash;
-        admin.sessionSecret = crypto.randomBytes(32).toString('hex');
+        const { salt, hash, kdf } = await hashPassword(newPassword);
+        Object.assign(admin, { salt, passwordHash: hash, kdf, sessionSecret: crypto.randomBytes(32).toString('hex') });
         await saveAdmin(admin);
-
-        // Issue fresh cookie with new secret
-        const token = createSessionToken(admin.email, admin.sessionSecret, 7 * 24 * 60 * 60 * 1000);
-        return sendJson(
-          res,
-          200,
-          { success: true },
-          {
-            'Set-Cookie': `bw_admin_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${7 * 24 * 60 * 60}${COOKIE_SECURE}`,
-          }
-        );
+        logSecurity('password_changed', { ip: clientIp, severity: 'warn' });
+        return sendJson(res, 200, { success: true }, { 'Set-Cookie': sessionCookies(admin, SESSION_TTL_MS, false) });
       }
 
       // Bookings management
       if (method === 'GET' && pathname === '/api/admin/bookings') {
-        const db = loadDb();
-        return sendJson(res, 200, { bookings: db.bookings });
+        return sendJson(res, 200, { bookings: dbCache.bookings });
       }
 
-      if (method === 'PATCH' && pathname.startsWith('/api/admin/bookings/')) {
-        const id = decodeURIComponent(pathname.replace('/api/admin/bookings/', ''));
+      const bookingMatch = pathname.match(/^\/api\/admin\/bookings\/([^/]+)$/);
+      const carMatch = pathname.match(/^\/api\/admin\/cars\/([^/]+)$/);
+      const decodeId = (m) => {
+        try {
+          return cleanStr(decodeURIComponent(m[1]), 80);
+        } catch {
+          return '';
+        }
+      };
+
+      if (method === 'PATCH' && bookingMatch) {
+        const id = decodeId(bookingMatch);
         const body = await readJsonBody(req);
-        const db = loadDb();
-        const idx = db.bookings.findIndex((b) => b.id === id);
-        if (idx === -1) return sendJson(res, 404, { error: 'Dossier introuvable.' });
         if (!BOOKING_STATUSES.includes(body.status)) {
           return sendJson(res, 400, { error: 'Statut invalide.' });
         }
+        const db = loadDb();
+        const idx = db.bookings.findIndex((b) => b.id === id);
+        if (idx === -1) return sendJson(res, 404, { error: 'Dossier introuvable.' });
         db.bookings[idx].status = body.status;
         await saveDb(db);
         return sendJson(res, 200, { booking: db.bookings[idx] });
       }
 
-      if (method === 'DELETE' && pathname.startsWith('/api/admin/bookings/')) {
-        const id = decodeURIComponent(pathname.replace('/api/admin/bookings/', ''));
+      if (method === 'DELETE' && bookingMatch) {
+        const id = decodeId(bookingMatch);
         const db = loadDb();
         db.bookings = db.bookings.filter((b) => b.id !== id);
         await saveDb(db);
+        logSecurity('admin_delete_booking', { ip: clientIp, id, severity: 'info' });
         return sendJson(res, 200, { success: true });
       }
 
       // Fleet management
-      if (method === 'POST' && pathname === '/api/admin/cars') {
-        const body = await readJsonBody(req);
-        const db = loadDb();
-        let id = str(body.id, 80) || `car-${Date.now()}`;
-        if (db.cars.some((c) => c.id === id)) id = `${id}-${crypto.randomBytes(3).toString('hex')}`;
-        const newCar = sanitizeCar(body, id);
-        if (!newCar) return sendJson(res, 400, { error: 'Véhicule invalide (nom et prix requis).' });
-        db.cars.unshift(newCar);
-        if (newCar.collection && !db.collections.includes(newCar.collection)) {
-          db.collections.push(newCar.collection);
-        }
-        await saveDb(db);
-        return sendJson(res, 201, { cars: db.cars, collections: db.collections });
-      }
-
       if (method === 'POST' && pathname === '/api/admin/cars/reset') {
         const db = loadDb();
         db.cars = DEFAULT_CARS;
         await saveDb(db);
+        logSecurity('admin_reset_fleet', { ip: clientIp, severity: 'info' });
         return sendJson(res, 200, { cars: db.cars });
       }
 
-      if (method === 'PUT' && pathname.startsWith('/api/admin/cars/')) {
-        const id = decodeURIComponent(pathname.replace('/api/admin/cars/', ''));
-        const updatedCar = sanitizeCar(await readJsonBody(req), id);
-        if (!updatedCar) return sendJson(res, 400, { error: 'Véhicule invalide (nom et prix requis).' });
+      if (method === 'POST' && pathname === '/api/admin/cars') {
+        const body = await readJsonBody(req);
+        const db = loadDb();
+        let id = cleanStr(body.id, 60);
+        if (!CAR_ID_RE.test(id)) id = `car-${Date.now()}`;
+        if (db.cars.some((c) => c.id === id)) id = `${id}-${crypto.randomBytes(3).toString('hex')}`;
+        const { car, error } = validateCar(body, id);
+        if (error) return sendJson(res, 400, { error });
+        db.cars.unshift(car);
+        if (car.collection && !db.collections.includes(car.collection)) db.collections.push(car.collection);
+        await saveDb(db);
+        return sendJson(res, 201, { cars: db.cars, collections: db.collections });
+      }
+
+      if (method === 'PUT' && carMatch) {
+        const id = decodeId(carMatch);
         const db = loadDb();
         if (!db.cars.some((c) => c.id === id)) return sendJson(res, 404, { error: 'Véhicule introuvable.' });
-        db.cars = db.cars.map((c) => (c.id === id ? updatedCar : c));
-        if (updatedCar.collection && !db.collections.includes(updatedCar.collection)) {
-          db.collections.push(updatedCar.collection);
-        }
+        const { car, error } = validateCar(await readJsonBody(req), id);
+        if (error) return sendJson(res, 400, { error });
+        db.cars = db.cars.map((c) => (c.id === id ? car : c));
+        if (car.collection && !db.collections.includes(car.collection)) db.collections.push(car.collection);
         await saveDb(db);
         return sendJson(res, 200, { cars: db.cars, collections: db.collections });
       }
 
-      if (method === 'DELETE' && pathname.startsWith('/api/admin/cars/')) {
-        const id = decodeURIComponent(pathname.replace('/api/admin/cars/', ''));
+      if (method === 'DELETE' && carMatch) {
+        const id = decodeId(carMatch);
         const db = loadDb();
         db.cars = db.cars.filter((c) => c.id !== id);
         await saveDb(db);
@@ -708,37 +805,48 @@ const server = http.createServer(async (req, res) => {
       }
 
       // Categories & Collections management
-      if (method === 'PUT' && pathname === '/api/admin/categories') {
+      if (method === 'PUT' && (pathname === '/api/admin/categories' || pathname === '/api/admin/collections')) {
+        const field = pathname.endsWith('categories') ? 'categories' : 'collections';
         const body = await readJsonBody(req);
         const db = loadDb();
-        if (Array.isArray(body.categories)) db.categories = [...new Set(body.categories.map((c) => str(c, 60)).filter(Boolean))];
-        if (Array.isArray(body.cars)) db.cars = body.cars;
+        if (body[field] !== undefined) {
+          const names = validateNameList(body[field]);
+          if (!names) return sendJson(res, 400, { error: 'Liste invalide (50 éléments maximum).' });
+          db[field] = names;
+        }
+        if (body.cars !== undefined) {
+          const { cars, error } = validateCarList(body.cars, new Set(db.cars.map((c) => c.id)));
+          if (error) return sendJson(res, 400, { error });
+          db.cars = cars;
+        }
         await saveDb(db);
-        return sendJson(res, 200, { categories: db.categories, cars: db.cars });
-      }
-
-      if (method === 'PUT' && pathname === '/api/admin/collections') {
-        const body = await readJsonBody(req);
-        const db = loadDb();
-        if (Array.isArray(body.collections)) db.collections = [...new Set(body.collections.map((c) => str(c, 60)).filter(Boolean))];
-        if (Array.isArray(body.cars)) db.cars = body.cars;
-        await saveDb(db);
-        return sendJson(res, 200, { collections: db.collections, cars: db.cars });
+        return sendJson(res, 200, { [field]: db[field], cars: db.cars });
       }
     }
 
     return sendJson(res, 404, { error: 'Route introuvable.' });
   } catch (err) {
     if (err.message === 'PAYLOAD_TOO_LARGE') {
+      logSecurity('payload_too_large', { ip: clientIp, path: pathname.slice(0, 200) });
       return sendJson(res, 413, { error: 'Requête trop volumineuse.' });
+    }
+    if (err.message === 'UNSUPPORTED_TYPE') {
+      return sendJson(res, 415, { error: 'Format attendu : application/json.' });
     }
     if (err.message === 'INVALID_JSON') {
       return sendJson(res, 400, { error: 'JSON invalide.' });
     }
-    console.error('Server error:', err);
+    // Le détail de l'erreur reste dans les logs du serveur, jamais dans la réponse
+    console.error('Server error:', IS_PROD ? err.message : err);
     return sendJson(res, 500, { error: 'Erreur interne du serveur.' });
   }
 });
+
+// Délais réseau stricts (protège contre les connexions lentes volontaires)
+server.headersTimeout = 15_000;
+server.requestTimeout = 30_000;
+server.keepAliveTimeout = 5_000;
+server.maxHeadersCount = 100;
 
 server.listen(PORT, HOST, () => {
   console.log(`🔒 B & W Secure API Server running on http://${HOST}:${PORT} (stockage : ${store.kind})`);

@@ -8,6 +8,10 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  build: {
+    // Pas de fichiers .map en production : le code source TypeScript n'est pas exposé
+    sourcemap: false,
+  },
   server: {
     proxy: {
       '/api': {

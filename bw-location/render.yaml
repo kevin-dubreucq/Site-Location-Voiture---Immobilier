@@ -4,7 +4,7 @@ services:
     name: bw-location
     runtime: node
     plan: free
-    rootDir: bw-location
+    rootDir: bw-location # le code est dans le dossier bw-location du dépôt
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health

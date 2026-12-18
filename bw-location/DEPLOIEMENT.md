@@ -40,7 +40,7 @@ Render déploie depuis un dépôt GitHub.
    |---|---|
    | `DATABASE_URL` | la chaîne copiée chez Neon (étape 1) |
    | `ADMIN_EMAIL` | l'email que tu utiliseras pour te connecter à l'admin |
-   | `ADMIN_PASSWORD` | un **vrai** mot de passe (au moins 12 caractères, pas `admin2026`) |
+   | `ADMIN_PASSWORD` | un **vrai** mot de passe (au moins 12 caractères, pas `admin2026` : le serveur refuse de démarrer sinon) |
 4. Clique **Apply**. Le premier déploiement prend 2 à 4 minutes. Quand le journal affiche
    `B & W Secure API Server running … (stockage : PostgreSQL)`, c'est en ligne.
 5. Ton adresse est en haut de la page du service, du type `https://bw-location.onrender.com` (ou `bw-location-xxxx.onrender.com` si le nom est pris).
@@ -82,6 +82,11 @@ Puis sur Render : **Manual Deploy → Restart service**. Le compte admin, lui, n
 L'admin n'a pas (encore) d'écran pour ça. La méthode : sur Render → *Environment*, change `ADMIN_PASSWORD`, ajoute `ADMIN_RESET` = `1`, sauvegarde (le service redémarre). Une fois connecté, **supprime `ADMIN_RESET`**, sinon le compte est réinitialisé à chaque redémarrage.
 
 Modifier seulement `ADMIN_PASSWORD` ne suffit pas : une fois le compte créé, c'est la base qui fait foi.
+
+## Sécurité
+
+Voir `SECURITE.md`. En bref : pour surveiller le site, Render → ton service → *Logs*, recherche `[SECURITY]`.
+Si tu ajoutes un nom de domaine à toi, ajoute la variable `ALLOWED_ORIGINS` = `https://ton-domaine.fr` sur Render.
 
 ## Mettre à jour le site
 

@@ -2,6 +2,7 @@
 // - Sans DATABASE_URL : fichiers JSON dans server/data/ (mode local, comme avant).
 // - Avec DATABASE_URL : base PostgreSQL (Neon, Supabase…), table clé/valeur `bw_store`.
 // Le serveur garde une copie en mémoire et écrit chaque modification dans la base.
+// Toutes les requêtes SQL sont paramétrées ($1, $2) : aucune donnée n'est collée dans le SQL.
 import fs from 'fs';
 import path from 'path';
 
@@ -28,11 +29,18 @@ function createFileStore(dataDir) {
 async function createPgStore(connectionString) {
   const { default: pg } = await import('pg');
   const local = /@(localhost|127\.0\.0\.1)(:|\/)/.test(connectionString);
+  // En ligne, la connexion est toujours chiffrée ET le certificat du serveur est vérifié
+  // (empêche une interception). DATABASE_SSL_NO_VERIFY=1 seulement pour un hébergeur à certificat maison.
+  const noVerify = process.env.DATABASE_SSL_NO_VERIFY === '1';
   const pool = new pg.Pool({
-    connectionString,
+    connectionString: local ? connectionString : connectionString.replace(/([?&])sslmode=[^&]*&?/, '$1').replace(/[?&]$/, ''),
     max: 3,
-    ssl: local || /sslmode=disable/.test(connectionString) ? false : { rejectUnauthorized: false },
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 30_000,
+    statement_timeout: 10_000,
+    ssl: local ? false : { rejectUnauthorized: !noVerify },
   });
+  pool.on('error', (err) => console.error('PostgreSQL :', err.message));
   await pool.query(`
     CREATE TABLE IF NOT EXISTS bw_store (
       key TEXT PRIMARY KEY,

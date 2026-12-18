@@ -13,17 +13,22 @@
   - `npm run build` → `tsc -b && vite build`
 
 ## 2. Sécurité & Authentification Admin
+- **Détail complet : `SECURITE.md`** (audit du 18/12/2026). Briques dans `server/security.mjs`.
 - **Aucun secret ni BDD dans `src/` ou `localStorage` pour l'admin.**
 - **Backend (`server/index.mjs`) :**
-  - Identifiants hashés (`crypto.scryptSync` + salt 16o + `timingSafeEqual`) dans `server/data/admin.json` (défaut : `admin@bw.com` / `admin2026`, **à changer** via `change-password` ou les variables `ADMIN_EMAIL` / `ADMIN_PASSWORD` avant de supprimer `admin.json`).
-  - Session via cookie **HttpOnly, SameSite=Lax** signé **HMAC-SHA256** (`bw_admin_session`).
-  - Rate-limit sur `/api/admin/login` (5 tentatives / 15 min / IP).
-  - Données persistées côté serveur dans `server/data/db.json` (initialisé depuis `server/seedData.mjs`).
-- Rate-limit public : création de réservation 20/h/IP, recherche + annulation 30/15 min/IP.
+  - `validateEnv()` au démarrage : en prod, refuse de démarrer sans `DATABASE_URL` valide, avec `ADMIN_PASSWORD` < 12 caractères ou par défaut.
+  - Mot de passe admin : scrypt asynchrone N=2^15 (champ `kdf` dans le compte ; anciens hachages sans `kdf` = N=2^14, mis à niveau à la connexion). Défaut local `admin@bw.com` / `admin2026` (dev uniquement).
+  - Session : cookie `__Host-bw_admin_session` (dev : `bw_admin_session`) HttpOnly, Secure, SameSite=Strict, signé HMAC-SHA256, 8 h ou 7 j. Logout = rotation de `sessionSecret` (ferme toutes les sessions).
+  - CSRF : origine vérifiée sur toute écriture `/api/*` + cookie lisible `__Host-bw_csrf` à renvoyer dans `X-CSRF-Token` pour les écritures admin (`src/api.ts` le fait). Requêtes `OPTIONS` refusées, aucun en-tête CORS.
+  - Validation stricte (`validateCar`, `validateBookingRequest`, `validateCarList`) : liste blanche de champs, images `https://` seulement.
+  - En-têtes : CSP, HSTS, X-Frame-Options, etc. sur toutes les réponses. Redirection HTTPS en prod.
+  - Rate-limits (`RateLimiter`) : global 300 / 5 min / IP, login 5 échecs / 15 min / IP + 20 / 15 min au total, réservations 20/h, recherche + annulation 30/15 min, écritures admin 120/5 min.
+  - Journal `[SECURITY]` dans les logs + `GET /api/admin/security-events` (500 derniers).
+  - Corps JSON max 100 Ko, `Content-Type: application/json` obligatoire.
 - **Routes API :**
   - **Publiques :** `GET /api/public/catalog`, `POST /api/public/bookings`, `POST /api/public/bookings/lookup` (`{id, email}`), `POST /api/public/bookings/:id/cancel` (`{email}`)
-  - **Auth :** `GET /api/admin/me`, `POST /api/admin/login`, `POST /api/admin/logout`, `POST /api/admin/change-password`
-  - **Protégées (cookie requis) :** `GET/PATCH/DELETE /api/admin/bookings`, `POST/PUT/DELETE /api/admin/cars`, `POST /api/admin/cars/reset`, `PUT /api/admin/categories`, `PUT /api/admin/collections`
+  - **Auth :** `GET /api/admin/me`, `POST /api/admin/login`, `POST /api/admin/change-password`
+  - **Protégées (cookie requis, + `X-CSRF-Token` en écriture) :** `POST /api/admin/logout`, `GET /api/admin/security-events`, `GET/PATCH/DELETE /api/admin/bookings`, `POST/PUT/DELETE /api/admin/cars`, `POST /api/admin/cars/reset`, `PUT /api/admin/categories`, `PUT /api/admin/collections`
 - **Réservations (serveur = source de vérité) :** le client envoie un `BookingRequest` (`carId`, dates, options, conducteur, paiement). Le serveur génère l'ID (`BW-AAAA-XXXXXX`, 6 caractères aléatoires), relit le véhicule dans `db.json` (refus si indisponible), recalcule `days` et `totalEstimatedPrice` (grille identique à `BookingModal.tsx`, à garder synchronisée) et force `status: en_attente`.
 - **Accès client à un dossier :** référence **+ email du conducteur** obligatoires. Le navigateur garde `{id, email}` dans `localStorage` (`bw_my_bookings_v2`) pour retrouver ses dossiers. Annulation client possible seulement si `en_attente` ou `confirmée`.
 - **Validation admin :** statut de dossier limité aux 5 valeurs du type `Booking['status']`, véhicule = nom + prix requis, ID véhicule généré/dédoublonné côté serveur.

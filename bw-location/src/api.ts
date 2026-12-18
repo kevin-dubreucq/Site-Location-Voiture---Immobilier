@@ -10,13 +10,22 @@ export class ApiError extends Error {
   }
 }
 
+// Jeton anti-CSRF posé par le serveur à la connexion admin (cookie lisible, lié à la session)
+function readCsrfToken(): string {
+  const match = document.cookie.match(/(?:^|;\s*)(?:__Host-)?bw_csrf=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (method !== 'GET') headers['X-CSRF-Token'] = readCsrfToken();
   let res: Response;
   try {
     res = await fetch(url, {
       method,
-      credentials: 'include',
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      credentials: 'same-origin',
+      headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
