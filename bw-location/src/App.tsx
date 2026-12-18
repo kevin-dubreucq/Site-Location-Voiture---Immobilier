@@ -58,6 +58,8 @@ export const App: React.FC = () => {
   const [cars, setCars] = useState<Car[]>(CARS);
   const [categories, setCategories] = useState<string[]>([...DEFAULT_CATEGORIES]);
   const [collections, setCollections] = useState<string[]>([...DEFAULT_COLLECTIONS]);
+  // true quand le catalogue vient de la feuille Google Sheets (l'admin ne modifie plus les véhicules)
+  const [managedBySheet, setManagedBySheet] = useState(false);
 
   // Bookings state: all bookings for authenticated admin, or only user's own created bookings
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -101,6 +103,7 @@ export const App: React.FC = () => {
           if (Array.isArray(data.cars)) setCars(data.cars);
           if (Array.isArray(data.categories)) setCategories(data.categories);
           if (Array.isArray(data.collections)) setCollections(data.collections);
+          setManagedBySheet(data.managedBySheet === true);
         }
       })
       .catch((e) => console.error('Failed to load catalog', e));
@@ -570,6 +573,13 @@ export const App: React.FC = () => {
           onAddCollection={handleAddCollection}
           onRenameCollection={handleRenameCollection}
           onDeleteCollection={handleDeleteCollection}
+          managedBySheet={managedBySheet}
+          onSheetSynced={(data) => {
+            setCars(data.cars);
+            setCategories(data.categories);
+            setCollections(data.collections);
+          }}
+          onAdminError={handleAdminError}
         />
       )}
 

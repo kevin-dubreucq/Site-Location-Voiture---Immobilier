@@ -468,9 +468,15 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
                           {car.pricePerDay} €
                           <span className="text-xs font-normal text-stone-500 font-sans ml-1">/ jour</span>
                         </div>
-                        <span className="text-[10px] font-semibold text-terracotta-700 bg-terracotta-50 px-1.5 py-0.5 rounded inline-block mt-1">
-                          Disponible en agence
-                        </span>
+                        {car.available ? (
+                          <span className="text-[10px] font-semibold text-terracotta-700 bg-terracotta-50 px-1.5 py-0.5 rounded inline-block mt-1">
+                            Disponible en agence
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-semibold text-stone-600 bg-stone-100 px-1.5 py-0.5 rounded inline-block mt-1">
+                            Indisponible pour le moment
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-1.5">
@@ -484,7 +490,8 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
 
                         <button
                           onClick={() => onSelectCarToBook(car)}
-                          className="px-3.5 py-2 rounded-lg bg-terracotta-600 hover:bg-terracotta-700 text-white text-xs font-semibold shadow-xs hover:shadow transition-all flex items-center gap-1.5 cursor-pointer"
+                          disabled={!car.available}
+                          className="px-3.5 py-2 rounded-lg bg-terracotta-600 hover:bg-terracotta-700 disabled:bg-stone-300 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-xs hover:shadow transition-all flex items-center gap-1.5 cursor-pointer"
                         >
                           <span>Réserver</span>
                           <ArrowRight className="w-3 h-3" />

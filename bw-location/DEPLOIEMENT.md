@@ -101,3 +101,26 @@ npm install
 npm run server   # API sur http://127.0.0.1:3001
 npm run dev      # site sur http://localhost:5173
 ```
+
+## Gérer le catalogue depuis Google Sheets
+
+Le site peut relire ta feuille « Gestion flotte B&W » toutes les 5 minutes. La feuille devient alors la référence pour les véhicules : ajoute, modifie ou supprime une ligne, le site suit. Les réservations ne sont jamais touchées.
+
+**Mise en place (une fois)**
+1. Dans Google Sheets : *Fichier → Partager → Publier sur le Web*, choisis l'onglet de la flotte, puis **Publier**. Copie le lien.
+2. Sur Render → ton service → *Environment* → **Add Environment Variable** : `GOOGLE_SHEET_CSV_URL` = le lien copié. Sauvegarde (le service redémarre).
+3. Dans les logs Render, tu dois voir `📄 Catalogue mis à jour depuis Google Sheets : N véhicule(s)`.
+
+**Ce que le site lit dans la feuille** (par le nom de la colonne, l'ordre n'a pas d'importance)
+- `Nom du véhicule` et `Tarif / Jour` : **obligatoires**. Une ligne sans tarif / jour n'apparaît pas sur le site.
+- `Numéro de véhicule`, `Moteur`, `Freins`, `Transmission`, `Suspension` (Origine, Niveau 2, Niveau 3, Max / Compétition), `Turbo` (Oui/Non), `Catégorie` (vide = « Autres »), `Statut` (seul « Disponible » est réservable ; « Maintenance » s'affiche comme indisponible), `Tarif / Semaine`, `Tarif / Mois`.
+- `Prix barré` (affiché seulement s'il est plus élevé que le tarif / jour), `Caution`, `Kilométrage inclus` (vide = « Kilométrage illimité »).
+- `Marque`, `Modèle complet`, `Collection` (liste déroulante), `Tag` (badge d'accroche), `Description` (slogan affiché sous le nom), `Carburant` (Thermique / Électrique), `Places`, `Portes`, `Bagages`, `Photo` (lien commençant par https://, sinon image générique), `Équipements` (séparés par des virgules).
+- **Jamais affichées sur le site** : `Plaque`, `Locataire actuel`, `Date de retour`, `Notes`. Attention quand même : la feuille publiée est lisible par toute personne qui a le lien.
+
+**Bon à savoir**
+- Pour voir une modification tout de suite : admin → *Gestion du Parc* → **Relire la feuille maintenant**. Le bandeau vert indique la dernière lecture et les lignes ignorées (avec la raison).
+- Tant que la feuille est branchée, l'admin ne peut plus ajouter/modifier/supprimer de véhicule ni de catégorie (ce serait écrasé). Les collections et les réservations restent gérées dans l'admin.
+- Si Google ne répond pas ou si la feuille devient invalide, le site garde le dernier catalogue correct.
+- Pour revenir à la gestion depuis l'admin : supprime la variable `GOOGLE_SHEET_CSV_URL` sur Render.
+- Option : `SHEET_SYNC_MINUTES` (1 à 60, défaut 5) change la fréquence de lecture.

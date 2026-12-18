@@ -31,6 +31,13 @@ Légende : ✅ fait / corrigé · 🟢 était déjà correct · ➖ sans objet �
 | 24 | Révoquer et remplacer les clés compromises | ➖ | Aucune clé n'a fuité dans le dépôt, donc rien à révoquer obligatoirement. 👉 Recommandé quand même (voir ci-dessous) si tu as déjà collé ta `DATABASE_URL` ailleurs (Discord, capture d'écran, chat). |
 | 25 | Audit complet | ✅ | Ce document. Autres points corrigés : lecture de cookie qui pouvait planter le serveur, délais réseau contre les connexions lentes volontaires, IDs de réservation et de véhicule validés, login à temps de réponse constant. |
 
+## Synchro Google Sheets (ajoutée le 18/12/2026)
+
+- Le serveur n'accepte comme source qu'une adresse `https://docs.google.com/spreadsheets/...` publiée, ne suit les redirections que vers Google, coupe au bout de 15 s et refuse plus de 2 Mo ou 500 lignes.
+- Chaque ligne passe par la même validation que l'admin (`validateCar`) : champs en liste blanche, photos `https://` uniquement. Les colonnes Plaque, Locataire actuel, Date de retour et Notes ne sont jamais publiées sur le site.
+- Si la feuille est inaccessible, mal publiée ou ne contient aucun véhicule valide, le site garde le dernier catalogue valide. Les échecs apparaissent dans les logs (`sheet_sync_failed`) et dans l'admin.
+- ⚠️ Une feuille « publiée sur le Web » est lisible par toute personne qui a le lien, y compris les colonnes que le site n'affiche pas (locataire actuel, notes).
+
 ## Actions de ta part (je n'ai pas accès à tes comptes)
 
 1. **Envoyer les fichiers sur GitHub** (voir le message de livraison). Render redéploie tout seul.

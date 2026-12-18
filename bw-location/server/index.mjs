@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { DEFAULT_CARS } from './seedData.mjs';
 import { createStore } from './storage.mjs';
+import { createSheetSync } from './sheetSync.mjs';
 import {
   IS_PROD,
   validateEnv,
@@ -494,6 +495,10 @@ function isAllowedOrigin(req) {
 await initAdmin();
 await initDb();
 
+// Catalogue piloté par Google Sheets si GOOGLE_SHEET_CSV_URL est définie (voir server/sheetSync.mjs)
+const sheetSync = createSheetSync({ getDb: loadDb, saveDb });
+const SHEET_LOCKED_MSG = 'Le catalogue est géré depuis Google Sheets : modifie la feuille, le site se met à jour tout seul.';
+
 const server = http.createServer(async (req, res) => {
   let url;
   try {
@@ -558,6 +563,7 @@ const server = http.createServer(async (req, res) => {
         cars: dbCache.cars,
         categories: dbCache.categories,
         collections: dbCache.collections,
+        managedBySheet: sheetSync.enabled,
       });
     }
 
@@ -723,6 +729,30 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { success: true }, { 'Set-Cookie': sessionCookies(admin, SESSION_TTL_MS, false) });
       }
 
+      // Synchro Google Sheets : état + relecture immédiate
+      if (pathname === '/api/admin/sheet-sync') {
+        if (method === 'GET') return sendJson(res, 200, sheetSync.status());
+        if (method === 'POST') {
+          if (!sheetSync.enabled) return sendJson(res, 400, { error: 'Aucune feuille Google Sheets configurée (GOOGLE_SHEET_CSV_URL).' });
+          const status = await sheetSync.runOnce();
+          return sendJson(res, 200, {
+            status,
+            cars: dbCache.cars,
+            categories: dbCache.categories,
+            collections: dbCache.collections,
+          });
+        }
+      }
+
+      // Quand la feuille fait foi, les véhicules et catégories ne se modifient plus depuis l'admin
+      if (
+        sheetSync.enabled &&
+        ((pathname === '/api/admin/cars' || pathname.startsWith('/api/admin/cars/') || pathname === '/api/admin/categories') &&
+          method !== 'GET')
+      ) {
+        return sendJson(res, 409, { error: SHEET_LOCKED_MSG });
+      }
+
       // Bookings management
       if (method === 'GET' && pathname === '/api/admin/bookings') {
         return sendJson(res, 200, { bookings: dbCache.bookings });
@@ -815,6 +845,7 @@ const server = http.createServer(async (req, res) => {
           db[field] = names;
         }
         if (body.cars !== undefined) {
+          if (sheetSync.enabled) return sendJson(res, 409, { error: SHEET_LOCKED_MSG });
           const { cars, error } = validateCarList(body.cars, new Set(db.cars.map((c) => c.id)));
           if (error) return sendJson(res, 400, { error });
           db.cars = cars;
@@ -850,6 +881,7 @@ server.maxHeadersCount = 100;
 
 server.listen(PORT, HOST, () => {
   console.log(`🔒 B & W Secure API Server running on http://${HOST}:${PORT} (stockage : ${store.kind})`);
+  sheetSync.start();
 });
 
 async function shutdown() {

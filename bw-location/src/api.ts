@@ -72,6 +72,24 @@ export const adminDeleteCar = (id: string) =>
 
 export const adminResetFleet = () => request<{ cars: Car[] }>('POST', '/api/admin/cars/reset');
 
+export interface SheetSyncStatus {
+  enabled: boolean;
+  intervalMinutes: number;
+  lastAttemptAt: string | null;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  vehicles: number;
+  skipped: { line: number; name: string; reason: string }[];
+}
+
+export const adminSheetSyncStatus = () => request<SheetSyncStatus>('GET', '/api/admin/sheet-sync');
+
+export const adminSheetSyncNow = () =>
+  request<{ status: SheetSyncStatus; cars: Car[]; categories: string[]; collections: string[] }>(
+    'POST',
+    '/api/admin/sheet-sync'
+  );
+
 export const adminSaveCategories = (categories: string[], cars?: Car[]) =>
   request<{ categories: string[]; cars: Car[] }>('PUT', '/api/admin/categories', { categories, cars });
 

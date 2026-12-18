@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Car, Booking } from '../types';
+import * as api from '../api';
 import { AdminBookingDetailModal } from './AdminBookingDetailModal';
 import { 
   Car as CarIcon, 
@@ -10,6 +11,8 @@ import {
   Eye, 
   LogOut, 
   RotateCcw, 
+  RefreshCw, 
+  FileSpreadsheet, 
   Search, 
   TrendingUp, 
   Calendar, 
@@ -54,6 +57,9 @@ interface AdminDashboardProps {
   onAddCollection: (name: string) => void;
   onRenameCollection: (oldName: string, newName: string) => void;
   onDeleteCollection: (name: string) => void;
+  managedBySheet?: boolean;
+  onSheetSynced?: (data: { cars: Car[]; categories: string[]; collections: string[] }) => void;
+  onAdminError?: (e: unknown) => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -78,9 +84,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onDeleteCategory,
   onAddCollection,
   onRenameCollection,
-  onDeleteCollection
+  onDeleteCollection,
+  managedBySheet = false,
+  onSheetSynced,
+  onAdminError
 }) => {
   const [activeTab, setActiveTab] = useState<'fleet' | 'bookings' | 'categories'>('fleet');
+
+  // Synchro Google Sheets (quand la feuille fait foi pour le catalogue)
+  const [sheetStatus, setSheetStatus] = useState<api.SheetSyncStatus | null>(null);
+  const [sheetSyncing, setSheetSyncing] = useState(false);
+  useEffect(() => {
+    if (!managedBySheet) return;
+    api.adminSheetSyncStatus().then(setSheetStatus).catch(() => setSheetStatus(null));
+  }, [managedBySheet]);
+  const handleSheetSync = async () => {
+    setSheetSyncing(true);
+    try {
+      const res = await api.adminSheetSyncNow();
+      setSheetStatus(res.status);
+      onSheetSynced?.(res);
+    } catch (e) {
+      onAdminError?.(e);
+    } finally {
+      setSheetSyncing(false);
+    }
+  };
+  const formatTime = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : 'jamais';
 
   // Category & Collection management state
   const [newCategoryName, setNewCategoryName] = useState('');
@@ -356,7 +387,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
           </div>
 
-          {activeTab === 'fleet' ? (
+          {activeTab === 'fleet' && managedBySheet ? (
+            <button
+              onClick={handleSheetSync}
+              disabled={sheetSyncing}
+              className="px-4 py-2 rounded-xl bg-terracotta-600 hover:bg-terracotta-700 disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${sheetSyncing ? 'animate-spin' : ''}`} />
+              <span>{sheetSyncing ? 'Synchronisation…' : 'Relire la feuille maintenant'}</span>
+            </button>
+          ) : activeTab === 'fleet' ? (
             <div className="flex items-center gap-2">
               <button
                 onClick={handleResetWithPrompt}
@@ -385,6 +425,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {/* TAB 1: FLEET MANAGEMENT */}
         {activeTab === 'fleet' && (
           <div className="space-y-4">
+
+            {managedBySheet && (
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 p-4 rounded-2xl text-xs space-y-1.5">
+                <div className="flex items-center gap-2 font-semibold">
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>Catalogue géré depuis Google Sheets</span>
+                </div>
+                <p>
+                  Ajoute, modifie ou retire les véhicules dans la feuille : le site la relit
+                  {sheetStatus ? ` toutes les ${sheetStatus.intervalMinutes} min` : ' automatiquement'}. Les changements faits ici seraient refusés.
+                </p>
+                {sheetStatus && (
+                  <p>
+                    Dernière lecture réussie : <strong>{formatTime(sheetStatus.lastSuccessAt)}</strong> · {sheetStatus.vehicles} véhicule(s) publiés
+                    {sheetStatus.skipped.length > 0 && ` · ${sheetStatus.skipped.length} ligne(s) ignorée(s)`}
+                  </p>
+                )}
+                {sheetStatus?.lastError && (
+                  <p className="text-red-700 font-semibold">
+                    Dernière lecture en échec ({sheetStatus.lastError}) : le catalogue précédent reste affiché.
+                  </p>
+                )}
+                {sheetStatus && sheetStatus.skipped.length > 0 && (
+                  <details>
+                    <summary className="cursor-pointer font-semibold">Voir les lignes ignorées</summary>
+                    <ul className="mt-1 max-h-48 overflow-auto list-disc pl-5">
+                      {sheetStatus.skipped.map((s) => (
+                        <li key={`${s.line}-${s.name}`}>
+                          Ligne {s.line} « {s.name} » : {s.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </div>
+            )}
             
             {/* Filter toolbar inside admin */}
             <div className="bg-white p-4 rounded-2xl border border-sand-200 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
