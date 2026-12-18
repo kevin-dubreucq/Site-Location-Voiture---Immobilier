@@ -4,6 +4,7 @@ services:
     name: bw-location
     runtime: node
     plan: free
+    rootDir: bw-location
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
