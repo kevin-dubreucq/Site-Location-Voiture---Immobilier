@@ -1,0 +1,127 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: 'Playfair Display', Georgia, Cambria, "Times New Roman", serif;
+
+  --color-petrol-950: #071217;
+  --color-petrol-900: #0d1e26;
+  --color-petrol-850: #11242d;
+  --color-petrol-800: #162f3a;
+  --color-petrol-700: #204150;
+  --color-petrol-600: #2d586c;
+  --color-petrol-500: #3b748e;
+
+  --color-terracotta-900: #7a2c12;
+  --color-terracotta-800: #9a3412;
+  --color-terracotta-700: #c2410c;
+  --color-terracotta-600: #d85721;
+  --color-terracotta-500: #e76933;
+  --color-terracotta-400: #f08c5d;
+  --color-terracotta-300: #f7ad88;
+  --color-terracotta-200: #fed7aa;
+  --color-terracotta-100: #ffedd5;
+  --color-terracotta-50: #fff7ed;
+
+  --color-sand-50: #fdfcf9;
+  --color-sand-100: #f7f4ec;
+  --color-sand-200: #ede8dc;
+  --color-sand-300: #ded6c4;
+  --color-sand-400: #c6b9a1;
+  --color-sand-500: #a7977e;
+  --color-sand-900: #2c271f;
+
+  --color-sage-50: #f2f7f5;
+  --color-sage-600: #34574e;
+  --color-sage-700: #27443d;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-sand-50);
+    color: #1e293b;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-serif {
+    font-family: var(--font-serif);
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #f4f0e6;
+}
+::-webkit-scrollbar-thumb {
+  background: #c7beaf;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #a99e8d;
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slideUp {
+  animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Hide scrollbar utility */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Print styling for official voucher */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #printable-voucher, #printable-voucher * {
+    visibility: visible;
+  }
+  #printable-voucher {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 24px;
+    background: white !important;
+    color: black !important;
+  }
+}
