@@ -1,0 +1,97 @@
+// Petit client HTTP pour l'API B & W (server/index.mjs).
+// Toutes les écritures passent par ici : le serveur reste la source de vérité.
+import type { Booking, BookingRequest, Car } from './types';
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// Jeton anti-CSRF posé par le serveur à la connexion admin (cookie lisible, lié à la session)
+function readCsrfToken(): string {
+  const match = document.cookie.match(/(?:^|;\s*)(?:__Host-)?bw_csrf=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (method !== 'GET') headers['X-CSRF-Token'] = readCsrfToken();
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      credentials: 'same-origin',
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError('Impossible de contacter le serveur B & W.', 0);
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new ApiError(data.error || `Erreur serveur (${res.status}).`, res.status);
+  }
+  return data as T;
+}
+
+// --- Public ---
+export const createBooking = (payload: BookingRequest) =>
+  request<{ booking: Booking }>('POST', '/api/public/bookings', payload).then((d) => d.booking);
+
+export const lookupBooking = (id: string, email: string) =>
+  request<{ booking: Booking }>('POST', '/api/public/bookings/lookup', { id, email }).then((d) => d.booking);
+
+export const cancelBookingAsClient = (id: string, email: string) =>
+  request<{ booking: Booking }>('POST', `/api/public/bookings/${encodeURIComponent(id)}/cancel`, { email }).then(
+    (d) => d.booking
+  );
+
+// --- Admin ---
+export const adminLogout = () => request<{ authenticated: false }>('POST', '/api/admin/logout');
+
+export const adminUpdateBookingStatus = (id: string, status: Booking['status']) =>
+  request<{ booking: Booking }>('PATCH', `/api/admin/bookings/${encodeURIComponent(id)}`, { status }).then(
+    (d) => d.booking
+  );
+
+export const adminDeleteBooking = (id: string) =>
+  request<{ success: true }>('DELETE', `/api/admin/bookings/${encodeURIComponent(id)}`);
+
+export const adminCreateCar = (car: Car) =>
+  request<{ cars: Car[]; collections: string[] }>('POST', '/api/admin/cars', car);
+
+export const adminUpdateCar = (car: Car) =>
+  request<{ cars: Car[]; collections: string[] }>('PUT', `/api/admin/cars/${encodeURIComponent(car.id)}`, car);
+
+export const adminDeleteCar = (id: string) =>
+  request<{ cars: Car[] }>('DELETE', `/api/admin/cars/${encodeURIComponent(id)}`);
+
+export const adminResetFleet = () => request<{ cars: Car[] }>('POST', '/api/admin/cars/reset');
+
+export interface SheetSyncStatus {
+  enabled: boolean;
+  intervalMinutes: number;
+  lastAttemptAt: string | null;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  vehicles: number;
+  skipped: { line: number; name: string; reason: string }[];
+}
+
+export const adminSheetSyncStatus = () => request<SheetSyncStatus>('GET', '/api/admin/sheet-sync');
+
+export const adminSheetSyncNow = () =>
+  request<{ status: SheetSyncStatus; cars: Car[]; categories: string[]; collections: string[] }>(
+    'POST',
+    '/api/admin/sheet-sync'
+  );
+
+export const adminSaveCategories = (categories: string[], cars?: Car[]) =>
+  request<{ categories: string[]; cars: Car[] }>('PUT', '/api/admin/categories', { categories, cars });
+
+export const adminSaveCollections = (collections: string[], cars?: Car[]) =>
+  request<{ collections: string[]; cars: Car[] }>('PUT', '/api/admin/collections', { collections, cars });

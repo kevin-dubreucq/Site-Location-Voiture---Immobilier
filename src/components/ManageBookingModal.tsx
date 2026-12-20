@@ -1,0 +1,299 @@
+import React, { useState } from 'react';
+import { Booking, BOOKING_STATUS_LABELS } from '../types';
+import { locationLabel } from '../data/agencies';
+import { 
+  X, 
+  Search, 
+  FileCheck, 
+  Calendar, 
+  MapPin, 
+  CheckCircle2, 
+  XCircle, 
+  AlertTriangle, 
+  Printer, 
+  ArrowRight,
+  ShieldCheck,
+  RotateCcw
+} from 'lucide-react';
+
+interface ManageBookingModalProps {
+  bookings: Booking[];
+  onClose: () => void;
+  onLookupBooking: (bookingId: string, email: string) => Promise<Booking>;
+  onCancelBooking: (booking: Booking) => Promise<Booking>;
+  onViewVoucher: (booking: Booking) => void;
+}
+
+export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
+  bookings,
+  onClose,
+  onLookupBooking,
+  onCancelBooking,
+  onViewVoucher
+}) => {
+  const [searchRef, setSearchRef] = useState('');
+  const [searchEmail, setSearchEmail] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(
+    bookings.length > 0 ? bookings[0] : null
+  );
+  const [cancelSuccessId, setCancelSuccessId] = useState<string | null>(null);
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!searchRef.trim() || !searchEmail.trim()) {
+      setActionError('Indiquez la référence du dossier et l’email du conducteur.');
+      return;
+    }
+    setIsSearching(true);
+    setActionError(null);
+    try {
+      const found = await onLookupBooking(searchRef.trim(), searchEmail.trim());
+      setSelectedBooking(found);
+      setCancelSuccessId(null);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Recherche impossible.');
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleCancel = async (booking: Booking) => {
+    const confirm = window.confirm(
+      `Êtes-vous sûr de vouloir annuler gratuitement votre réservation ${booking.id} (${booking.car.name}) ?\n\nPuisque vous n'avez rien payé en ligne, aucun montant n'est retenu.`
+    );
+    if (!confirm) return;
+    setActionError(null);
+    try {
+      const updated = await onCancelBooking(booking);
+      setCancelSuccessId(updated.id);
+      setSelectedBooking(updated);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Annulation impossible.');
+    }
+  };
+
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto">
+      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6">
+        
+        {/* Header */}
+        <div className="bg-petrol-950 text-white p-5 sm:p-6 relative">
+          <button
+            onClick={onClose}
+            className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+
+          <div className="flex items-center gap-2 mb-1">
+            <FileCheck className="w-4 h-4 text-terracotta-400" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-sand-300">
+              Espace Réservation Client
+            </span>
+          </div>
+          <h2 className="text-xl sm:text-2xl font-serif font-bold text-sand-50">
+            Retrouver ou gérer votre dossier
+          </h2>
+          <p className="text-sand-300 text-xs mt-0.5">
+            Consultez votre bon de prise en charge ou annulez sans frais en un clic.
+          </p>
+
+          {/* Quick Search Bar */}
+          <form onSubmit={handleSearch} className="mt-4 flex gap-2">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Ex : BW-2026-K7Q2MX"
+                value={searchRef}
+                onChange={(e) => setSearchRef(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-petrol-900 border border-petrol-700 text-sand-100 text-xs focus:outline-hidden focus:border-terracotta-400"
+              />
+            </div>
+            <input
+              type="email"
+              placeholder="Email du conducteur"
+              value={searchEmail}
+              onChange={(e) => setSearchEmail(e.target.value)}
+              className="flex-1 px-3 py-2 rounded-xl bg-petrol-900 border border-petrol-700 text-sand-100 text-xs focus:outline-hidden focus:border-terracotta-400"
+            />
+            <button
+              type="submit"
+              className="px-4 py-2 bg-terracotta-600 hover:bg-terracotta-500 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              disabled={isSearching}
+            >
+              {isSearching ? 'Recherche…' : 'Rechercher'}
+            </button>
+          </form>
+        </div>
+
+        {/* Modal Body */}
+        <div className="p-5 sm:p-6 max-h-[60vh] overflow-y-auto space-y-4">
+          
+          {actionError && (
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800">
+              {actionError}
+            </div>
+          )}
+
+          {cancelSuccessId && (
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>La réservation {cancelSuccessId} a été annulée avec succès sans aucun frais ni pénalité.</span>
+            </div>
+          )}
+
+          {bookings.length === 0 && !selectedBooking ? (
+            <div className="text-center py-10 bg-sand-50 rounded-2xl border border-sand-200 p-6">
+              <FileCheck className="w-10 h-10 text-stone-400 mx-auto mb-2" />
+              <h3 className="font-bold text-petrol-950 text-sm">Aucune réservation active enregistrée</h3>
+              <p className="text-xs text-stone-500 mt-1 max-w-sm mx-auto">
+                Vous n'avez pas encore validé de réservation sur cet appareil. Choisissez un modèle dans la flotte pour réserver à 0 €.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              
+              {/* Selector if multiple bookings exist */}
+              {bookings.length > 1 && (
+                <div>
+                  <label className="text-[11px] font-semibold text-stone-500 block mb-1">
+                    Sélectionner parmi vos réservations ({bookings.length}) :
+                  </label>
+                  <div className="flex gap-2 overflow-x-auto pb-2">
+                    {bookings.map(b => (
+                      <button
+                        key={b.id}
+                        onClick={() => setSelectedBooking(b)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                          selectedBooking?.id === b.id
+                            ? 'bg-petrol-900 text-white'
+                            : 'bg-sand-100 text-stone-700 hover:bg-sand-200'
+                        }`}
+                      >
+                        {b.id} ({b.car.name})
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {selectedBooking && (
+                <div className="bg-sand-50 rounded-2xl border border-sand-200 p-4 sm:p-5 space-y-4">
+                  {/* Status header */}
+                  <div className="flex items-center justify-between pb-3 border-b border-sand-200">
+                    <div>
+                      <span className="text-xs text-stone-500">Référence dossier :</span>
+                      <div className="text-sm font-mono font-bold text-petrol-950">
+                        {selectedBooking.id}
+                      </div>
+                    </div>
+
+                    <div>
+                      {selectedBooking.status === 'annulée' ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
+                          <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                          {BOOKING_STATUS_LABELS[selectedBooking.status]}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          {BOOKING_STATUS_LABELS[selectedBooking.status] ?? selectedBooking.status}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Vehicle snippet */}
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={selectedBooking.car.image}
+                      alt={selectedBooking.car.name}
+                      className="w-20 h-14 object-cover rounded-xl"
+                    />
+                    <div className="text-xs">
+                      <h4 className="font-bold text-petrol-950 text-sm">{selectedBooking.car.name}</h4>
+                      <div className="text-stone-500">{selectedBooking.car.brand} • {selectedBooking.car.fuelType}</div>
+                      <div className="text-[10px] text-terracotta-800 font-mono font-bold">
+                        Config GTA : Moteur Nv.{selectedBooking.car.tuning?.engineLevel || 3} • Trans. Nv.{selectedBooking.car.tuning?.transmissionLevel || 3} • Freins Nv.{selectedBooking.car.tuning?.brakesLevel || 3} • Susp. Nv.{selectedBooking.car.tuning?.suspensionLevel || 3}
+                      </div>
+                      <div className="text-stone-600 mt-0.5">
+                        Conducteur : {selectedBooking.driver.civility} {selectedBooking.driver.firstName} {selectedBooking.driver.lastName}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Schedule */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-white p-3 rounded-xl border border-sand-200">
+                    <div>
+                      <span className="text-stone-500 block text-[11px]">Prise en charge</span>
+                      <strong className="text-petrol-950">{locationLabel(selectedBooking.pickupAgency)}</strong>
+                      <div className="text-stone-600 text-[11px] mt-0.5">
+                        {selectedBooking.pickupDate} à {selectedBooking.pickupTime}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-stone-500 block text-[11px]">Restitution</span>
+                      <strong className="text-petrol-950">{locationLabel(selectedBooking.returnAgency)}</strong>
+                      <div className="text-stone-600 text-[11px] mt-0.5">
+                        {selectedBooking.returnDate} à {selectedBooking.returnTime}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Financial Recap */}
+                  <div className="flex items-center justify-between text-xs pt-1">
+                    <span className="text-stone-600">Montant à régler sur place :</span>
+                    <span className="font-bold text-petrol-950 text-sm">
+                      {selectedBooking.totalEstimatedPrice} €
+                    </span>
+                  </div>
+
+                  {/* Actions on this booking */}
+                  <div className="pt-3 border-t border-sand-200 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      onClick={() => {
+                        onClose();
+                        onViewVoucher(selectedBooking);
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-petrol-900 text-white text-xs font-semibold hover:bg-petrol-800 transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-terracotta-400" />
+                      <span>Voir & Imprimer le Bon de retrait</span>
+                    </button>
+
+                    {(selectedBooking.status === 'confirmée' || selectedBooking.status === 'en_attente') && (
+                      <button
+                        onClick={() => handleCancel(selectedBooking)}
+                        className="px-3.5 py-2 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>Annuler sans frais</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+            </div>
+          )}
+
+        </div>
+
+        {/* Footer */}
+        <div className="p-4 bg-sand-50 border-t border-sand-200 text-right">
+          <button
+            onClick={onClose}
+            className="px-5 py-2 rounded-xl bg-stone-200 text-stone-700 text-xs font-semibold hover:bg-stone-300 cursor-pointer"
+          >
+            Fermer
+          </button>
+        </div>
+
+      </div>
+    </div>
+  );
+};

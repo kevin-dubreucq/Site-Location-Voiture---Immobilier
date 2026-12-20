@@ -1,0 +1,127 @@
+# Mettre le site B & W en ligne gratuitement
+
+Le site et l'API tournent dans **un seul service gratuit sur Render**. Les données (véhicules, réservations, compte admin) sont rangées dans **une base PostgreSQL gratuite chez Neon**, parce que le disque de Render est effacé à chaque redémarrage.
+
+Compte environ 20 minutes. Tu n'as besoin d'aucune carte bancaire pour suivre ce guide (offres vérifiées le 18/12/2026, elles peuvent changer).
+
+---
+
+## Étape 1 — Créer la base de données (Neon)
+
+1. Va sur <https://neon.com> et clique **Sign up** (le plus simple : « Continue with GitHub » ou Google).
+2. Crée un projet :
+   - **Project name** : `bw-location`
+   - **Region** : `AWS Europe Central 1 (Frankfurt)` (la plus proche de la France)
+   - Laisse le reste par défaut.
+3. Sur le tableau de bord du projet, clique **Connect**. Coche **Connection pooling** puis copie la chaîne qui ressemble à :
+   ```
+   postgresql://neondb_owner:xxxxxxxx@ep-xxxx-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require
+   ```
+   Garde-la de côté : c'est ton `DATABASE_URL`. **Ne la partage avec personne** (elle donne accès à toutes les données).
+
+Tu n'as pas besoin de créer de table : le serveur crée la sienne (`bw_store`) au premier démarrage.
+
+## Étape 2 — Mettre le code sur GitHub
+
+Render déploie depuis un dépôt GitHub.
+
+1. Crée un compte sur <https://github.com> si tu n'en as pas.
+2. Clique **New repository** → nom `bw-location` → coche **Private** → **Create repository**.
+3. Envoie le dossier du projet. Deux façons :
+   - **Avec GitHub Desktop** (recommandé) : *File → Add local repository* → choisis le dossier `bw-location` → *Publish repository*. Le fichier `.gitignore` empêche automatiquement d'envoyer `node_modules`, `dist` et `server/data`.
+   - **Par le site** : *Add file → Upload files* et glisse le contenu du dossier. **Attention : dans ce cas, n'envoie PAS** les dossiers `node_modules`, `dist` et `server/data` (ce dernier contient le mot de passe admin local et les réservations).
+
+## Étape 3 — Créer le service sur Render
+
+1. Va sur <https://render.com> → **Get Started** → connecte-toi avec GitHub.
+2. Clique **New +** → **Blueprint**, puis choisis le dépôt `bw-location`. Render lit le fichier `render.yaml` et prépare un service web **Free** nommé `bw-location`.
+3. Render te demande trois valeurs :
+   | Variable | Quoi mettre |
+   |---|---|
+   | `DATABASE_URL` | la chaîne copiée chez Neon (étape 1) |
+   | `ADMIN_EMAIL` | l'email que tu utiliseras pour te connecter à l'admin |
+   | `ADMIN_PASSWORD` | un **vrai** mot de passe (au moins 12 caractères, pas `admin2026` : le serveur refuse de démarrer sinon) |
+4. Clique **Apply**. Le premier déploiement prend 2 à 4 minutes. Quand le journal affiche
+   `B & W Secure API Server running … (stockage : PostgreSQL)`, c'est en ligne.
+5. Ton adresse est en haut de la page du service, du type `https://bw-location.onrender.com` (ou `bw-location-xxxx.onrender.com` si le nom est pris).
+
+> Si tu préfères sans Blueprint : **New + → Web Service**, choisis le dépôt, puis
+> Runtime `Node`, Build Command `npm ci --include=dev && npm run build`, Start Command `npm start`, Instance Type **Free**,
+> et ajoute dans *Environment* : `NODE_ENV=production`, `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
+
+## Étape 4 — Vérifier
+
+1. Ouvre l'adresse du site : le catalogue doit s'afficher.
+2. Fais une réservation de test.
+3. Connecte-toi à l'admin avec `ADMIN_EMAIL` / `ADMIN_PASSWORD` : la réservation doit apparaître.
+4. Sur Render, clique **Manual Deploy → Restart service**, attends une minute et recharge : la réservation doit toujours être là. Si oui, les données sont bien stockées chez Neon.
+
+## (Optionnel) Reprendre les données de ton PC
+
+Le site en ligne démarre avec la flotte par défaut. Pour y copier tes véhicules et réservations locaux (`server/data/db.json`), depuis le dossier du projet sur ton PC :
+
+```powershell
+# PowerShell (Windows)
+$env:DATABASE_URL="postgresql://...ta chaîne Neon..."
+npm run db:import -- --force
+```
+
+Puis sur Render : **Manual Deploy → Restart service**. Le compte admin, lui, n'est jamais copié : en ligne, il vient de `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+
+---
+
+## Ce qu'il faut savoir sur le gratuit
+
+- **Mise en veille** : après 15 minutes sans visite, Render endort le site. La visite suivante attend **environ 1 minute** le temps qu'il se réveille. Ensuite c'est rapide. C'est la contrepartie du gratuit.
+- **750 heures par mois** offertes par Render : assez pour un service allumé en permanence (un mois = 744 h max). N'ajoute pas un deuxième service gratuit, sinon vous partagez ces heures.
+- **Bande passante** : 5 Go par mois sur l'offre gratuite de Render. Les photos des véhicules sont des liens externes (Unsplash), donc elles ne comptent pas. Un visiteur coûte environ 150 Ko : il faut des dizaines de milliers de visites pour atteindre la limite. Si elle est dépassée sans carte enregistrée, le site est coupé jusqu'au mois suivant.
+- **Neon** : 1 Go de stockage (ta base fait moins de 100 Ko), la base s'endort après 5 minutes et se réveille toute seule en une seconde environ. Rien à faire de ton côté.
+
+## Changer le mot de passe admin
+
+L'admin n'a pas (encore) d'écran pour ça. La méthode : sur Render → *Environment*, change `ADMIN_PASSWORD`, ajoute `ADMIN_RESET` = `1`, sauvegarde (le service redémarre). Une fois connecté, **supprime `ADMIN_RESET`**, sinon le compte est réinitialisé à chaque redémarrage.
+
+Modifier seulement `ADMIN_PASSWORD` ne suffit pas : une fois le compte créé, c'est la base qui fait foi.
+
+## Sécurité
+
+Voir `SECURITE.md`. En bref : pour surveiller le site, Render → ton service → *Logs*, recherche `[SECURITY]`.
+Si tu ajoutes un nom de domaine à toi, ajoute la variable `ALLOWED_ORIGINS` = `https://ton-domaine.fr` sur Render.
+
+## Mettre à jour le site
+
+Chaque modification envoyée sur GitHub (branche `main`) redéploie automatiquement le site. Les données dans Neon ne sont pas touchées.
+
+## Travailler en local (inchangé)
+
+Sans `DATABASE_URL`, le serveur continue d'utiliser `server/data/db.json` et `admin.json` comme avant :
+
+```bash
+npm install
+npm run server   # API sur http://127.0.0.1:3001
+npm run dev      # site sur http://localhost:5173
+```
+
+## Gérer le catalogue depuis Google Sheets
+
+Le site peut relire ta feuille « Gestion flotte B&W » toutes les 5 minutes. La feuille devient alors la référence pour les véhicules : ajoute, modifie ou supprime une ligne, le site suit. Les réservations ne sont jamais touchées.
+
+**Mise en place (une fois)**
+1. Dans Google Sheets : *Fichier → Partager → Publier sur le Web*, choisis l'onglet de la flotte, puis **Publier**. Copie le lien.
+2. Sur Render → ton service → *Environment* → **Add Environment Variable** : `GOOGLE_SHEET_CSV_URL` = le lien copié. Sauvegarde (le service redémarre).
+3. Dans les logs Render, tu dois voir `📄 Catalogue mis à jour depuis Google Sheets : N véhicule(s)`.
+
+**Ce que le site lit dans la feuille** (par le nom de la colonne, l'ordre n'a pas d'importance)
+- `Nom du véhicule` et `Tarif / Jour` : **obligatoires**. Une ligne sans tarif / jour n'apparaît pas sur le site.
+- `Numéro de véhicule`, `Moteur`, `Freins`, `Transmission`, `Suspension` (Origine, Niveau 2, Niveau 3, Max / Compétition), `Turbo` (Oui/Non), `Catégorie` (vide = « Autres »), `Statut` (seul « Disponible » est réservable ; « Maintenance » s'affiche comme indisponible), `Tarif / Semaine`, `Tarif / Mois`.
+- `Prix barré` (affiché seulement s'il est plus élevé que le tarif / jour), `Caution`, `Kilométrage inclus` (vide = « Kilométrage illimité »).
+- `Marque`, `Modèle complet`, `Collection` (liste déroulante), `Tag` (badge d'accroche), `Description` (slogan affiché sous le nom), `Carburant` (Thermique / Électrique), `Places`, `Portes`, `Bagages`, `Photo` (lien commençant par https://, sinon image générique), `Équipements` (séparés par des virgules).
+- **Jamais affichées sur le site** : `Plaque`, `Locataire actuel`, `Date de retour`, `Notes`. Attention quand même : la feuille publiée est lisible par toute personne qui a le lien.
+- **Données privées** : `Locataire actuel`, `Date de retour`, `Notes` et les prix neufs (PDM, Classic Bikes) sont dans l'onglet **« Privé (ne pas publier) »**, qui n'est pas publié. Ne les remets pas dans l'onglet « Flotte Véhicules ». Dans « Publier sur le Web », garde seulement « Flotte Véhicules » coché, jamais « Document entier ».
+
+**Bon à savoir**
+- Pour voir une modification tout de suite : admin → *Gestion du Parc* → **Relire la feuille maintenant**. Le bandeau vert indique la dernière lecture et les lignes ignorées (avec la raison).
+- Tant que la feuille est branchée, l'admin ne peut plus ajouter/modifier/supprimer de véhicule ni de catégorie (ce serait écrasé). Les collections et les réservations restent gérées dans l'admin.
+- Si Google ne répond pas ou si la feuille devient invalide, le site garde le dernier catalogue correct.
+- Pour revenir à la gestion depuis l'admin : supprime la variable `GOOGLE_SHEET_CSV_URL` sur Render.
+- Option : `SHEET_SYNC_MINUTES` (1 à 60, défaut 5) change la fréquence de lecture.
