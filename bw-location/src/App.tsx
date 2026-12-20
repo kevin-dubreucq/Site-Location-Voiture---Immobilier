@@ -34,13 +34,10 @@ const upsertBooking = (list: Booking[], booking: Booking) =>
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { WhyNoPayment } from './components/WhyNoPayment';
-import { BrandMarquee } from './components/BrandMarquee';
-import { SearchResults } from './components/SearchResults';
-import { FeaturedSelection } from './components/FeaturedSelection';
-import { TripSearch } from './components/SearchForm';
 import { CollectionsMenu } from './components/CollectionsMenu';
 import { FleetCatalog } from './components/FleetCatalog';
 import { HowItWorks } from './components/HowItWorks';
+import { AgenciesSection } from './components/AgenciesSection';
 import { CustomerReviews } from './components/CustomerReviews';
 import { FaqSection } from './components/FaqSection';
 import { Footer } from './components/Footer';
@@ -146,58 +143,24 @@ export const App: React.FC = () => {
     returnTime: string;
   } | undefined>(undefined);
 
-  // Pages du site public : accueil (réservation directe), résultats d'une recherche, catalogue complet.
-  // Le hash (#resultats, #catalogue) permet d'utiliser le bouton Retour du navigateur.
-  type View = 'accueil' | 'resultats' | 'catalogue';
-  const viewFromHash = (): View =>
-    window.location.hash === '#catalogue' ? 'catalogue' : window.location.hash === '#resultats' ? 'resultats' : 'accueil';
-  const [view, setViewState] = useState<View>(() => (viewFromHash() === 'catalogue' ? 'catalogue' : 'accueil'));
-  const [lastSearch, setLastSearch] = useState<TripSearch | undefined>(undefined);
-
-  const setView = (next: View) => {
-    setViewState(next);
-    const hash = next === 'accueil' ? '' : `#${next}`;
-    if (window.location.hash !== hash) {
-      window.history.pushState(null, '', hash || window.location.pathname + window.location.search);
-    }
-    window.scrollTo({ top: 0 });
-  };
-
-  useEffect(() => {
-    const onPop = () => setViewState(viewFromHash());
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
-
-  // Pas de recherche en mémoire (ex. : page rechargée sur #resultats) : retour à l'accueil
-  const effectiveView: View = view === 'resultats' && !lastSearch ? 'accueil' : view;
-
-  const scrollToSection = (sectionId: string) => {
+  // Smooth scroll helper
+  const navigateToSection = (sectionId: string) => {
     const el = document.getElementById(sectionId);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
-  // Navigation : « flotte » ouvre le catalogue, les autres liens reviennent à l'accueil puis défilent
-  const navigateToSection = (sectionId: string) => {
-    if (sectionId === 'flotte') {
-      setView('catalogue');
-      return;
-    }
-    if (effectiveView !== 'accueil') {
-      setView('accueil');
-      if (sectionId !== 'hero') setTimeout(() => scrollToSection(sectionId), 60);
-      return;
-    }
-    scrollToSection(sectionId);
-  };
-
-  const openCatalog = () => setView('catalogue');
-
-  // Recherche depuis l'accueil : on affiche les véhicules disponibles pour ce trajet
-  const handleHeroSearch = (params: TripSearch) => {
-    setLastSearch(params);
+  // Hero search trigger
+  const handleHeroSearch = (params: {
+    pickupAgency: string;
+    returnAgency: string;
+    pickupDate: string;
+    pickupTime: string;
+    returnDate: string;
+    returnTime: string;
+    category: CarCategory;
+  }) => {
     setSearchParams({
       pickupAgency: params.pickupAgency,
       returnAgency: params.returnAgency,
@@ -207,12 +170,8 @@ export const App: React.FC = () => {
       returnTime: params.returnTime
     });
     setSelectedCategory(params.category);
-    if (effectiveView !== 'resultats') setView('resultats');
-  };
-
-  const handleSelectCollection = (col: string) => {
-    setSelectedCollection(col);
-    if (effectiveView !== 'catalogue') setView('catalogue');
+    navigateToSection('flotte');
+    setToastMessage(`Recherche mise à jour pour vos dates.`);
   };
 
   // Toggle comparison item
@@ -248,7 +207,7 @@ export const App: React.FC = () => {
     setBookings((prev) => upsertBooking(prev, booking));
     setCarToBook(null);
     setConfirmedBooking(booking);
-    setToastMessage(`Réservation ${booking.id} enregistrée ! Nous vous appellerons pour fixer le lieu de retrait.`);
+    setToastMessage(`Réservation ${booking.id} enregistrée ! Elle sera validée par l’agence.`);
   };
 
   const handleLookupBooking = async (id: string, email: string) => {
@@ -457,7 +416,7 @@ export const App: React.FC = () => {
   const comparedCars = cars.filter(c => comparedCarIds.includes(c.id));
 
   return (
-    <div className="min-h-screen bg-ink-950 text-stone-900 flex flex-col selection:bg-ember-500 selection:text-ink-950">
+    <div className="min-h-screen bg-sand-50 text-stone-900 flex flex-col selection:bg-terracotta-200 selection:text-petrol-950">
       
       {/* Navigation with Admin quick access */}
       <Navbar
@@ -469,61 +428,51 @@ export const App: React.FC = () => {
       />
 
       <main className="flex-1">
-        {effectiveView === 'accueil' && (
-          <>
-            {/* Accueil : module de réservation en premier */}
-            <Hero
-              categories={categories}
-              onSearch={handleHeroSearch}
-              onExploreClick={openCatalog}
-              cars={cars}
-              initialSearch={lastSearch}
-            />
-            <BrandMarquee cars={cars} />
-            <CollectionsMenu
-              cars={cars}
-              collections={collections}
-              selectedCollection={selectedCollection}
-              onSelectCollection={handleSelectCollection}
-            />
-            <FeaturedSelection cars={cars} onDetails={(car) => setCarForDetails(car)} onBrowseCatalog={openCatalog} />
-            <WhyNoPayment />
-            <HowItWorks />
-            <CustomerReviews />
-            <FaqSection />
-          </>
-        )}
+        {/* Hero Section with interactive search bar */}
+        <Hero
+          categories={categories}
+          onSearch={handleHeroSearch}
+          onExploreClick={() => navigateToSection('flotte')}
+        />
 
-        {effectiveView === 'resultats' && lastSearch && (
-          <SearchResults
-            cars={cars}
-            categories={categories}
-            search={lastSearch}
-            onSearch={handleHeroSearch}
-            onBook={(car) => setCarToBook(car)}
-            onDetails={(car) => setCarForDetails(car)}
-            onBrowseCatalog={openCatalog}
-            onBackHome={() => setView('accueil')}
-          />
-        )}
+        {/* Why No Online Payment Section */}
+        <WhyNoPayment />
 
-        {effectiveView === 'catalogue' && (
-          <FleetCatalog
-            cars={cars}
-            categories={categories}
-            collections={collections}
-            selectedCategory={selectedCategory}
-            onSelectCategory={setSelectedCategory}
-            selectedCollection={selectedCollection}
-            onSelectCollection={setSelectedCollection}
-            onSelectCarToBook={(car) => setCarToBook(car)}
-            onSelectCarDetails={(car) => setCarForDetails(car)}
-            comparedCarIds={comparedCarIds}
-            onToggleCompare={handleToggleCompare}
-            onOpenCompareModal={() => setIsCompareModalOpen(true)}
-            onSearchDates={() => setView('accueil')}
-          />
-        )}
+        {/* Collections Menu Section */}
+        <CollectionsMenu
+          cars={cars}
+          collections={collections}
+          selectedCollection={selectedCollection}
+          onSelectCollection={setSelectedCollection}
+        />
+
+        {/* Fleet Catalog & Filters (Dynamic from cars state) */}
+        <FleetCatalog
+          cars={cars}
+          categories={categories}
+          collections={collections}
+          selectedCategory={selectedCategory}
+          onSelectCategory={setSelectedCategory}
+          selectedCollection={selectedCollection}
+          onSelectCollection={setSelectedCollection}
+          onSelectCarToBook={(car) => setCarToBook(car)}
+          onSelectCarDetails={(car) => setCarForDetails(car)}
+          comparedCarIds={comparedCarIds}
+          onToggleCompare={handleToggleCompare}
+          onOpenCompareModal={() => setIsCompareModalOpen(true)}
+        />
+
+        {/* How It Works in 4 Steps */}
+        <HowItWorks />
+
+        {/* Agencies Network Section */}
+        <AgenciesSection />
+
+        {/* Client Reviews Section */}
+        <CustomerReviews />
+
+        {/* Interactive FAQ Section */}
+        <FaqSection />
       </main>
 
       {/* Footer */}

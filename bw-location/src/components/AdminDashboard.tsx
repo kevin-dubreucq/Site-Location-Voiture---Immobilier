@@ -1,4 +1,3 @@
-import { locationLabel } from '../data/agencies';
 import React, { useEffect, useState } from 'react';
 import { Car, Booking } from '../types';
 import * as api from '../api';
@@ -159,7 +158,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       const matchName = `${b.driver.firstName} ${b.driver.lastName}`.toLowerCase().includes(q);
       const matchPhone = b.driver.phone?.toLowerCase().includes(q) || false;
       const matchCar = b.car.name.toLowerCase().includes(q);
-      return matchId || matchName || matchPhone || matchCar;
+      const matchAgency = b.pickupAgency.toLowerCase().includes(q);
+      return matchId || matchName || matchPhone || matchCar || matchAgency;
     }
     return true;
   });
@@ -524,7 +524,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <th className="p-3.5">Catégorie</th>
                       <th className="p-3.5">Config GTA (1 à 5)</th>
                       <th className="p-3.5">Tarif / jour</th>
-                      <th className="p-3.5">Caution</th>
+                      <th className="p-3.5">Caution agence</th>
                       <th className="p-3.5">Statut</th>
                       <th className="p-3.5 text-right">Actions</th>
                     </tr>
@@ -773,7 +773,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </td>
 
                           <td className="p-3.5">
-                            <div className="font-semibold text-stone-800 text-[11px]">{locationLabel(booking.pickupAgency)}</div>
+                            <div className="font-semibold text-stone-800 text-[11px]">{booking.pickupAgency}</div>
                             <div className="text-[11px] text-stone-500">Du {booking.pickupDate} au {booking.returnDate}</div>
                           </td>
 
@@ -782,7 +782,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               {booking.totalEstimatedPrice} $
                             </div>
                             <span className="text-[10px] text-stone-400">
-                              {booking.paymentMethodAtCounter === 'cash_los_santos' ? '💵 Cash' : booking.paymentMethodAtCounter === 'maze_bank' ? '🏦 Virement' : '📑 Facture'}
+                              {booking.paymentMethodAtCounter === 'cash_los_santos' ? '💵 Cash' : booking.paymentMethodAtCounter === 'maze_bank' ? '🏦 Maze Bank' : '📑 Facture'}
                             </span>
                           </td>
 
