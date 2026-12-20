@@ -1,0 +1,385 @@
+import React from 'react';
+import { Booking } from '../types';
+import { locationLabel } from '../data/agencies';
+import { GtaTuningBadge } from './GtaTuningBadge';
+import { 
+  X, 
+  User, 
+  Phone, 
+  Mail, 
+  CreditCard, 
+  Calendar, 
+  MapPin, 
+  CheckCircle2, 
+  Clock, 
+  Printer, 
+  Trash2, 
+  XCircle, 
+  Sparkles,
+  FileText,
+  ShieldCheck,
+  Car as CarIcon,
+  MessageSquare
+} from 'lucide-react';
+
+interface AdminBookingDetailModalProps {
+  booking: Booking | null;
+  onClose: () => void;
+  onUpdateStatus: (bookingId: string, newStatus: Booking['status']) => void;
+  onDeleteBooking: (bookingId: string) => void;
+  onPrintVoucher: (booking: Booking) => void;
+}
+
+export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = ({
+  booking,
+  onClose,
+  onUpdateStatus,
+  onDeleteBooking,
+  onPrintVoucher
+}) => {
+  if (!booking) return null;
+
+
+  const getStatusBadge = (status: Booking['status']) => {
+    switch (status) {
+      case 'en_attente':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+            <Clock className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
+            Nouvelle demande reçue (En attente)
+          </span>
+        );
+      case 'confirmée':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800 border border-sky-200">
+            <CheckCircle2 className="w-3.5 h-3.5 text-sky-600" />
+            Validée / Prête au garage
+          </span>
+        );
+      case 'clés_remises':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+            Véhicule en circulation (Clés remises)
+          </span>
+        );
+      case 'terminée':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-stone-100 text-stone-700 border border-stone-200">
+            Terminée / Restituée
+          </span>
+        );
+      case 'annulée':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">
+            <XCircle className="w-3.5 h-3.5 text-rose-600" />
+            Dossier Annulé / Refusé
+          </span>
+        );
+      default:
+        return null;
+    }
+  };
+
+  const getPaymentLabel = (method: string) => {
+    switch (method) {
+      case 'cash_los_santos':
+        return '💵 Espèces / Cash In-Game';
+      case 'maze_bank':
+        return '🏦 Virement';
+      case 'facture_entreprise':
+        return '📑 Facture Entreprise / Faction';
+      default:
+        return '💵 Espèces';
+    }
+  };
+
+  const handleDelete = () => {
+    const ok = window.confirm(`Supprimer définitivement la réservation ${booking.id} du registre ?`);
+    if (ok) {
+      onDeleteBooking(booking.id);
+      onClose();
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto">
+      <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6">
+        
+        {/* Header */}
+        <div className="bg-petrol-950 text-white p-5 sm:p-6 flex items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-terracotta-500 text-white">
+                DOSSIER CLIENT COMPLET
+              </span>
+              <span className="text-sand-400 text-xs font-mono">
+                Reçu le {new Date(booking.createdAt).toLocaleDateString('fr-FR')} à {new Date(booking.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+              </span>
+            </div>
+
+            <h2 className="text-xl sm:text-2xl font-serif font-bold text-sand-50 flex items-center gap-2">
+              <span>Réservation {booking.id}</span>
+            </h2>
+            <div className="mt-2">
+              {getStatusBadge(booking.status)}
+            </div>
+          </div>
+
+          <button
+            onClick={onClose}
+            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Content Body */}
+        <div className="p-5 sm:p-7 max-h-[70vh] overflow-y-auto space-y-6">
+          
+          {/* Quick Status Bar */}
+          <div className="bg-sand-100/70 p-3.5 rounded-2xl border border-sand-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <span className="text-xs font-bold text-petrol-950">
+              Modifier l'état du dossier :
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                onClick={() => onUpdateStatus(booking.id, 'en_attente')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  booking.status === 'en_attente' ? 'bg-amber-600 text-white' : 'bg-white border border-sand-300 text-stone-700 hover:bg-sand-50'
+                }`}
+              >
+                En attente
+              </button>
+              <button
+                onClick={() => onUpdateStatus(booking.id, 'confirmée')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  booking.status === 'confirmée' ? 'bg-sky-600 text-white' : 'bg-white border border-sand-300 text-stone-700 hover:bg-sand-50'
+                }`}
+              >
+                Prête au garage
+              </button>
+              <button
+                onClick={() => onUpdateStatus(booking.id, 'clés_remises')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  booking.status === 'clés_remises' ? 'bg-emerald-600 text-white' : 'bg-white border border-sand-300 text-stone-700 hover:bg-sand-50'
+                }`}
+              >
+                Clés remises
+              </button>
+              <button
+                onClick={() => onUpdateStatus(booking.id, 'terminée')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  booking.status === 'terminée' ? 'bg-stone-700 text-white' : 'bg-white border border-sand-300 text-stone-700 hover:bg-sand-50'
+                }`}
+              >
+                Restituée
+              </button>
+              <button
+                onClick={() => onUpdateStatus(booking.id, 'annulée')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  booking.status === 'annulée' ? 'bg-rose-600 text-white' : 'bg-white border border-sand-300 text-stone-700 hover:bg-sand-50'
+                }`}
+              >
+                Annulée
+              </button>
+            </div>
+          </div>
+
+          {/* Section 1 : Client Info (Formulaire rempli par le client) */}
+          <div className="bg-white rounded-2xl border border-sand-200 p-4 sm:p-5 shadow-2xs space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-petrol-950 font-serif flex items-center gap-2 border-b border-sand-100 pb-2">
+              <User className="w-4 h-4 text-terracotta-600" />
+              <span>Coordonnées du Client (Formulaire envoyé)</span>
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <span className="text-stone-400 block text-[11px]">Identité Personnage RP</span>
+                <strong className="text-sm text-petrol-950 font-serif">
+                  {booking.driver.civility} {booking.driver.firstName} {booking.driver.lastName}
+                </strong>
+              </div>
+
+              <div>
+                <span className="text-stone-400 block text-[11px]">Numéro Téléphone / Fréquence Radio</span>
+                <strong className="text-sm text-terracotta-700 font-mono flex items-center gap-1.5">
+                  <Phone className="w-3.5 h-3.5" />
+                  {booking.driver.phone || 'Non renseigné'}
+                </strong>
+              </div>
+
+              <div>
+                <span className="text-stone-400 block text-[11px]">Email / Discord</span>
+                <span className="text-stone-800 font-medium flex items-center gap-1.5">
+                  <Mail className="w-3.5 h-3.5 text-stone-400" />
+                  {booking.driver.email}
+                </span>
+              </div>
+
+              <div>
+                <span className="text-stone-400 block text-[11px]">Numéro de Permis / ID Citoyen</span>
+                <span className="font-mono font-bold text-petrol-950 bg-sand-100 px-2 py-0.5 rounded inline-block">
+                  {booking.driver.licenseNumber}
+                </span>
+              </div>
+            </div>
+
+            {booking.driver.flightOrTrainNumber && (
+              <div className="pt-2 text-xs text-stone-600 border-t border-sand-100">
+                <span className="text-stone-400 text-[11px] block">Lieu de RDV / Numéro de Vol :</span>
+                <strong className="text-petrol-950">{booking.driver.flightOrTrainNumber}</strong>
+              </div>
+            )}
+
+            {booking.driver.specialRequests && (
+              <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900 mt-2">
+                <span className="font-bold flex items-center gap-1.5 mb-0.5">
+                  <MessageSquare className="w-3.5 h-3.5 text-amber-700" />
+                  Message / Demande spéciale du client :
+                </span>
+                <p className="italic">« {booking.driver.specialRequests} »</p>
+              </div>
+            )}
+          </div>
+
+          {/* Section 2 : Véhicule & Configs GTA Tuning */}
+          <div className="bg-white rounded-2xl border border-sand-200 p-4 sm:p-5 shadow-2xs space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-petrol-950 font-serif flex items-center gap-2 border-b border-sand-100 pb-2">
+              <CarIcon className="w-4 h-4 text-terracotta-600" />
+              <span>Véhicule Réservé & Tuning Los Santos</span>
+            </h3>
+
+            <div className="flex flex-col sm:flex-row items-center gap-4">
+              <img
+                src={booking.car.image}
+                alt={booking.car.name}
+                className="w-full sm:w-40 h-24 object-cover rounded-xl border border-sand-200"
+              />
+              <div className="w-full text-xs space-y-1">
+                <span className="text-[10px] font-bold text-terracotta-600 uppercase tracking-wider">
+                  {booking.car.category}
+                </span>
+                <h4 className="text-base font-bold text-petrol-950 font-serif">
+                  {booking.car.name}
+                </h4>
+                <p className="text-stone-500 text-[11px]">
+                  {booking.car.brand} • {booking.car.fuelType} • {booking.car.seats} places
+                </p>
+                <div className="text-[11px] text-stone-700 pt-1">
+                  Tarif journalier : <strong className="text-petrol-950">{booking.car.pricePerDay} $ / jour</strong> (Caution : {booking.car.depositAmount} $)
+                </div>
+              </div>
+            </div>
+
+            {/* Performance GTA Tuning */}
+            <div className="pt-2">
+              <GtaTuningBadge
+                tuning={booking.car.tuning || {
+                  engineLevel: 3,
+                  transmissionLevel: 3,
+                  brakesLevel: 3,
+                  suspensionLevel: 3,
+                  turbo: true
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Section 3 : Lieu & Dates */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="p-4 rounded-2xl bg-white border border-sand-200 space-y-1.5">
+              <span className="font-bold text-petrol-950 flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-terracotta-600" />
+                Lieu de Prise en Charge
+              </span>
+              <p className="font-semibold text-stone-900">{locationLabel(booking.pickupAgency)}</p>
+              <div className="flex items-center gap-1.5 text-stone-700 pt-1">
+                <Calendar className="w-3 h-3 text-stone-400" />
+                <span>Le <strong>{booking.pickupDate}</strong> à <strong>{booking.pickupTime}</strong></span>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white border border-sand-200 space-y-1.5">
+              <span className="font-bold text-petrol-950 flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-stone-400" />
+                Lieu de Restitution
+              </span>
+              <p className="font-semibold text-stone-900">{locationLabel(booking.returnAgency)}</p>
+              <div className="flex items-center gap-1.5 text-stone-700 pt-1">
+                <Calendar className="w-3 h-3 text-stone-400" />
+                <span>Le <strong>{booking.returnDate}</strong> à <strong>{booking.returnTime}</strong></span>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 4 : Montant In-Game & Mode de Paiement */}
+          <div className="p-4 rounded-2xl bg-petrol-950 text-white space-y-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-sand-300">Mode de règlement choisi par le client pour le garage :</span>
+              <span className="font-bold text-sand-50 bg-petrol-900 px-3 py-1 rounded-lg border border-petrol-700">
+                {getPaymentLabel(booking.paymentMethodAtCounter)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between text-xs pt-2 border-t border-petrol-800">
+              <span className="text-sand-300">Durée de la location :</span>
+              <span className="font-bold text-white">{booking.days} jour{booking.days > 1 ? 's' : ''}</span>
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-petrol-800">
+              <div>
+                <span className="text-xs text-sand-400 block">Total à encaisser au garage :</span>
+              </div>
+              <div className="text-2xl font-bold font-serif text-terracotta-400">
+                {booking.totalEstimatedPrice} $
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        {/* Modal Actions Footer */}
+        <div className="p-4 sm:p-6 bg-sand-50 border-t border-sand-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => onPrintVoucher(booking)}
+              className="px-3.5 py-2 rounded-xl border border-sand-300 bg-white hover:bg-sand-100 text-stone-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Printer className="w-3.5 h-3.5 text-petrol-800" />
+              <span>Imprimer Bon officiel</span>
+            </button>
+
+            <button
+              onClick={handleDelete}
+              className="px-3.5 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Supprimer le dossier</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {booking.status === 'en_attente' && (
+              <button
+                onClick={() => onUpdateStatus(booking.id, 'clés_remises')}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Valider & Remettre les Clés</span>
+              </button>
+            )}
+
+            <button
+              onClick={onClose}
+              className="px-5 py-2 rounded-xl bg-petrol-900 hover:bg-petrol-800 text-white text-xs font-semibold cursor-pointer"
+            >
+              Fermer
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+};
