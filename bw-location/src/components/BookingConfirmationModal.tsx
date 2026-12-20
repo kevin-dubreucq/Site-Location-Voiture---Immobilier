@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import { Booking } from '../types';
-import { AGENCIES } from '../data/agencies';
+import { locationLabel } from '../data/agencies';
+import { CONTACTS } from '../data/contacts';
 import { 
   CheckCircle, 
   Printer, 
@@ -47,8 +48,6 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
 
   if (!booking) return null;
 
-  const pickupAgency = AGENCIES.find(a => a.id === booking.pickupAgency);
-  const returnAgency = AGENCIES.find(a => a.id === booking.returnAgency);
 
   const handlePrint = () => {
     window.print();
@@ -110,7 +109,7 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
                 Félicitations {booking.driver.civility} {booking.driver.lastName} !
               </h3>
               <p className="text-xs text-sand-200 mt-1 leading-relaxed">
-                Votre véhicule est officiellement réservé. Vous présenterez ce bon à l'agence pour retirer les clés et régler sur place.
+                Votre véhicule est officiellement réservé. Nous vous appellerons pour fixer le lieu de retrait. Présentez ce bon pour récupérer les clés et régler sur place.
               </p>
             </div>
           </div>
@@ -148,22 +147,21 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
             </div>
           </div>
 
-          {/* Schedule & Agency details */}
+          {/* Dates & lieu */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="p-4 rounded-2xl bg-white border border-sand-200 space-y-1.5">
               <span className="font-bold text-petrol-950 flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-terracotta-600" />
                 Prise en charge
               </span>
-              <p className="font-semibold text-stone-800">{pickupAgency?.name}</p>
-              <p className="text-stone-500 text-[11px]">{pickupAgency?.address}</p>
+              <p className="font-semibold text-stone-800">{locationLabel(booking.pickupAgency)}</p>
               <div className="flex items-center gap-1.5 text-stone-600 pt-1">
                 <Calendar className="w-3 h-3 text-stone-400" />
                 <span>{booking.pickupDate} à {booking.pickupTime}</span>
               </div>
               <div className="flex items-center gap-1.5 text-stone-500 text-[11px]">
                 <Phone className="w-3 h-3 text-stone-400" />
-                <span>{pickupAgency?.phone}</span>
+                <span>{CONTACTS.map((c) => `${c.phone} (${c.name})`).join(' · ')}</span>
               </div>
             </div>
 
@@ -172,8 +170,7 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
                 <MapPin className="w-3.5 h-3.5 text-stone-400" />
                 Restitution
               </span>
-              <p className="font-semibold text-stone-800">{returnAgency?.name}</p>
-              <p className="text-stone-500 text-[11px]">{returnAgency?.address}</p>
+              <p className="font-semibold text-stone-800">{locationLabel(booking.returnAgency)}</p>
               <div className="flex items-center gap-1.5 text-stone-600 pt-1">
                 <Calendar className="w-3 h-3 text-stone-400" />
                 <span>{booking.returnDate} à {booking.returnTime}</span>
@@ -184,9 +181,9 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
           {/* Simulated QR Code for fast counter scan */}
           <div className="p-4 rounded-2xl bg-sand-100/70 border border-sand-200 flex items-center justify-between gap-4">
             <div className="text-xs space-y-1">
-              <span className="font-bold text-petrol-950 block">Pass Borne Express & Comptoir</span>
+              <span className="font-bold text-petrol-950 block">Pass de retrait express</span>
               <p className="text-stone-500 text-[11px]">
-                Présentez ce QR Code à l'agent d'accueil pour éditer vos clés en 3 minutes.
+                Présentez ce QR Code lors du retrait pour récupérer vos clés en quelques minutes.
               </p>
               <span className="text-[10px] text-terracotta-700 font-mono">
                 CODE: {booking.id}
@@ -202,7 +199,7 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
           {/* Documents required checklist */}
           <div className="bg-sand-50 p-4 rounded-2xl border border-sand-200 text-xs">
             <span className="font-bold text-petrol-950 block mb-2">
-              📋 Documents à présenter le jour du retrait en agence :
+              📋 Documents à présenter le jour du retrait :
             </span>
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-stone-600 text-[11px]">
               <li className="flex items-center gap-1.5">

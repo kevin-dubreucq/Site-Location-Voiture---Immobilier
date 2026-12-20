@@ -40,7 +40,7 @@ export const TESTIMONIALS: Testimonial[] = [
     city: 'Del Perro Beach',
     rating: 5,
     date: 'Il y a 2 semaines',
-    comment: 'Réservation express pour un week-end à Del Perro. J’ai présenté mon bon avec le QR code, remis mon permis au comptoir, 5 minutes montre en main et j’avais les clés de l’Übermacht Cypher.',
+    comment: 'Réservation express pour un week-end à Del Perro. J’ai présenté mon bon avec le QR code, remis mon permis, 5 minutes montre en main et j’avais les clés de l’Übermacht Cypher.',
     carModel: 'Übermacht Cypher',
     avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80'
   }
@@ -49,24 +49,19 @@ export const TESTIMONIALS: Testimonial[] = [
 export interface FaqItem {
   question: string;
   answer: string;
-  category: 'Paiement & Caution' | 'Réservation & Annulation' | 'Prise en charge' | 'Assurances';
+  category: 'Paiement & Caution' | 'Réservation & Annulation' | 'Prise en charge';
 }
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
     category: 'Paiement & Caution',
     question: 'Comment s’effectue le règlement chez B & W ?',
-    answer: 'Chez B & W, vous réservez votre véhicule en quelques clics et vous réglez directement en agence lors de la remise des clés, après avoir inspecté le véhicule avec notre équipe.'
-  },
-  {
-    category: 'Paiement & Caution',
-    question: 'Quels sont les moyens de paiement acceptés au comptoir le jour du départ ?',
-    answer: 'En agence, vous pouvez régler en espèces (Cash Los Santos), par virement Maze Bank ou sur facture faction/entreprise pour les comptes professionnels validés.'
+    answer: 'Chez B & W, vous réservez votre véhicule en quelques clics et vous réglez sur place lors de la remise des clés, après avoir inspecté le véhicule avec notre équipe.'
   },
   {
     category: 'Paiement & Caution',
     question: 'Comment fonctionne la caution / dépôt de garantie ?',
-    answer: 'Un dépôt de garantie est enregistré au moment de la signature du contrat en agence. Le montant dépend de la catégorie du véhicule. Avec l’option « Sérénité Zéro Franchise », le dépôt est réduit au strict minimum.'
+    answer: 'Un dépôt de garantie est enregistré au moment de la signature du contrat, à la remise des clés. Le montant dépend de la catégorie du véhicule. Avec l’option « Sérénité Zéro Franchise », le dépôt est réduit au strict minimum.'
   },
   {
     category: 'Réservation & Annulation',
@@ -75,13 +70,8 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     category: 'Prise en charge',
-    question: 'Quels documents dois-je présenter en agence pour retirer la voiture ?',
-    answer: 'Il vous suffit de présenter : 1) Votre bon de réservation (sur smartphone ou imprimé), 2) Votre permis de conduire valide, et 3) Une pièce d’identité en cours de validité.'
-  },
-  {
-    category: 'Assurances',
-    question: 'Les véhicules sont-ils assurés d’office ?',
-    answer: 'Oui, tous nos véhicules incluent de base une assurance Responsabilité Civile illimitée, la protection contre le vol et l’incendie, ainsi qu’une assistance dépannage 24h/24 et 7j/7 dans tout San Andreas.'
+    question: 'Où et comment récupérer le véhicule ?',
+    answer: 'Après votre demande, nous vous appelons pour convenir ensemble du lieu de retrait. Le jour J, présentez : 1) Votre bon de réservation (sur smartphone ou imprimé), 2) Votre permis de conduire valide, et 3) Une pièce d’identité en cours de validité.'
   }
 ];
 
@@ -103,7 +93,7 @@ export const WHY_POINTS = [
   },
   {
     number: '04',
-    title: 'Prise en main express en agence',
-    desc: 'Grâce à votre Bon de réservation muni de son QR Code, vos formalités au comptoir sont réglées en moins de 5 minutes.'
+    title: 'Prise en main express',
+    desc: 'Grâce à votre Bon de réservation muni de son QR Code, vos formalités sont réglées en moins de 5 minutes.'
   }
 ];

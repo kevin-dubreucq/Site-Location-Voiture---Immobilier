@@ -345,7 +345,8 @@ export function validateNameList(list, max = 50) {
 }
 
 // --- Réservations ---
-export const AGENCY_IDS = ['lsia-airport', 'legion-square', 'vinewood-hills', 'del-perro-pier', 'sandy-shores', 'paleto-bay'];
+// Plus d'agences : le lieu de retrait est fixé au téléphone
+export const LOCATION_TBD = 'a-definir';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function isIsoDate(v) {
@@ -374,9 +375,8 @@ export function validateBookingRequest(body) {
   if (span < 0) return { error: 'La date de restitution doit être après la date de départ.' };
   if (span > 365 * DAY_MS) return { error: 'Durée de location trop longue (1 an maximum).' };
 
-  const pickupAgency = cleanStr(body.pickupAgency, 60);
-  const returnAgency = cleanStr(body.returnAgency, 60);
-  if (!AGENCY_IDS.includes(pickupAgency) || !AGENCY_IDS.includes(returnAgency)) return { error: 'Agence inconnue.' };
+  const pickupAgency = LOCATION_TBD;
+  const returnAgency = LOCATION_TBD;
 
   const d = body.driver && typeof body.driver === 'object' ? body.driver : {};
   const driver = {

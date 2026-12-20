@@ -415,7 +415,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
           <div className="border-t border-sand-200 pt-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-petrol-950 font-serif mb-3 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Tarification & Conditions en Agence</span>
+              <span>Tarification & Conditions</span>
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -445,7 +445,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
               </div>
 
               <div>
-                <label className="text-[11px] font-semibold text-stone-700 block mb-1">Caution en agence (€)</label>
+                <label className="text-[11px] font-semibold text-stone-700 block mb-1">Caution (€)</label>
                 <input
                   type="number"
                   min="200"

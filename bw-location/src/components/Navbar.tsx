@@ -1,18 +1,7 @@
-import React, { useState } from 'react';
-import { 
-  ShieldCheck, 
-  Car, 
-  FileCheck, 
-  Phone, 
-  Menu, 
-  X, 
-  MapPin, 
-  HelpCircle, 
-  Sparkles,
-  Search,
-  Lock,
-  UserCheck
-} from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { FileCheck, Menu, X, Lock, ArrowUpRight } from 'lucide-react';
+import { Logo } from './ui/Logo';
+export { Logo };
 
 interface NavbarProps {
   onOpenManageBooking: () => void;
@@ -22,14 +11,30 @@ interface NavbarProps {
   onOpenAdmin: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ 
-  onOpenManageBooking, 
+const LINKS = [
+  { id: 'flotte', label: 'Catalogue' },
+  { id: 'collections', label: 'Collections' },
+  { id: 'sans-prepaiement', label: 'Engagements' },
+  { id: 'comment-ca-marche', label: 'Comment ça marche' },
+  { id: 'faq', label: 'FAQ' },
+];
+
+export const Navbar: React.FC<NavbarProps> = ({
+  onOpenManageBooking,
   onNavigateToSection,
   bookingCount,
   isAdminLoggedIn,
-  onOpenAdmin
+  onOpenAdmin,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const handleNavClick = (sectionId: string) => {
     onNavigateToSection(sectionId);
@@ -37,256 +42,135 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full shadow-xs">
-      {/* Top Banner: Service Assurance & Admin Quick Pill */}
-      <div className="bg-petrol-950 text-sand-100 text-xs sm:text-sm py-2 px-4 border-b border-petrol-800/80">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2 truncate">
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-terracotta-500/20 text-terracotta-400 border border-terracotta-500/30">
-              <Sparkles className="w-3 h-3 text-terracotta-400" />
-              LOS SANTOS
-            </span>
-            <span className="hidden sm:inline font-medium text-sand-200">
-              Flotte préparée & disponible immédiatement dans nos 6 agences de San Andreas.
-            </span>
-            <span className="sm:hidden font-medium text-sand-200 truncate">
-              Flotte préparée • 6 agences San Andreas
-            </span>
-          </div>
+    <header
+      className={`sticky top-0 z-40 w-full transition-colors duration-300 ${
+        scrolled || mobileMenuOpen
+          ? 'bg-ink-950/85 backdrop-blur-xl border-b border-white/10'
+          : 'bg-ink-950 border-b border-transparent'
+      }`}
+    >
+      <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-6">
+        <button onClick={() => handleNavClick('hero')} className="cursor-pointer text-left shrink-0" aria-label="B & W, retour en haut">
+          <Logo />
+        </button>
 
-          <div className="flex items-center gap-4 text-xs font-medium text-sand-300">
-            <a 
-              href="tel:0800942026" 
-              className="hidden md:flex items-center gap-1.5 hover:text-terracotta-400 transition-colors"
-            >
-              <Phone className="w-3.5 h-3.5 text-terracotta-400" />
-              <span>Conseiller dédié :</span>
-              <span className="font-semibold text-sand-100">0800 94 20 26</span>
-            </a>
-
-            {/* Admin trigger button in topbar */}
+        {/* Liens bureau */}
+        <div className="hidden lg:flex items-center gap-1">
+          {LINKS.map((l) => (
             <button
-              onClick={onOpenAdmin}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                isAdminLoggedIn
-                  ? 'bg-emerald-600/90 text-white hover:bg-emerald-500 shadow-xs'
-                  : 'bg-petrol-800 hover:bg-petrol-700 text-sand-200 border border-petrol-700'
-              }`}
+              key={l.id}
+              onClick={() => handleNavClick(l.id)}
+              className="px-3 py-2 rounded-md text-[13px] font-medium text-white/65 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
             >
-              <Lock className="w-3 h-3 text-terracotta-400" />
-              <span>{isAdminLoggedIn ? 'Espace Admin Flotte' : 'Connexion Admin'}</span>
-              {isAdminLoggedIn && (
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
-              )}
+              {l.label}
             </button>
-          </div>
+          ))}
         </div>
-      </div>
 
-      {/* Main Navigation Bar */}
-      <nav className="bg-sand-50/95 backdrop-blur-md border-b border-sand-200 transition-all">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          {/* Brand Logo */}
-          <button 
-            onClick={() => handleNavClick('hero')} 
-            className="flex items-center gap-3 group text-left cursor-pointer"
+        {/* Actions */}
+        <div className="hidden sm:flex items-center gap-2">
+          <button
+            onClick={onOpenAdmin}
+            title={isAdminLoggedIn ? 'Espace admin' : 'Connexion admin'}
+            aria-label={isAdminLoggedIn ? 'Espace admin' : 'Connexion admin'}
+            className={`relative w-10 h-10 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
+              isAdminLoggedIn
+                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                : 'border-white/10 text-white/55 hover:text-white hover:border-white/25'
+            }`}
           >
-            <div className="w-11 h-11 rounded-xl bg-petrol-900 border border-petrol-800 flex items-center justify-center text-white shadow-md group-hover:bg-petrol-800 transition-colors relative overflow-hidden">
-              <div className="absolute -right-2 -bottom-2 w-7 h-7 bg-terracotta-500/30 rounded-full blur-xs"></div>
-              <Car className="w-6 h-6 text-terracotta-400 group-hover:scale-105 transition-transform" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold tracking-tight text-xl text-petrol-950 font-serif">
-                  B & W
-                </span>
-                <span className="text-[10px] uppercase tracking-widest font-semibold px-1.5 py-0.5 rounded bg-terracotta-100 text-terracotta-700">
-                  Los Santos
-                </span>
-              </div>
-              <p className="text-[11px] text-stone-500 font-medium tracking-wide">
-                Location de véhicules d'exception
-              </p>
-            </div>
+            <Lock className="w-4 h-4" />
+            {isAdminLoggedIn && <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400" />}
           </button>
 
-          {/* Desktop Navigation Links */}
-          <div className="hidden lg:flex items-center gap-7">
-            <button
-              onClick={() => handleNavClick('collections')}
-              className="text-sm font-medium text-stone-700 hover:text-terracotta-600 transition-colors cursor-pointer"
-            >
-              Collections
-            </button>
-            <button
-              onClick={() => handleNavClick('flotte')}
-              className="text-sm font-medium text-stone-700 hover:text-terracotta-600 transition-colors cursor-pointer"
-            >
-              Notre Flotte
-            </button>
-            <button
-              onClick={() => handleNavClick('sans-prepaiement')}
-              className="text-sm font-medium text-stone-700 hover:text-terracotta-600 transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              Nos Engagements
-            </button>
-            <button
-              onClick={() => handleNavClick('comment-ca-marche')}
-              className="text-sm font-medium text-stone-700 hover:text-terracotta-600 transition-colors cursor-pointer"
-            >
-              Comment ça marche
-            </button>
-            <button
-              onClick={() => handleNavClick('agences')}
-              className="text-sm font-medium text-stone-700 hover:text-terracotta-600 transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <MapPin className="w-4 h-4 text-stone-400" />
-              Nos Agences
-            </button>
-            <button
-              onClick={() => handleNavClick('faq')}
-              className="text-sm font-medium text-stone-700 hover:text-terracotta-600 transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <HelpCircle className="w-4 h-4 text-stone-400" />
-              FAQ
-            </button>
-          </div>
+          <button
+            onClick={onOpenManageBooking}
+            className="relative h-10 px-4 rounded-md border border-white/10 hover:border-white/25 text-white/85 hover:text-white text-[13px] font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <FileCheck className="w-4 h-4" />
+            <span>Mes réservations</span>
+            {bookingCount > 0 && (
+              <span className="min-w-5 h-5 px-1 rounded-full bg-ember-500 text-ink-950 text-[10px] flex items-center justify-center font-bold">
+                {bookingCount}
+              </span>
+            )}
+          </button>
 
-          {/* Action Buttons */}
-          <div className="hidden sm:flex items-center gap-2.5">
-            <button
-              onClick={onOpenManageBooking}
-              className="relative px-3.5 py-2 rounded-lg border border-sand-300 bg-white hover:bg-sand-100 text-stone-700 text-xs font-semibold flex items-center gap-2 shadow-2xs hover:border-sand-400 transition-all cursor-pointer"
-            >
-              <FileCheck className="w-4 h-4 text-terracotta-600" />
-              <span>Gérer ma réservation</span>
-              {bookingCount > 0 && (
-                <span className="w-5 h-5 rounded-full bg-terracotta-600 text-white text-[10px] flex items-center justify-center font-bold">
-                  {bookingCount}
-                </span>
-              )}
-            </button>
+          <button
+            onClick={() => handleNavClick('hero')}
+            className="h-10 px-4 rounded-md bg-ember-500 hover:bg-ember-400 text-ink-950 text-[13px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            Réserver
+            <ArrowUpRight className="w-4 h-4" />
+          </button>
+        </div>
 
-            <button
-              onClick={() => handleNavClick('flotte')}
-              className="px-4 py-2.5 rounded-lg bg-terracotta-600 hover:bg-terracotta-700 text-white text-xs font-semibold shadow-sm hover:shadow transition-all flex items-center gap-2 cursor-pointer"
-            >
-              <Search className="w-3.5 h-3.5" />
-              <span>Réserver</span>
-            </button>
-          </div>
+        {/* Mobile */}
+        <div className="flex items-center gap-2 sm:hidden">
+          <button
+            onClick={onOpenManageBooking}
+            className="relative w-10 h-10 rounded-md border border-white/10 text-white/80 flex items-center justify-center"
+            aria-label="Mes réservations"
+          >
+            <FileCheck className="w-4 h-4" />
+            {bookingCount > 0 && (
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-ember-500 text-ink-950 text-[9px] flex items-center justify-center font-bold">
+                {bookingCount}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="w-10 h-10 rounded-md border border-white/10 text-white flex items-center justify-center cursor-pointer"
+            aria-label="Menu"
+            aria-expanded={mobileMenuOpen}
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+        <button
+          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          className="hidden sm:flex lg:hidden w-10 h-10 rounded-md border border-white/10 text-white items-center justify-center cursor-pointer -ml-4"
+          aria-label="Menu"
+          aria-expanded={mobileMenuOpen}
+        >
+          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </button>
+      </nav>
 
-          {/* Mobile Menu Button */}
-          <div className="flex items-center gap-2 lg:hidden">
+      {mobileMenuOpen && (
+        <div className="lg:hidden border-t border-white/10 px-4 pt-2 pb-6 animate-slideUp">
+          {LINKS.map((l, i) => (
             <button
-              onClick={onOpenAdmin}
-              className="p-2 rounded-lg border border-sand-300 bg-white text-stone-700 hover:bg-sand-100"
-              title="Accès Admin"
+              key={l.id}
+              onClick={() => handleNavClick(l.id)}
+              className="w-full flex items-baseline gap-4 py-3.5 border-b border-white/5 text-left"
             >
-              <Lock className="w-4 h-4 text-terracotta-600" />
+              <span className="font-mono text-[11px] text-ember-500">0{i + 1}</span>
+              <span className="font-display text-2xl text-white">{l.label}</span>
             </button>
-
+          ))}
+          <div className="grid grid-cols-2 gap-2 pt-5">
             <button
-              onClick={onOpenManageBooking}
-              className="p-2 rounded-lg border border-sand-300 bg-white text-stone-700 hover:bg-sand-100 relative"
-              title="Gérer ma réservation"
+              onClick={() => {
+                onOpenAdmin();
+                setMobileMenuOpen(false);
+              }}
+              className="h-11 rounded-md border border-white/15 text-white/85 text-sm font-semibold flex items-center justify-center gap-2"
             >
-              <FileCheck className="w-4 h-4 text-terracotta-600" />
-              {bookingCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-terracotta-600 text-white text-[9px] flex items-center justify-center font-bold">
-                  {bookingCount}
-                </span>
-              )}
+              <Lock className="w-4 h-4" />
+              {isAdminLoggedIn ? 'Espace admin' : 'Admin'}
             </button>
-
             <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg border border-sand-300 bg-white text-stone-700 hover:bg-sand-100 cursor-pointer"
-              aria-label="Menu"
+              onClick={() => handleNavClick('hero')}
+              className="h-11 rounded-md bg-ember-500 text-ink-950 text-sm font-bold flex items-center justify-center gap-1.5"
             >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              Réserver
+              <ArrowUpRight className="w-4 h-4" />
             </button>
           </div>
         </div>
-
-        {/* Mobile Dropdown Menu */}
-        {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-sand-200 bg-sand-50 px-4 pt-3 pb-6 space-y-3 shadow-lg">
-            <button
-              onClick={() => handleNavClick('collections')}
-              className="w-full text-left py-2.5 px-3 rounded-md text-sm font-medium text-stone-800 hover:bg-sand-100"
-            >
-              ✨ Collections
-            </button>
-            <button
-              onClick={() => handleNavClick('flotte')}
-              className="w-full text-left py-2.5 px-3 rounded-md text-sm font-medium text-stone-800 hover:bg-sand-100"
-            >
-              🚗 Notre Flotte & Tarifs
-            </button>
-            <button
-              onClick={() => handleNavClick('sans-prepaiement')}
-              className="w-full text-left py-2.5 px-3 rounded-md text-sm font-medium text-stone-800 hover:bg-sand-100 flex items-center gap-2"
-            >
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              Nos Engagements
-            </button>
-            <button
-              onClick={() => handleNavClick('comment-ca-marche')}
-              className="w-full text-left py-2.5 px-3 rounded-md text-sm font-medium text-stone-800 hover:bg-sand-100"
-            >
-              📋 Comment ça marche
-            </button>
-            <button
-              onClick={() => handleNavClick('agences')}
-              className="w-full text-left py-2.5 px-3 rounded-md text-sm font-medium text-stone-800 hover:bg-sand-100 flex items-center gap-2"
-            >
-              <MapPin className="w-4 h-4 text-stone-500" />
-              Nos Agences
-            </button>
-            <button
-              onClick={() => handleNavClick('faq')}
-              className="w-full text-left py-2.5 px-3 rounded-md text-sm font-medium text-stone-800 hover:bg-sand-100 flex items-center gap-2"
-            >
-              <HelpCircle className="w-4 h-4 text-stone-500" />
-              FAQ
-            </button>
-
-            <div className="pt-2 border-t border-sand-200 flex flex-col gap-2">
-              <button
-                onClick={() => {
-                  onOpenAdmin();
-                  setMobileMenuOpen(false);
-                }}
-                className="w-full py-2.5 px-3 rounded-lg border border-sand-300 bg-white text-stone-800 text-sm font-semibold flex items-center justify-center gap-2"
-              >
-                <Lock className="w-4 h-4 text-terracotta-600" />
-                <span>{isAdminLoggedIn ? 'Tableau de bord Admin' : 'Connexion Admin'}</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  onOpenManageBooking();
-                  setMobileMenuOpen(false);
-                }}
-                className="w-full py-2.5 px-3 rounded-lg border border-sand-300 bg-white text-stone-800 text-sm font-semibold flex items-center justify-center gap-2"
-              >
-                <FileCheck className="w-4 h-4 text-terracotta-600" />
-                Gérer ma réservation
-              </button>
-              
-              <button
-                onClick={() => handleNavClick('flotte')}
-                className="w-full py-2.5 px-3 rounded-lg bg-terracotta-600 text-white text-sm font-semibold shadow-sm flex items-center justify-center gap-2"
-              >
-                <Search className="w-4 h-4" />
-                Trouver un véhicule
-              </button>
-            </div>
-          </div>
-        )}
-      </nav>
+      )}
     </header>
   );
 };

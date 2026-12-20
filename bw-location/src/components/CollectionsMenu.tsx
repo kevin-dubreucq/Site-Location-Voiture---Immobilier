@@ -1,6 +1,8 @@
 import React from 'react';
 import { Car as CarType } from '../types';
-import { Layers, Sparkles, Crown, Flame, Shield, Mountain, Zap, ArrowRight } from 'lucide-react';
+import { Sparkles, Crown, Flame, Shield, Mountain, Zap, ArrowRight } from 'lucide-react';
+import { SectionHeading } from './ui/SectionHeading';
+import { CarImage } from './ui/CarImage';
 
 interface CollectionsMenuProps {
   cars: CarType[];
@@ -81,41 +83,33 @@ export const CollectionsMenu: React.FC<CollectionsMenuProps> = ({
   };
 
   return (
-    <section id="collections" className="py-16 bg-petrol-950 text-white border-y border-petrol-800 relative overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-terracotta-500/20 border border-terracotta-500/30 text-terracotta-400 text-xs font-semibold uppercase tracking-wider mb-3">
-              <Layers className="w-3.5 h-3.5" />
-              Menu par Collection
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-serif font-bold text-sand-50">
-              Explorez nos Collections B & W
-            </h2>
-            <p className="mt-2 text-sand-300 text-sm sm:text-base max-w-2xl">
-              Sélectionnez une collection thématique pour trier instantanément notre flotte selon votre style de conduite à Los Santos.
-            </p>
-          </div>
+    <section id="collections" className="relative py-24 bg-ink-950 text-bone border-b border-white/10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <SectionHeading
+          index="01"
+          eyebrow="Collections"
+          title={<>Choisissez <span className="text-outline">votre style</span></>}
+          intro="Chaque collection regroupe des modèles pensés pour un usage : parader sur Vinewood, drifter sur les quais, escorter un convoi ou partir dans le comté."
+          aside={
+            <button
+              onClick={() => handleSelect('Toutes')}
+              className={`h-11 px-5 rounded-md text-[13px] font-semibold transition-colors cursor-pointer flex items-center gap-2 ${
+                selectedCollection === 'Toutes'
+                  ? 'bg-white text-ink-950'
+                  : 'border border-white/15 text-white hover:border-white/35'
+              }`}
+            >
+              Toute la flotte · {cars.length}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          }
+        />
 
-          <button
-            onClick={() => handleSelect('Toutes')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 self-start md:self-auto ${
-              selectedCollection === 'Toutes'
-                ? 'bg-terracotta-600 text-white shadow-md'
-                : 'bg-petrol-900 text-sand-200 border border-petrol-700 hover:border-terracotta-400'
-            }`}
-          >
-            <span>Toutes les collections ({cars.length})</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        {/* Collections Cards Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-          {availableCollections.map((colName) => {
-            const count = cars.filter((c) => c.collection === colName).length;
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+          {availableCollections.map((colName, i) => {
+            const inCollection = cars.filter((c) => c.collection === colName);
+            const count = inCollection.length;
+            const cover = [...inCollection].sort((a, b) => b.rating - a.rating)[0];
             const meta = getCollectionMeta(colName);
             const Icon = meta.icon;
             const isActive = selectedCollection === colName;
@@ -124,49 +118,36 @@ export const CollectionsMenu: React.FC<CollectionsMenuProps> = ({
               <button
                 key={colName}
                 onClick={() => handleSelect(colName)}
-                className={`text-left p-5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between group ${
-                  isActive
-                    ? 'bg-gradient-to-br from-terracotta-600 to-terracotta-700 border-terracotta-400 shadow-xl scale-[1.02]'
-                    : `bg-gradient-to-br ${meta.accent} bg-petrol-900/80 hover:bg-petrol-900 hover:border-terracotta-400/70`
+                aria-pressed={isActive}
+                className={`group relative text-left rounded-lg overflow-hidden border transition-colors cursor-pointer min-h-[220px] sm:min-h-[280px] flex flex-col justify-end ${
+                  isActive ? 'border-ember-500 ring-1 ring-ember-500/50' : 'border-white/10 hover:border-white/30'
                 }`}
               >
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                      isActive ? 'bg-white/20 text-white' : 'bg-petrol-950/80 border border-petrol-800'
-                    }`}>
-                      <Icon className={`w-5 h-5 ${isActive ? 'text-white' : meta.iconColor}`} />
-                    </div>
-                    <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                      isActive
-                        ? 'bg-white text-terracotta-700'
-                        : 'bg-petrol-950/80 text-sand-200 border border-petrol-800'
-                    }`}>
-                      {count} véhicule{count > 1 ? 's' : ''}
-                    </span>
-                  </div>
+                <CarImage src={cover?.image} alt="" className="absolute inset-0" />
+                <div className={`absolute inset-0 ${isActive ? 'bg-gradient-to-t from-ink-950 via-ink-950/70 to-ember-500/20' : 'bg-gradient-to-t from-ink-950 via-ink-950/75 to-ink-950/10'}`} />
 
-                  <h3 className="font-serif font-bold text-base text-white mb-1">
-                    {colName}
-                  </h3>
-                  <p className={`text-xs leading-relaxed ${
-                    isActive ? 'text-sand-100' : 'text-sand-300'
-                  }`}>
-                    {meta.desc}
-                  </p>
+                <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
+                  <span className="font-mono text-xs text-white/60">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="w-9 h-9 rounded-md bg-ink-950/60 backdrop-blur-sm border border-white/15 flex items-center justify-center">
+                    <Icon className={`w-4 h-4 ${isActive ? 'text-white' : meta.iconColor}`} />
+                  </span>
                 </div>
 
-                <div className={`mt-4 pt-3 border-t flex items-center justify-between text-[11px] font-semibold ${
-                  isActive ? 'border-white/20 text-white' : 'border-petrol-800 text-terracotta-400 group-hover:text-terracotta-300'
-                }`}>
-                  <span>{isActive ? 'Collection sélectionnée' : 'Voir la collection'}</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                <div className="relative p-5">
+                  <div className="font-mono text-[11px] text-white/70 mb-2">
+                    {count} véhicule{count > 1 ? 's' : ''}
+                  </div>
+                  <h3 className="font-display text-xl text-white leading-none">{colName}</h3>
+                  <p className="text-xs text-white/65 leading-relaxed mt-2 line-clamp-2">{meta.desc}</p>
+                  <div className="mt-4 flex items-center gap-1.5 text-[12px] font-semibold text-white">
+                    <span className={isActive ? 'text-ember-400' : ''}>{isActive ? 'Collection affichée' : 'Voir la collection'}</span>
+                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  </div>
                 </div>
               </button>
             );
           })}
         </div>
-
       </div>
     </section>
   );

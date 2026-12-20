@@ -57,18 +57,6 @@ export interface Car {
   highlightText: string;
 }
 
-export interface Agency {
-  id: string;
-  name: string;
-  city: string;
-  type: 'Aéroport LSIA' | 'Centre-ville' | 'Vinewood' | 'Désert / Comté';
-  address: string;
-  phone: string;
-  hours: string;
-  availableVehicles: number;
-  badge?: string;
-}
-
 export interface BookingOptions {
   extraDriver: boolean;
   childSeat: boolean;

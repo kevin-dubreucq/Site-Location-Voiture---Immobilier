@@ -210,7 +210,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
               </strong>
               <span>
                 En confirmant votre réservation, ce véhicule vous est garanti et bloqué avec un bon officiel. 
-                Le règlement et la remise des clés s'effectuent directement en agence. Caution en agence : {car.depositAmount} €.
+                Le lieu de retrait est fixé par téléphone ; le règlement se fait à la remise des clés. Caution : {car.depositAmount} €.
               </span>
             </div>
           </div>

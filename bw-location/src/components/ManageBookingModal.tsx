@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Booking, BOOKING_STATUS_LABELS } from '../types';
-import { AGENCIES } from '../data/agencies';
+import { locationLabel } from '../data/agencies';
 import { 
   X, 
   Search, 
@@ -74,7 +74,6 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
     }
   };
 
-  const pickupAgency = selectedBooking ? AGENCIES.find(a => a.id === selectedBooking.pickupAgency) : null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto">
@@ -231,14 +230,14 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-white p-3 rounded-xl border border-sand-200">
                     <div>
                       <span className="text-stone-500 block text-[11px]">Prise en charge</span>
-                      <strong className="text-petrol-950">{pickupAgency?.name}</strong>
+                      <strong className="text-petrol-950">{locationLabel(selectedBooking.pickupAgency)}</strong>
                       <div className="text-stone-600 text-[11px] mt-0.5">
                         {selectedBooking.pickupDate} à {selectedBooking.pickupTime}
                       </div>
                     </div>
                     <div>
                       <span className="text-stone-500 block text-[11px]">Restitution</span>
-                      <strong className="text-petrol-950">{selectedBooking.returnAgency}</strong>
+                      <strong className="text-petrol-950">{locationLabel(selectedBooking.returnAgency)}</strong>
                       <div className="text-stone-600 text-[11px] mt-0.5">
                         {selectedBooking.returnDate} à {selectedBooking.returnTime}
                       </div>
@@ -247,7 +246,7 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
 
                   {/* Financial Recap */}
                   <div className="flex items-center justify-between text-xs pt-1">
-                    <span className="text-stone-600">Montant à régler en agence :</span>
+                    <span className="text-stone-600">Montant à régler sur place :</span>
                     <span className="font-bold text-petrol-950 text-sm">
                       {selectedBooking.totalEstimatedPrice} €
                     </span>

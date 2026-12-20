@@ -1,6 +1,6 @@
 import React from 'react';
 import { Booking } from '../types';
-import { AGENCIES } from '../data/agencies';
+import { locationLabel } from '../data/agencies';
 import { GtaTuningBadge } from './GtaTuningBadge';
 import { 
   X, 
@@ -39,8 +39,6 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
 }) => {
   if (!booking) return null;
 
-  const pickupAgency = AGENCIES.find(a => a.id === booking.pickupAgency);
-  const returnAgency = AGENCIES.find(a => a.id === booking.returnAgency);
 
   const getStatusBadge = (status: Booking['status']) => {
     switch (status) {
@@ -88,11 +86,11 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
       case 'cash_los_santos':
         return '💵 Espèces / Cash In-Game';
       case 'maze_bank':
-        return '🏦 Carte / Compte Maze Bank';
+        return '🏦 Virement';
       case 'facture_entreprise':
         return '📑 Facture Entreprise / Faction';
       default:
-        return '💵 Espèces au comptoir';
+        return '💵 Espèces';
     }
   };
 
@@ -269,7 +267,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
                   {booking.car.brand} • {booking.car.fuelType} • {booking.car.seats} places
                 </p>
                 <div className="text-[11px] text-stone-700 pt-1">
-                  Tarif journalier : <strong className="text-petrol-950">{booking.car.pricePerDay} $ / jour</strong> (Caution en agence : {booking.car.depositAmount} $)
+                  Tarif journalier : <strong className="text-petrol-950">{booking.car.pricePerDay} $ / jour</strong> (Caution : {booking.car.depositAmount} $)
                 </div>
               </div>
             </div>
@@ -288,15 +286,14 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
             </div>
           </div>
 
-          {/* Section 3 : Agences & Dates */}
+          {/* Section 3 : Lieu & Dates */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="p-4 rounded-2xl bg-white border border-sand-200 space-y-1.5">
               <span className="font-bold text-petrol-950 flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-terracotta-600" />
                 Lieu de Prise en Charge
               </span>
-              <p className="font-semibold text-stone-900">{pickupAgency?.name}</p>
-              <p className="text-stone-500 text-[11px]">{pickupAgency?.address}</p>
+              <p className="font-semibold text-stone-900">{locationLabel(booking.pickupAgency)}</p>
               <div className="flex items-center gap-1.5 text-stone-700 pt-1">
                 <Calendar className="w-3 h-3 text-stone-400" />
                 <span>Le <strong>{booking.pickupDate}</strong> à <strong>{booking.pickupTime}</strong></span>
@@ -308,8 +305,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
                 <MapPin className="w-3.5 h-3.5 text-stone-400" />
                 Lieu de Restitution
               </span>
-              <p className="font-semibold text-stone-900">{returnAgency?.name}</p>
-              <p className="text-stone-500 text-[11px]">{returnAgency?.address}</p>
+              <p className="font-semibold text-stone-900">{locationLabel(booking.returnAgency)}</p>
               <div className="flex items-center gap-1.5 text-stone-700 pt-1">
                 <Calendar className="w-3 h-3 text-stone-400" />
                 <span>Le <strong>{booking.returnDate}</strong> à <strong>{booking.returnTime}</strong></span>

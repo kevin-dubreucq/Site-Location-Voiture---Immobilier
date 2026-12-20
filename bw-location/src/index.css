@@ -1,35 +1,61 @@
 @import "tailwindcss";
 
+/*
+ * Design « Carbone & Champagne » (proposition premium du 19/12/2026)
+ * Noir carbone, ivoire et un seul accent or champagne (finitions d'habitacle, jantes, écussons).
+ * Polices : Saira (titres, prix, chiffres) + Hanken Grotesk (texte).
+ * Les anciens noms de couleurs (petrol, terracotta, sand) sont gardés pour que les
+ * fenêtres (réservation, admin…) suivent la nouvelle palette sans être réécrites.
+ */
 @theme {
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-serif: 'Playfair Display', Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: 'Hanken Grotesk', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: 'Saira', 'Hanken Grotesk', system-ui, sans-serif;
+  --font-display: 'Saira', 'Hanken Grotesk', system-ui, sans-serif;
+  --font-mono: 'Saira', 'Hanken Grotesk', system-ui, sans-serif;
 
-  --color-petrol-950: #071217;
-  --color-petrol-900: #0d1e26;
-  --color-petrol-850: #11242d;
-  --color-petrol-800: #162f3a;
-  --color-petrol-700: #204150;
-  --color-petrol-600: #2d586c;
-  --color-petrol-500: #3b748e;
+  /* Noirs graphite (ex-« petrol ») */
+  --color-petrol-950: #09090b;
+  --color-petrol-900: #111114;
+  --color-petrol-850: #16161a;
+  --color-petrol-800: #1d1d22;
+  --color-petrol-700: #2b2b31;
+  --color-petrol-600: #3e3e46;
+  --color-petrol-500: #5c5c66;
 
-  --color-terracotta-900: #7a2c12;
-  --color-terracotta-800: #9a3412;
-  --color-terracotta-700: #c2410c;
-  --color-terracotta-600: #d85721;
-  --color-terracotta-500: #e76933;
-  --color-terracotta-400: #f08c5d;
-  --color-terracotta-300: #f7ad88;
-  --color-terracotta-200: #fed7aa;
-  --color-terracotta-100: #ffedd5;
-  --color-terracotta-50: #fff7ed;
+  --color-ink-950: #09090b;
+  --color-ink-900: #111114;
+  --color-ink-850: #16161a;
+  --color-ink-800: #1d1d22;
+  --color-ink-700: #2b2b31;
+  --color-ink-600: #3e3e46;
 
-  --color-sand-50: #fdfcf9;
-  --color-sand-100: #f7f4ec;
-  --color-sand-200: #ede8dc;
-  --color-sand-300: #ded6c4;
-  --color-sand-400: #c6b9a1;
-  --color-sand-500: #a7977e;
-  --color-sand-900: #2c271f;
+  /* Or champagne (ex-« terracotta ») */
+  --color-terracotta-900: #3f3017;
+  --color-terracotta-800: #5c4520;
+  --color-terracotta-700: #735a2a;
+  --color-terracotta-600: #8c6d35;
+  --color-terracotta-500: #c8a66a;
+  --color-terracotta-400: #d9be8a;
+  --color-terracotta-300: #e9d6ae;
+  --color-terracotta-200: #f2e6cc;
+  --color-terracotta-100: #f8f1e2;
+  --color-terracotta-50: #fcf9f2;
+
+  --color-ember-600: #8c6d35;
+  --color-ember-500: #c8a66a;
+  --color-ember-400: #d9be8a;
+  --color-ember-300: #e9d6ae;
+
+  /* Blancs os (ex-« sand ») */
+  --color-sand-50: #fafaf8;
+  --color-sand-100: #f3f2ee;
+  --color-sand-200: #e7e5df;
+  --color-sand-300: #d6d3cb;
+  --color-sand-400: #b3afa5;
+  --color-sand-500: #8f8b81;
+  --color-sand-900: #23211d;
+
+  --color-bone: #f4f1ea;
 
   --color-sage-50: #f2f7f5;
   --color-sage-600: #34574e;
@@ -38,8 +64,8 @@
 
 @layer base {
   body {
-    background-color: var(--color-sand-50);
-    color: #1e293b;
+    background-color: var(--color-ink-950);
+    color: #f4f1ea;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
@@ -47,46 +73,107 @@
 
   h1, h2, h3, .font-serif {
     font-family: var(--font-serif);
+    letter-spacing: -0.01em;
   }
+}
+
+/* Titres larges et serrés, typographie « plaque / course » */
+.font-display {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* Texte métal champagne (mots mis en valeur dans les titres) */
+.text-outline {
+  color: transparent;
+  background: linear-gradient(100deg, #8c6d35 0%, #e9d6ae 35%, #c8a66a 55%, #f2e6cc 75%, #a8864d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* Filet doré fin */
+.hairline-gold {
+  background: linear-gradient(90deg, transparent, rgba(200, 166, 106, 0.6), transparent);
+}
+
+/* Texture fibre de carbone très discrète */
+.bg-carbon {
+  background-color: #0d0d10;
+  background-image:
+    linear-gradient(27deg, #0b0b0e 5px, transparent 5px),
+    linear-gradient(207deg, #0b0b0e 5px, transparent 5px),
+    linear-gradient(27deg, #121216 5px, transparent 5px),
+    linear-gradient(207deg, #121216 5px, transparent 5px),
+    linear-gradient(90deg, #0f0f12 10px, transparent 10px),
+    linear-gradient(#0e0e11 25%, #0c0c0f 25%, #0c0c0f 50%, transparent 50%, transparent 75%, #101013 75%, #101013);
+  background-size: 20px 20px;
+  background-position: 0 5px, 10px 0, 0 10px, 10px 5px, 0 0, 0 0;
+}
+
+/* Fond quadrillé discret */
+.bg-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.bg-noise::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Bande défilante des marques */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.animate-marquee {
+  animation: marquee 40s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee { animation: none; }
+}
+
+/* Champs de date sombres */
+.dark-inputs input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1) opacity(0.6);
+  cursor: pointer;
 }
 
 /* Custom scrollbar */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #f4f0e6;
+  background: #09090b;
 }
 ::-webkit-scrollbar-thumb {
-  background: #c7beaf;
+  background: #2b2b31;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #a99e8d;
+  background: #3e3e46;
 }
 
 /* Animations */
 @keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 @keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .animate-fadeIn {
@@ -124,4 +211,10 @@
     background: white !important;
     color: black !important;
   }
+}
+
+/* Chiffres alignés (prix, compteurs) */
+.font-mono {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
 }

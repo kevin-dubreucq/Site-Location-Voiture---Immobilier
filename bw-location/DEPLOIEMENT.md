@@ -117,6 +117,7 @@ Le site peut relire ta feuille « Gestion flotte B&W » toutes les 5 minutes. La
 - `Prix barré` (affiché seulement s'il est plus élevé que le tarif / jour), `Caution`, `Kilométrage inclus` (vide = « Kilométrage illimité »).
 - `Marque`, `Modèle complet`, `Collection` (liste déroulante), `Tag` (badge d'accroche), `Description` (slogan affiché sous le nom), `Carburant` (Thermique / Électrique), `Places`, `Portes`, `Bagages`, `Photo` (lien commençant par https://, sinon image générique), `Équipements` (séparés par des virgules).
 - **Jamais affichées sur le site** : `Plaque`, `Locataire actuel`, `Date de retour`, `Notes`. Attention quand même : la feuille publiée est lisible par toute personne qui a le lien.
+- **Données privées** : `Locataire actuel`, `Date de retour`, `Notes` et les prix neufs (PDM, Classic Bikes) sont dans l'onglet **« Privé (ne pas publier) »**, qui n'est pas publié. Ne les remets pas dans l'onglet « Flotte Véhicules ». Dans « Publier sur le Web », garde seulement « Flotte Véhicules » coché, jamais « Document entier ».
 
 **Bon à savoir**
 - Pour voir une modification tout de suite : admin → *Gestion du Parc* → **Relire la feuille maintenant**. Le bandeau vert indique la dernière lecture et les lignes ignorées (avec la raison).

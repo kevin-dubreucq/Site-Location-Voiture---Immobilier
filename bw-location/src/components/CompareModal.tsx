@@ -159,7 +159,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
 
 
               <tr className="bg-sand-50/50">
-                <td className="p-3 font-semibold text-stone-500">Caution en agence</td>
+                <td className="p-3 font-semibold text-stone-500">Caution</td>
                 {cars.map(car => (
                   <td key={car.id} className="p-3 text-center font-bold text-petrol-950">{car.depositAmount} €</td>
                 ))}

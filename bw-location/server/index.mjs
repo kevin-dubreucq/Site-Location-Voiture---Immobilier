@@ -139,8 +139,8 @@ function buildInitialDb() {
         {
           id: 'BW-2026-78421',
           car: DEFAULT_CARS[1],
-          pickupAgency: 'lsia-airport',
-          returnAgency: 'lsia-airport',
+          pickupAgency: 'a-definir',
+          returnAgency: 'a-definir',
           pickupDate: '2026-12-04',
           pickupTime: '10:00',
           returnDate: '2026-12-05',
@@ -326,7 +326,7 @@ function buildBookingFromRequest(body, db) {
 
   const paymentMethodAtCounter = PAYMENT_METHODS.includes(body.paymentMethodAtCounter)
     ? body.paymentMethodAtCounter
-    : 'cash_los_santos';
+    : 'maze_bank'; // virement par défaut
 
   const days = computeDays(pickupDate, pickupTime, returnDate, returnTime);
 

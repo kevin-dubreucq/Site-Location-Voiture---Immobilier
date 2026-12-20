@@ -5,7 +5,7 @@ import {
   BookingRequest,
   DriverInfo 
 } from '../types';
-import { AGENCIES } from '../data/agencies';
+import { LOCATION_TBD_ID } from '../data/agencies';
 import { 
   X, 
   ShieldCheck, 
@@ -74,13 +74,14 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
     return `${y}-${m}-${d}`;
   };
 
-  // Dates & Agences
+  // Dates
   const today = new Date();
   const defaultReturn = initialParams?.returnDate || new Date(today.getTime() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
   const defaultPickup = initialParams?.pickupDate || getEve(defaultReturn);
 
-  const [pickupAgency, setPickupAgency] = useState(initialParams?.pickupAgency || 'lsia-airport');
-  const [returnAgency, setReturnAgency] = useState(initialParams?.returnAgency || 'lsia-airport');
+  // Le lieu de retrait est fixé au téléphone (champ technique conservé pour l'API)
+  const pickupAgency = LOCATION_TBD_ID;
+  const returnAgency = LOCATION_TBD_ID;
   const [pickupDate, setPickupDate] = useState(defaultPickup);
   const [pickupTime, setPickupTime] = useState(initialParams?.pickupTime || '10:00');
   const [returnDate, setReturnDate] = useState(defaultReturn);
@@ -120,7 +121,8 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
     specialRequests: ''
   });
 
-  const [paymentAtCounter, setPaymentAtCounter] = useState<'cash_los_santos' | 'maze_bank' | 'facture_entreprise'>('cash_los_santos');
+  // Le mode de règlement n'est plus demandé au client : virement (Maze Bank) par défaut
+  const paymentAtCounter = 'maze_bank' as const;
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -152,7 +154,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
     if (!driver.lastName.trim()) newErrors.lastName = 'Le nom est requis';
     if (!driver.email.trim() || !driver.email.includes('@')) newErrors.email = 'Un email valide est requis pour recevoir le bon';
     if (!driver.phone.trim() || driver.phone.length < 8) newErrors.phone = 'Numéro de téléphone requis';
-    if (!driver.licenseNumber.trim()) newErrors.licenseNumber = 'Numéro de permis requis pour l’assurance';
+    if (!driver.licenseNumber.trim()) newErrors.licenseNumber = 'Numéro de permis requis';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -201,8 +203,6 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
     }
   };
 
-  const pickupAgencyObj = AGENCIES.find(a => a.id === pickupAgency);
-  const returnAgencyObj = AGENCIES.find(a => a.id === returnAgency);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto">
@@ -270,38 +270,11 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-terracotta-600" />
-                    Agence de départ
-                  </label>
-                  <select
-                    value={pickupAgency}
-                    onChange={(e) => setPickupAgency(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-white"
-                  >
-                    {AGENCIES.map(a => (
-                      <option key={a.id} value={a.id}>{a.name}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-stone-400" />
-                    Agence de retour
-                  </label>
-                  <select
-                    value={returnAgency}
-                    onChange={(e) => setReturnAgency(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-white"
-                  >
-                    {AGENCIES.map(a => (
-                      <option key={a.id} value={a.id}>{a.name}</option>
-                    ))}
-                  </select>
-                </div>
+              <div className="flex items-start gap-2.5 p-3.5 rounded-xl border border-sand-300 bg-sand-50 text-xs text-stone-700">
+                <MapPin className="w-4 h-4 text-terracotta-600 shrink-0 mt-0.5" />
+                <span>
+                  <strong className="text-petrol-950">Lieu de retrait :</strong> à définir lors de l’appel avec notre équipe, une fois votre demande envoyée.
+                </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -374,7 +347,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
           {step === 2 && (
             <div className="space-y-4">
               <p className="text-xs text-stone-600 mb-2">
-                Personnalisez vos équipements. Ces options seront payables directement en agence lors de votre départ.
+                Personnalisez vos équipements. Ces options seront payables sur place lors de votre départ.
               </p>
 
               {/* Zero Deductible Pack */}
@@ -418,7 +391,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                   <div>
                     <span className="font-bold text-xs sm:text-sm text-petrol-950">Conducteur Additionnel</span>
                     <p className="text-xs text-stone-500 mt-0.5">
-                      Permet à un second conducteur de prendre le volant sous les mêmes garanties d'assurance.
+                      Permet à un second conducteur de prendre le volant dans les mêmes conditions.
                     </p>
                   </div>
                 </div>
@@ -656,50 +629,8 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                 )}
 
                 <div className="pt-2 border-t border-sand-300 flex justify-between text-sm font-bold text-petrol-950">
-                  <span>Total estimé à régler au comptoir :</span>
+                  <span>Total estimé à régler sur place :</span>
                   <span className="text-base text-terracotta-600">{totalEstimatedPrice} €</span>
-                </div>
-              </div>
-
-              {/* Counter payment method preference */}
-              <div>
-                <label className="text-xs font-bold text-petrol-950 block mb-2 font-serif">
-                  Mode de règlement prévu au garage à la remise des clés :
-                </label>
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentAtCounter('cash_los_santos')}
-                    className={`p-3 rounded-xl border text-center transition-all cursor-pointer ${
-                      paymentAtCounter === 'cash_los_santos' 
-                        ? 'border-terracotta-500 bg-terracotta-50 text-terracotta-900 font-bold' 
-                        : 'border-sand-300 bg-white text-stone-700'
-                    }`}
-                  >
-                    💵 Espèces / Cash In-Game
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentAtCounter('maze_bank')}
-                    className={`p-3 rounded-xl border text-center transition-all cursor-pointer ${
-                      paymentAtCounter === 'maze_bank' 
-                        ? 'border-terracotta-500 bg-terracotta-50 text-terracotta-900 font-bold' 
-                        : 'border-sand-300 bg-white text-stone-700'
-                    }`}
-                  >
-                    🏦 Compte Maze Bank
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentAtCounter('facture_entreprise')}
-                    className={`p-3 rounded-xl border text-center transition-all cursor-pointer ${
-                      paymentAtCounter === 'facture_entreprise' 
-                        ? 'border-terracotta-500 bg-terracotta-50 text-terracotta-900 font-bold' 
-                        : 'border-sand-300 bg-white text-stone-700'
-                    }`}
-                  >
-                    📑 Facture Entreprise / Faction
-                  </button>
                 </div>
               </div>
 

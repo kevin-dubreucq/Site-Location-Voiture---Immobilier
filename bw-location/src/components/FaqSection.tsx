@@ -1,40 +1,22 @@
 import React, { useState } from 'react';
 import { FAQ_ITEMS } from '../data/content';
-import { ChevronDown, HelpCircle, Sparkles, MessageCircle } from 'lucide-react';
+import { CONTACTS, CONTACT_NOTE } from '../data/contacts';
+import { Plus, Phone } from 'lucide-react';
+import { SectionHeading } from './ui/SectionHeading';
 
 export const FaqSection: React.FC = () => {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
   const [activeCategory, setActiveCategory] = useState<string>('Tous');
 
-  const categories = ['Tous', 'Paiement & Caution', 'Réservation & Annulation', 'Prise en charge', 'Assurances'];
-
-  const filteredItems = activeCategory === 'Tous'
-    ? FAQ_ITEMS
-    : FAQ_ITEMS.filter(item => item.category === activeCategory);
-
-  const toggle = (idx: number) => {
-    setOpenIndex(openIndex === idx ? null : idx);
-  };
+  const categories = ['Tous', 'Paiement & Caution', 'Réservation & Annulation', 'Prise en charge'];
+  const filteredItems = activeCategory === 'Tous' ? FAQ_ITEMS : FAQ_ITEMS.filter((item) => item.category === activeCategory);
 
   return (
-    <section id="faq" className="py-20 bg-sand-50 border-b border-sand-200">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Section Header */}
-        <div className="text-center mb-12">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sand-200 text-petrol-900 text-xs font-semibold uppercase tracking-wider mb-3">
-            <HelpCircle className="w-3.5 h-3.5 text-terracotta-600" />
-            Questions Fréquentes
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-serif font-bold text-petrol-950">
-            Tout savoir sur notre fonctionnement
-          </h2>
-          <p className="mt-3 text-stone-600 text-sm sm:text-base">
-            Des réponses claires et sans jargon sur nos locations et nos services B & W.
-          </p>
-
-          {/* Categories Tab */}
-          <div className="flex items-center justify-center gap-2 flex-wrap mt-6">
+    <section id="faq" className="relative py-24 bg-bone text-ink-950">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10">
+        <div className="lg:col-span-5">
+          <SectionHeading light index="06" eyebrow="FAQ" title={<>Les questions<br />qu’on nous pose</>} />
+          <div className="flex flex-wrap gap-1.5 -mt-4">
             {categories.map((cat) => (
               <button
                 key={cat}
@@ -42,72 +24,67 @@ export const FaqSection: React.FC = () => {
                   setActiveCategory(cat);
                   setOpenIndex(null);
                 }}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                  activeCategory === cat
-                    ? 'bg-petrol-900 text-white shadow-xs'
-                    : 'bg-white text-stone-600 border border-sand-300 hover:bg-sand-100'
+                aria-pressed={activeCategory === cat}
+                className={`h-9 px-3.5 rounded-md text-[12px] font-semibold transition-colors cursor-pointer ${
+                  activeCategory === cat ? 'bg-ink-950 text-white' : 'border border-ink-950/15 text-ink-950/60 hover:text-ink-950 hover:border-ink-950/40'
                 }`}
               >
                 {cat}
               </button>
             ))}
           </div>
+
+          <div className="mt-10 rounded-lg bg-ink-950 text-white p-6">
+            <div className="font-serif font-bold text-lg">Une question précise ?</div>
+            <p className="text-sm text-white/55 mt-1">{CONTACT_NOTE}</p>
+            <div className="mt-5 space-y-2">
+              {CONTACTS.map((c) => (
+                <a
+                  key={c.phone}
+                  href={`tel:${c.phone.replace(/[^0-9]/g, '')}`}
+                  className="flex items-center justify-between gap-4 rounded-md border border-white/10 hover:border-ember-500 px-4 py-3 transition-colors"
+                >
+                  <span>
+                    <span className="block text-sm font-semibold">{c.name}</span>
+                    <span className="block text-[12px] text-white/50">{c.role}</span>
+                  </span>
+                  <span className="flex items-center gap-2 font-mono text-ember-400">
+                    <Phone className="w-4 h-4" />
+                    {c.phone}
+                  </span>
+                </a>
+              ))}
+            </div>
+          </div>
         </div>
 
-        {/* Accordion List */}
-        <div className="space-y-3">
+        <div className="lg:col-span-7 border-t border-ink-950/15">
           {filteredItems.map((item, idx) => {
             const isOpen = openIndex === idx;
-
             return (
-              <div
-                key={idx}
-                className="bg-white rounded-2xl border border-sand-300/80 overflow-hidden transition-all shadow-2xs"
-              >
+              <div key={item.question} className="border-b border-ink-950/15">
                 <button
-                  onClick={() => toggle(idx)}
-                  className="w-full p-5 text-left flex items-center justify-between gap-4 cursor-pointer hover:bg-sand-50/50 transition-colors"
+                  onClick={() => setOpenIndex(isOpen ? null : idx)}
+                  aria-expanded={isOpen}
+                  className="w-full py-6 text-left flex items-start justify-between gap-6 cursor-pointer group"
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-terracotta-600 bg-terracotta-50 px-2 py-0.5 rounded">
-                      {item.category}
-                    </span>
-                    <span className="text-sm sm:text-base font-bold text-petrol-950 font-serif">
-                      {item.question}
-                    </span>
-                  </div>
-                  <ChevronDown
-                    className={`w-5 h-5 text-stone-400 shrink-0 transition-transform duration-200 ${
-                      isOpen ? 'rotate-180 text-terracotta-600' : ''
+                  <span>
+                    <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-ember-600 mb-1.5">{item.category}</span>
+                    <span className="font-serif font-bold text-lg leading-snug group-hover:text-ember-600 transition-colors">{item.question}</span>
+                  </span>
+                  <span
+                    className={`mt-5 w-8 h-8 shrink-0 rounded-md border flex items-center justify-center transition-all ${
+                      isOpen ? 'bg-ink-950 border-ink-950 text-white rotate-45' : 'border-ink-950/20 text-ink-950/60'
                     }`}
-                  />
+                  >
+                    <Plus className="w-4 h-4" />
+                  </span>
                 </button>
-
-                {isOpen && (
-                  <div className="px-5 pb-5 pt-1 text-xs sm:text-sm text-stone-600 leading-relaxed border-t border-sand-100 animate-fadeIn">
-                    {item.answer}
-                  </div>
-                )}
+                {isOpen && <p className="pb-6 pr-14 text-[15px] text-ink-950/65 leading-relaxed animate-fadeIn">{item.answer}</p>}
               </div>
             );
           })}
         </div>
-
-        {/* Direct Contact assistance callout */}
-        <div className="mt-12 bg-white rounded-2xl p-6 border border-sand-200 text-center flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="text-left">
-            <h4 className="font-serif font-bold text-base text-petrol-950">Vous avez une question spécifique ?</h4>
-            <p className="text-xs text-stone-500 mt-0.5">Nos experts en agence vous répondent 7j/7 de 06h à 23h.</p>
-          </div>
-          <a
-            href="tel:0800942026"
-            className="px-5 py-2.5 rounded-xl bg-petrol-900 text-white text-xs font-semibold hover:bg-petrol-800 transition-colors flex items-center gap-2 shrink-0 cursor-pointer"
-          >
-            <MessageCircle className="w-4 h-4 text-terracotta-400" />
-            <span>Appeler le 0800 94 20 26</span>
-          </a>
-        </div>
-
       </div>
     </section>
   );
