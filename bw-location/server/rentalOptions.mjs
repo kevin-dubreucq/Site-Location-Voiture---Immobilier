@@ -1,6 +1,6 @@
 // Options de location RP. Mêmes clés et prix que src/data/rentalOptions.ts : garder les deux identiques.
 export const RENTAL_OPTIONS = [
-  { key: 'assurance', price: 150, per: 'jour' },
+  { key: 'assurance', price: 500, per: 'jour' },
   { key: 'conducteur', price: 100, per: 'jour' },
   { key: 'plein', price: 750, per: 'forfait' },
   { key: 'livraison', price: 1000, per: 'forfait' },

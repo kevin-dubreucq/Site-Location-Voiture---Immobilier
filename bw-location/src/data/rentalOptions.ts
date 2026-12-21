@@ -16,7 +16,7 @@ export const RENTAL_OPTIONS: RentalOption[] = [
     label: 'Assurance casse',
     description:
       'Les réparations (carrosserie et moteur) sont prises en charge par B & W : rien n’est retenu sur la caution pour la casse. Serrure et clés perdues restent à votre charge.',
-    price: 150,
+    price: 500,
     per: 'jour',
     badge: 'Recommandé',
   },
