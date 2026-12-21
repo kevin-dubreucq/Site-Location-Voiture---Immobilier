@@ -55,6 +55,11 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
   const setMaxPrice = (v: number) => setMaxPriceChoice(v >= priceCeiling ? null : v);
   const [sortBy, setSortBy] = useState<'popular' | 'price_asc' | 'price_desc' | 'rating'>('popular');
 
+  const availableBrands = useMemo(
+    () => Array.from(new Set(cars.map((c) => (c.brand || '').trim()).filter(Boolean))).sort((x, y) => x.localeCompare(y, 'fr')),
+    [cars],
+  );
+
   const availableCollections = useMemo(() => {
     const set = new Set<string>(collections);
     cars.forEach((car) => {
@@ -77,7 +82,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
         return false;
       }
       // GTA Brand filter
-      if (selectedBrand !== 'Toutes' && car.brand.toLowerCase() !== selectedBrand.toLowerCase()) {
+      if (selectedBrand !== 'Toutes' && (car.brand || '').toLowerCase() !== selectedBrand.toLowerCase()) {
         return false;
       }
       // Fuel filter
@@ -190,40 +195,9 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
 
             <select value={selectedBrand} onChange={(e) => setSelectedBrand(e.target.value)} className={selectCls} aria-label="Marque">
               <option value="Toutes">Toutes marques</option>
-                <optgroup label="⭐ Supercars & Luxe">
-                  <option value="Grotti">Grotti (Ferrari)</option>
-                  <option value="Pegassi">Pegassi (Lamborghini)</option>
-                  <option value="Pfister">Pfister (Porsche)</option>
-                  <option value="Truffade">Truffade (Bugatti)</option>
-                  <option value="Progen">Progen (McLaren)</option>
-                  <option value="Dewbauchee">Dewbauchee (Aston Martin)</option>
-                  <option value="Lampadati">Lampadati (Maserati)</option>
-                  <option value="Coil">Coil (Tesla / Élec)</option>
-                </optgroup>
-                <optgroup label="🇩🇪 Allemandes & Exécutives">
-                  <option value="Benefactor">Benefactor (Mercedes)</option>
-                  <option value="Übermacht">Übermacht (BMW)</option>
-                  <option value="Obey">Obey (Audi)</option>
-                  <option value="Enus">Enus (Rolls / Bentley)</option>
-                  <option value="Vulcar">Vulcar (Volvo)</option>
-                </optgroup>
-                <optgroup label="🇺🇸 Muscle & Américaines">
-                  <option value="Bravado">Bravado (Dodge)</option>
-                  <option value="Vapid">Vapid (Ford)</option>
-                  <option value="Declasse">Declasse (Chevrolet)</option>
-                  <option value="Albany">Albany (Cadillac)</option>
-                </optgroup>
-                <optgroup label="🇯🇵 Japonaises & JDM">
-                  <option value="Annis">Annis (Nissan / Nismo)</option>
-                  <option value="Karin">Karin (Toyota / Subaru)</option>
-                  <option value="Dinka">Dinka (Honda)</option>
-                </optgroup>
-                <optgroup label="🏜️ 4x4 & Tout-Terrain">
-                  <option value="Gallivanter">Gallivanter (Range Rover)</option>
-                  <option value="Canis">Canis (Jeep)</option>
-                  <option value="Mammoth">Mammoth (Hummer)</option>
-                  <option value="Weeny">Weeny (Mini)</option>
-                </optgroup>
+              {availableBrands.map((b) => (
+                <option key={b} value={b}>{b}</option>
+              ))}
             </select>
 
             <select value={selectedCollection} onChange={(e) => onSelectCollection(e.target.value)} className={selectCls} aria-label="Collection">

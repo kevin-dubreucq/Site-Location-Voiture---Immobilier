@@ -136,7 +136,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Filtered cars
   const filteredCars = cars.filter(car => {
     if (categoryFilter !== 'Toutes' && car.category !== categoryFilter) return false;
-    if (brandFilter !== 'Toutes' && car.brand.toLowerCase() !== brandFilter.toLowerCase()) return false;
+    if (brandFilter !== 'Toutes' && (car.brand || '').toLowerCase() !== brandFilter.toLowerCase()) return false;
     if (searchCarQuery.trim()) {
       const q = searchCarQuery.toLowerCase();
       return (
@@ -483,21 +483,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   className="w-full sm:w-auto py-2 px-3 rounded-xl border border-sand-300 text-xs bg-sand-50/50 font-semibold cursor-pointer"
                 >
                   <option value="Toutes">🏎️ Toutes marques GTA</option>
-                  <option value="Grotti">Grotti</option>
-                  <option value="Pegassi">Pegassi</option>
-                  <option value="Pfister">Pfister</option>
-                  <option value="Truffade">Truffade</option>
-                  <option value="Benefactor">Benefactor</option>
-                  <option value="Übermacht">Übermacht</option>
-                  <option value="Obey">Obey</option>
-                  <option value="Bravado">Bravado</option>
-                  <option value="Vapid">Vapid</option>
-                  <option value="Declasse">Declasse</option>
-                  <option value="Coil">Coil</option>
-                  <option value="Enus">Enus</option>
-                  <option value="Gallivanter">Gallivanter</option>
-                  <option value="Annis">Annis</option>
-                  <option value="Weeny">Weeny</option>
+                  {Array.from(new Set(cars.map((c) => (c.brand || '').trim()).filter(Boolean)))
+                    .sort((x, y) => x.localeCompare(y, 'fr'))
+                    .map((b) => (
+                      <option key={b} value={b}>{b}</option>
+                    ))}
                 </select>
 
                 {/* Category Filter */}
