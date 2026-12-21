@@ -28,6 +28,14 @@ export interface TuningSpecs {
   turbo?: boolean;           // Turbo Los Santos Customs
 }
 
+export type RateType = 'jour' | 'semaine' | 'mois';
+
+export const RATE_LABELS: Record<RateType, { unit: string; units: string; days: number }> = {
+  jour: { unit: 'jour', units: 'jours', days: 1 },
+  semaine: { unit: 'semaine', units: 'semaines', days: 7 },
+  mois: { unit: 'mois', units: 'mois', days: 30 },
+};
+
 export interface Car {
   id: string;
   name: string;
@@ -36,6 +44,8 @@ export interface Car {
   category: CarCategory;
   collection?: string;
   pricePerDay: number;
+  pricePerWeek?: number;
+  pricePerMonth?: number;
   originalPrice?: number;
   transmission?: string;
   tuning: TuningSpecs; // Performance GTA Tuning (1 à 5)
@@ -89,6 +99,8 @@ export interface Booking {
   returnDate: string;
   returnTime: string;
   days: number;
+  rateType?: RateType;
+  periods?: number;
   options: BookingOptions;
   driver: DriverInfo;
   paymentMethodAtCounter: 'cash_los_santos' | 'maze_bank' | 'facture_entreprise';
@@ -118,6 +130,7 @@ export interface BookingRequest {
   pickupTime: string;
   returnDate: string;
   returnTime: string;
+  rateType: RateType;
   options: BookingOptions;
   driver: DriverInfo;
   paymentMethodAtCounter: Booking['paymentMethodAtCounter'];

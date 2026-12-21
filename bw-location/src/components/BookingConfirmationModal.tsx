@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { bookingDurationLabel } from '../utils/pricing';
 import confetti from 'canvas-confetti';
 import { Booking } from '../types';
 import { locationLabel } from '../data/agencies';
@@ -133,7 +134,7 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
               </p>
               <div className="pt-1 flex flex-wrap gap-2 text-[11px] text-stone-700">
                 <span className="bg-white px-2 py-0.5 rounded border border-sand-200">
-                  {booking.days} jour{booking.days > 1 ? 's' : ''}
+                  {bookingDurationLabel(booking)}
                 </span>
                 <span className="bg-white px-2 py-0.5 rounded border border-sand-200 font-mono text-[10px] text-terracotta-800 font-bold">
                   Config GTA : Moteur Nv.{booking.car.tuning?.engineLevel || 3} • Trans. Nv.{booking.car.tuning?.transmissionLevel || 3} • Freins Nv.{booking.car.tuning?.brakesLevel || 3} • Susp. Nv.{booking.car.tuning?.suspensionLevel || 3}

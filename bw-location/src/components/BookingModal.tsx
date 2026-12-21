@@ -6,6 +6,8 @@ import {
   DriverInfo 
 } from '../types';
 import { LOCATION_TBD_ID } from '../data/agencies';
+import { RATE_LABELS, type RateType } from '../types';
+import { computeCarPrice, computePeriods, periodLabel, unitPrice } from '../utils/pricing';
 import { 
   X, 
   ShieldCheck, 
@@ -53,48 +55,51 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
 
-  // Helper pour calculer la date de départ la veille de la date de retour
-  const getEve = (dateStr: string) => {
-    const parts = dateStr.split('-').map(Number);
-    const dt = new Date(parts[0], parts[1] - 1, parts[2]);
-    dt.setDate(dt.getDate() - 1);
+  const toIso = (dt: Date) => {
     const y = dt.getFullYear();
     const m = String(dt.getMonth() + 1).padStart(2, '0');
     const d = String(dt.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
   };
 
-  const getDayAfter = (dateStr: string) => {
+  const addDays = (dateStr: string, n: number) => {
     const parts = dateStr.split('-').map(Number);
     const dt = new Date(parts[0], parts[1] - 1, parts[2]);
-    dt.setDate(dt.getDate() + 1);
-    const y = dt.getFullYear();
-    const m = String(dt.getMonth() + 1).padStart(2, '0');
-    const d = String(dt.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
+    dt.setDate(dt.getDate() + n);
+    return toIso(dt);
   };
 
   // Dates
-  const today = new Date();
-  const defaultReturn = initialParams?.returnDate || new Date(today.getTime() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-  const defaultPickup = initialParams?.pickupDate || getEve(defaultReturn);
+  const todayIso = toIso(new Date());
+  const defaultPickup = initialParams?.pickupDate || todayIso;
+  const defaultReturn =
+    initialParams?.returnDate && initialParams.returnDate > defaultPickup ? initialParams.returnDate : addDays(defaultPickup, 1);
 
   // Le lieu de retrait est fixé au téléphone (champ technique conservé pour l'API)
   const pickupAgency = LOCATION_TBD_ID;
   const returnAgency = LOCATION_TBD_ID;
+
+  // Formule de location : au jour, à la semaine ou au mois
+  const [rateType, setRateType] = useState<RateType>('jour');
+  const [periodCount, setPeriodCount] = useState(1);
   const [pickupDate, setPickupDate] = useState(defaultPickup);
   const [pickupTime, setPickupTime] = useState(initialParams?.pickupTime || '10:00');
-  const [returnDate, setReturnDate] = useState(defaultReturn);
-  const [returnTime, setReturnTime] = useState(initialParams?.returnTime || '18:00');
+  const [dayReturnDate, setDayReturnDate] = useState(defaultReturn);
+  const [dayReturnTime, setDayReturnTime] = useState(initialParams?.returnTime || '18:00');
 
-  const handleReturnDateChange = (val: string) => {
-    setReturnDate(val);
-    setPickupDate(getEve(val));
-  };
+  // Semaine / mois : la restitution découle du nombre de périodes, à la même heure que la prise en charge
+  const returnDate = rateType === 'jour' ? dayReturnDate : addDays(pickupDate, periodCount * RATE_LABELS[rateType].days);
+  const returnTime = rateType === 'jour' ? dayReturnTime : pickupTime;
 
   const handlePickupDateChange = (val: string) => {
+    if (!val) return;
     setPickupDate(val);
-    setReturnDate(getDayAfter(val));
+    if (dayReturnDate <= val) setDayReturnDate(addDays(val, 1));
+  };
+
+  const handleRateTypeChange = (t: RateType) => {
+    setRateType(t);
+    setPeriodCount(1);
   };
 
   // Options
@@ -139,7 +144,9 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
   const days = calculateDays();
 
   // Price calculation
-  const baseCarPrice = car.pricePerDay * days;
+  const periods = computePeriods(rateType, days);
+  const baseCarPrice = computeCarPrice(car, rateType, days);
+  const durationLabel = rateType === 'jour' ? `${days} jour${days > 1 ? 's' : ''}` : periodLabel(rateType, periods);
   const extraDriverPrice = options.extraDriver ? 9 * days : 0;
   const childSeatPrice = options.childSeat ? 7 * days : 0;
   const zeroDeductiblePrice = options.zeroDeductible ? 16 * days : 0;
@@ -193,6 +200,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
         pickupTime,
         returnDate,
         returnTime,
+        rateType,
         options,
         driver,
         paymentMethodAtCounter: paymentAtCounter,
@@ -266,7 +274,11 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                   <div className="text-[10px] text-terracotta-800 font-mono font-bold mt-0.5">
                     Config GTA : Moteur Nv.{car.tuning?.engineLevel || 3} • Trans. Nv.{car.tuning?.transmissionLevel || 3} • Freins Nv.{car.tuning?.brakesLevel || 3} • Susp. Nv.{car.tuning?.suspensionLevel || 3}
                   </div>
-                  <div className="text-terracotta-700 font-semibold">{car.pricePerDay} € / jour</div>
+                  <div className="text-terracotta-700 font-semibold">
+                    {car.pricePerDay} € / jour
+                    {car.pricePerWeek ? ` • ${car.pricePerWeek} € / semaine` : ''}
+                    {car.pricePerMonth ? ` • ${car.pricePerMonth} € / mois` : ''}
+                  </div>
                 </div>
               </div>
 
@@ -277,17 +289,40 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                 </span>
               </div>
 
+              <div className="space-y-1.5">
+                <span className="text-xs font-semibold text-stone-700">Formule de location</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {(Object.keys(RATE_LABELS) as RateType[]).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => handleRateTypeChange(t)}
+                      className={`p-2.5 rounded-xl border text-xs text-left transition-colors ${
+                        rateType === t
+                          ? 'border-terracotta-500 bg-terracotta-50 text-petrol-950 font-bold'
+                          : 'border-sand-300 bg-white text-stone-600 hover:border-terracotta-300'
+                      }`}
+                    >
+                      <span className="block capitalize">Au {RATE_LABELS[t].unit}</span>
+                      <span className="block text-[11px] font-semibold text-terracotta-700">
+                        {unitPrice(car, t)} € / {RATE_LABELS[t].unit}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-terracotta-600" />
-                    Date et heure de prise en charge (veille du retour)
+                    Date et heure de prise en charge
                   </label>
                   <div className="flex gap-2">
                     <input
                       type="date"
                       value={pickupDate}
-                      min={new Date().toISOString().split('T')[0]}
+                      min={todayIso}
                       onChange={(e) => handlePickupDateChange(e.target.value)}
                       className="w-full p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-white"
                     />
@@ -307,37 +342,59 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-stone-400" />
-                    Date et heure de restitution
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="date"
-                      value={returnDate}
-                      
-                      onChange={(e) => handleReturnDateChange(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-white"
-                    />
-                    <select
-                      value={returnTime}
-                      onChange={(e) => setReturnTime(e.target.value)}
-                      className="p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-white"
-                    >
-                      <option value="10:00">10:00</option>
-                      <option value="12:00">12:00</option>
-                      <option value="14:00">14:00</option>
-                      <option value="16:00">16:00</option>
-                      <option value="18:00">18:00</option>
-                      <option value="20:00">20:00</option>
-                    </select>
+                {rateType === 'jour' ? (
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-stone-400" />
+                      Date et heure de restitution
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="date"
+                        value={dayReturnDate}
+                        min={addDays(pickupDate, 1)}
+                        onChange={(e) => e.target.value && setDayReturnDate(e.target.value)}
+                        className="w-full p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-white"
+                      />
+                      <select
+                        value={dayReturnTime}
+                        onChange={(e) => setDayReturnTime(e.target.value)}
+                        className="p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-white"
+                      >
+                        <option value="08:00">08:00</option>
+                        <option value="10:00">10:00</option>
+                        <option value="12:00">12:00</option>
+                        <option value="14:00">14:00</option>
+                        <option value="16:00">16:00</option>
+                        <option value="18:00">18:00</option>
+                        <option value="20:00">20:00</option>
+                      </select>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-stone-400" />
+                      Durée ({RATE_LABELS[rateType].units})
+                    </label>
+                    <select
+                      value={periodCount}
+                      onChange={(e) => setPeriodCount(Number(e.target.value))}
+                      className="w-full p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-white"
+                    >
+                      {Array.from({ length: rateType === 'semaine' ? 8 : 12 }, (_, i) => i + 1).map((n) => (
+                        <option key={n} value={n}>{periodLabel(rateType, n)}</option>
+                      ))}
+                    </select>
+                    <p className="text-[11px] text-stone-500">
+                      Restitution le {returnDate.split('-').reverse().join('/')} à {returnTime}
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="p-3.5 rounded-xl bg-petrol-900/5 border border-petrol-900/10 flex items-center justify-between text-xs">
-                <span className="font-medium text-petrol-950">Durée calculée : <strong className="text-terracotta-600">{days} jour{days > 1 ? 's' : ''}</strong></span>
+                <span className="font-medium text-petrol-950">Durée : <strong className="text-terracotta-600">{durationLabel}</strong></span>
                 <span className="font-semibold text-petrol-950">Sous-total véhicule : {baseCarPrice} €</span>
               </div>
             </div>
@@ -599,7 +656,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
               {/* Order breakdown */}
               <div className="bg-sand-50 p-4 rounded-2xl border border-sand-200 text-xs space-y-2">
                 <div className="flex justify-between text-stone-600">
-                  <span>Véhicule : {car.name} ({days} jour{days > 1 ? 's' : ''})</span>
+                  <span>Véhicule : {car.name} ({durationLabel})</span>
                   <span className="font-semibold text-petrol-950">{baseCarPrice} €</span>
                 </div>
 

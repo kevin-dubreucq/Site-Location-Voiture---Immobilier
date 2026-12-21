@@ -302,10 +302,24 @@ function computeDays(pickupDate, pickupTime, returnDate, returnTime) {
   return Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
 }
 
-// Same pricing grid as BookingModal.tsx (keep both in sync)
-function computeTotalPrice(car, days, options) {
+// Formule jour / semaine / mois : nombre de périodes facturées (arrondi au-dessus)
+const RATE_DAYS = { jour: 1, semaine: 7, mois: 30 };
+function computePeriods(rateType, days) {
+  return Math.max(1, Math.ceil(days / RATE_DAYS[rateType]));
+}
+
+// Tarif du véhicule pour la formule choisie (sans tarif semaine / mois : tarif jour × nb de jours)
+function computeCarPrice(car, rateType, days) {
+  const periods = computePeriods(rateType, days);
+  if (rateType === 'semaine' && car.pricePerWeek) return car.pricePerWeek * periods;
+  if (rateType === 'mois' && car.pricePerMonth) return car.pricePerMonth * periods;
+  return car.pricePerDay * periods * RATE_DAYS[rateType];
+}
+
+// Same pricing grid as BookingModal.tsx / utils/pricing.ts (keep both in sync)
+function computeTotalPrice(car, days, options, rateType = 'jour') {
   return (
-    car.pricePerDay * days +
+    computeCarPrice(car, rateType, days) +
     (options.extraDriver ? 9 * days : 0) +
     (options.childSeat ? 7 * days : 0) +
     (options.zeroDeductible ? 16 * days : 0) +
@@ -316,7 +330,7 @@ function computeTotalPrice(car, days, options) {
 function buildBookingFromRequest(body, db) {
   const v = validateBookingRequest(body);
   if (v.error) return { error: v.error };
-  const { carId, pickupDate, returnDate, pickupTime, returnTime, pickupAgency, returnAgency, driver } = v.data;
+  const { carId, pickupDate, returnDate, pickupTime, returnTime, rateType, pickupAgency, returnAgency, driver } = v.data;
 
   const car = db.cars.find((c) => c.id === carId);
   if (!car) return { error: 'Véhicule introuvable.' };
@@ -342,10 +356,12 @@ function buildBookingFromRequest(body, db) {
       returnDate,
       returnTime,
       days,
+      rateType,
+      periods: computePeriods(rateType, days),
       options,
       driver,
       paymentMethodAtCounter,
-      totalEstimatedPrice: computeTotalPrice(car, days, options),
+      totalEstimatedPrice: computeTotalPrice(car, days, options, rateType),
       amountPaidOnline: 0,
       createdAt: new Date().toISOString(),
       status: 'en_attente',

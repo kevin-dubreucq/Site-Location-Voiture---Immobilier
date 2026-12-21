@@ -192,10 +192,6 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
               ))}
               <div className="flex items-center gap-2 text-xs text-stone-700 bg-sand-50 p-2.5 rounded-lg border border-sand-200">
                 <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Assistance routière 24/7 partout en Europe</span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-stone-700 bg-sand-50 p-2.5 rounded-lg border border-sand-200">
-                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>{car.includedKm}</span>
               </div>
             </div>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { bookingDurationLabel } from '../utils/pricing';
 import { Booking } from '../types';
 import { locationLabel } from '../data/agencies';
 import { GtaTuningBadge } from './GtaTuningBadge';
@@ -324,7 +325,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
 
             <div className="flex items-center justify-between text-xs pt-2 border-t border-petrol-800">
               <span className="text-sand-300">Durée de la location :</span>
-              <span className="font-bold text-white">{booking.days} jour{booking.days > 1 ? 's' : ''}</span>
+              <span className="font-bold text-white">{bookingDurationLabel(booking)}</span>
             </div>
 
             <div className="flex items-center justify-between pt-2 border-t border-petrol-800">

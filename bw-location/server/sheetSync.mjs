@@ -242,6 +242,8 @@ export function carsFromCsv(text, { defaultPhoto = FALLBACK_PHOTO } = {}) {
         category,
         collection: get(row, 'collection'),
         pricePerDay,
+        pricePerWeek: priceWeek,
+        pricePerMonth: priceMonth,
         tuning: {
           engineLevel: tuningLevel(get(row, 'engine')),
           transmissionLevel: tuningLevel(get(row, 'transmission')),

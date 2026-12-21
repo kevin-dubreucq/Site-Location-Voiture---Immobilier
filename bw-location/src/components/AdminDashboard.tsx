@@ -1,4 +1,5 @@
 import { locationLabel } from '../data/agencies';
+import { bookingDurationLabel } from '../utils/pricing';
 import React, { useEffect, useState } from 'react';
 import { Car, Booking } from '../types';
 import * as api from '../api';
@@ -757,7 +758,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <div className="text-[10px] font-mono text-stone-500">
                                   M:{booking.car.tuning?.engineLevel || 3} • T:{booking.car.tuning?.transmissionLevel || 3} • F:{booking.car.tuning?.brakesLevel || 3} • S:{booking.car.tuning?.suspensionLevel || 3}
                                 </div>
-                                <span className="text-[10px] text-stone-400">{booking.days} jour{booking.days > 1 ? 's' : ''}</span>
+                                <span className="text-[10px] text-stone-400">{bookingDurationLabel(booking)}</span>
                               </div>
                             </div>
                           </td>

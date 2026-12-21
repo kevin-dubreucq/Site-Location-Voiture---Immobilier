@@ -210,7 +210,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
       fuelType,
       image,
       gallery: carToEdit?.gallery && carToEdit.gallery.length > 0 ? [image, ...carToEdit.gallery.slice(1)] : [image],
-      features: featureList.length > 0 ? featureList : ['Climatisation automatique', 'GPS tactile', 'Assistance 24/7'],
+      features: featureList.length > 0 ? featureList : ['Climatisation automatique', 'GPS tactile'],
       rating: carToEdit ? carToEdit.rating : 4.95,
       reviewsCount: carToEdit ? carToEdit.reviewsCount : 1,
       tag: tag.trim() || undefined,

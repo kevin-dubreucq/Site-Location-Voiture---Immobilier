@@ -316,6 +316,10 @@ export function validateCar(input, id) {
   if (collection) car.collection = collection;
   const originalPrice = input.originalPrice == null || input.originalPrice === '' ? null : num(input.originalPrice, 0, 1_000_000);
   if (originalPrice) car.originalPrice = originalPrice;
+  const pricePerWeek = num(input.pricePerWeek, 0, 100_000_000);
+  if (pricePerWeek) car.pricePerWeek = pricePerWeek;
+  const pricePerMonth = num(input.pricePerMonth, 0, 100_000_000);
+  if (pricePerMonth) car.pricePerMonth = pricePerMonth;
   for (const k of ['tag', 'transmission', 'autonomyOrConsumption', 'power']) {
     const v = cleanStr(input[k], 60);
     if (v) car[k] = v;
@@ -348,6 +352,7 @@ export function validateNameList(list, max = 50) {
 // Plus d'agences : le lieu de retrait est fixé au téléphone
 export const LOCATION_TBD = 'a-definir';
 const DAY_MS = 24 * 60 * 60 * 1000;
+export const RATE_TYPES = ['jour', 'semaine', 'mois'];
 
 function isIsoDate(v) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
@@ -375,6 +380,8 @@ export function validateBookingRequest(body) {
   if (span < 0) return { error: 'La date de restitution doit être après la date de départ.' };
   if (span > 365 * DAY_MS) return { error: 'Durée de location trop longue (1 an maximum).' };
 
+  const rateType = RATE_TYPES.includes(body.rateType) ? body.rateType : 'jour';
+
   const pickupAgency = LOCATION_TBD;
   const returnAgency = LOCATION_TBD;
 
@@ -398,5 +405,5 @@ export function validateBookingRequest(body) {
   if (driver.birthDate && !isIsoDate(driver.birthDate)) return { error: 'Date de naissance invalide.' };
   if (driver.licenseYear && !/^\d{4}$/.test(driver.licenseYear)) return { error: 'Année du permis invalide.' };
 
-  return { data: { carId, pickupDate, returnDate, pickupTime, returnTime, pickupAgency, returnAgency, driver } };
+  return { data: { carId, pickupDate, returnDate, pickupTime, returnTime, rateType, pickupAgency, returnAgency, driver } };
 }
