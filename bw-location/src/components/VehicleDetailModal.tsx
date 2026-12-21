@@ -38,7 +38,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs overflow-y-auto animate-fadeIn">
-      <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-8">
+      <div className="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-sand-300 overflow-hidden my-6">
         
         {/* Close Button */}
         <button
@@ -50,7 +50,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
         </button>
 
         {/* Modal Header Media Section */}
-        <div className="relative h-72 sm:h-96 bg-stone-900">
+        <div className="relative h-52 sm:h-64 bg-stone-900">
           <img
             src={activeImage}
             alt={car.name}
@@ -59,7 +59,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
           <div className="absolute inset-0 bg-gradient-to-t from-petrol-950/90 via-transparent to-black/30"></div>
 
           {/* Overlay details */}
-          <div className="absolute bottom-6 left-6 right-6 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="absolute bottom-4 left-5 right-5 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-terracotta-500 text-white">
@@ -70,7 +70,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
                   {car.rating} ({car.reviewsCount} avis certifiés)
                 </span>
               </div>
-              <h2 className="text-2xl sm:text-4xl font-serif font-bold text-white">
+              <h2 className="text-xl sm:text-3xl font-serif font-bold text-white">
                 {car.name}
               </h2>
               <p className="text-sand-300 text-xs sm:text-sm mt-0.5">
@@ -79,7 +79,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
             </div>
 
             <div className="bg-white/10 backdrop-blur-md border border-white/20 p-3 rounded-xl sm:text-right">
-              <div className="text-2xl sm:text-3xl font-bold font-serif text-white">
+              <div className="text-xl sm:text-2xl font-bold font-serif text-white">
                 {car.pricePerDay} €
                 <span className="text-xs font-normal text-sand-300 font-sans ml-1">/ jour</span>
               </div>
@@ -108,7 +108,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 sm:p-8 space-y-6 max-h-[60vh] overflow-y-auto">
+        <div className="p-5 sm:p-6 space-y-5 max-h-[55vh] overflow-y-auto">
           
           {/* Key Specs Row */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-sand-100/60 p-4 rounded-2xl border border-sand-200">
