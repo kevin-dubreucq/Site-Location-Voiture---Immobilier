@@ -2,6 +2,7 @@ import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import net from 'net';
 import { fileURLToPath } from 'url';
 import { DEFAULT_CARS } from './seedData.mjs';
 import { createStore } from './storage.mjs';
@@ -139,8 +140,8 @@ function buildInitialDb() {
         {
           id: 'BW-2026-78421',
           car: DEFAULT_CARS[1],
-          pickupAgency: 'lsia-airport',
-          returnAgency: 'lsia-airport',
+          pickupAgency: 'a-definir',
+          returnAgency: 'a-definir',
           pickupDate: '2026-12-04',
           pickupTime: '10:00',
           returnDate: '2026-12-05',
@@ -326,7 +327,7 @@ function buildBookingFromRequest(body, db) {
 
   const paymentMethodAtCounter = PAYMENT_METHODS.includes(body.paymentMethodAtCounter)
     ? body.paymentMethodAtCounter
-    : 'cash_los_santos';
+    : 'maze_bank'; // virement par défaut
 
   const days = computeDays(pickupDate, pickupTime, returnDate, returnTime);
 
@@ -365,12 +366,31 @@ function findClientBooking(db, id, email) {
 // --- Limites de requêtes ---
 const apiLimiter = new RateLimiter(300, 5 * 60 * 1000); // toutes les routes /api : 300 / 5 min / IP
 const staticLimiter = new RateLimiter(1200, 5 * 60 * 1000); // fichiers du site
-const loginIpLimiter = new RateLimiter(5, 15 * 60 * 1000); // 5 échecs / 15 min / IP
-const loginAccountLimiter = new RateLimiter(20, 15 * 60 * 1000); // 20 échecs / 15 min, toutes IP confondues
+const loginIpLimiter = new RateLimiter(5, 15 * 60 * 1000); // 5 essais / 15 min / IP (remis à zéro si connexion réussie)
+const loginAccountLimiter = new RateLimiter(20, 15 * 60 * 1000); // 20 essais / 15 min, toutes IP inconnues confondues
 const createBookingLimiter = new RateLimiter(20, 60 * 60 * 1000);
 const lookupLimiter = new RateLimiter(30, 15 * 60 * 1000);
 const adminWriteLimiter = new RateLimiter(120, 5 * 60 * 1000);
 const passwordChangeLimiter = new RateLimiter(5, 60 * 60 * 1000);
+
+// IP depuis lesquelles l'admin s'est connecté avec succès (30 jours, gardées avec le compte
+// admin pour survivre aux redémarrages). Elles échappent à la limite globale du compte,
+// mais gardent la limite par IP.
+const TRUSTED_IP_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+function isTrustedAdminIp(ip) {
+  const list = adminCache.trustedIps || {};
+  const exp = Object.hasOwn(list, ip) ? list[ip] : 0;
+  return Boolean(exp && Date.now() < exp);
+}
+function rememberTrustedAdminIp(admin, ip) {
+  if (ip === 'unknown' || ip === '__proto__') return;
+  const now = Date.now();
+  const kept = Object.entries(admin.trustedIps || {})
+    .filter(([k, exp]) => exp > now && k !== ip)
+    .sort((x, y) => y[1] - x[1])
+    .slice(0, 19);
+  admin.trustedIps = Object.fromEntries([[ip, now + TRUSTED_IP_TTL_MS], ...kept]);
+}
 
 // --- HTTP Helpers ---
 function sendJson(res, statusCode, data, extraHeaders = {}) {
@@ -465,14 +485,53 @@ function serveStatic(req, res, pathname) {
   return true;
 }
 
+// Sur Render, la requête passe par Cloudflare puis par le proxy de Render. Chacun AJOUTE
+// une adresse à la fin de X-Forwarded-For ; tout ce qui est à gauche a pu être écrit par
+// le visiteur. On lit donc la liste de droite à gauche et on garde la première adresse qui
+// n'est ni Cloudflare ni un réseau interne : c'est l'IP réelle, impossible à falsifier.
+// True-Client-IP / CF-Connecting-IP ne sont jamais lus (un visiteur peut les envoyer lui-même).
+// Plages Cloudflare : https://www.cloudflare.com/ips/
+const TRUSTED_PROXIES = new net.BlockList();
+for (const cidr of [
+  '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18',
+  '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17',
+  '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+  // réseaux internes (proxy de Render, machine locale)
+  '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8', '100.64.0.0/10', '169.254.0.0/16',
+]) {
+  const [ip, bits] = cidr.split('/');
+  TRUSTED_PROXIES.addSubnet(ip, Number(bits), 'ipv4');
+}
+for (const cidr of [
+  '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32',
+  '2a06:98c0::/29', '2c0f:f248::/32', '::1/128', 'fc00::/7', 'fe80::/10',
+]) {
+  const [ip, bits] = cidr.split('/');
+  TRUSTED_PROXIES.addSubnet(ip, Number(bits), 'ipv6');
+}
+
+function normalizeIp(raw) {
+  let ip = String(raw || '').trim();
+  if (ip.startsWith('[')) ip = ip.slice(1, ip.indexOf(']')); // [::1]:1234
+  else if (/^\d+\.\d+\.\d+\.\d+:\d+$/.test(ip)) ip = ip.split(':')[0]; // 1.2.3.4:5678
+  if (ip.startsWith('::ffff:') && net.isIPv4(ip.slice(7))) ip = ip.slice(7);
+  return net.isIP(ip) ? ip : null;
+}
+
+function isTrustedProxy(ip) {
+  return TRUSTED_PROXIES.check(ip, net.isIPv6(ip) ? 'ipv6' : 'ipv4');
+}
+
 function getClientIp(req) {
-  if (TRUST_PROXY) {
-    const direct = req.headers['true-client-ip'] || req.headers['cf-connecting-ip'];
-    if (direct) return String(direct).trim().slice(0, 64);
-    const xff = req.headers['x-forwarded-for'];
-    if (xff) return String(xff).split(',')[0].trim().slice(0, 64);
+  const socketIp = normalizeIp(req.socket.remoteAddress) || 'unknown';
+  if (!TRUST_PROXY) return socketIp;
+  const chain = String(req.headers['x-forwarded-for'] || '').slice(0, 2000).split(',');
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const ip = normalizeIp(chain[i]);
+    if (!ip) return socketIp; // valeur illisible : on s'arrête là plutôt que de croire la suite
+    if (!isTrustedProxy(ip)) return ip;
   }
-  return req.socket.remoteAddress || 'unknown';
+  return socketIp;
 }
 
 // L'origine de la requête doit être le site lui-même (protection CSRF + CORS fermé)
@@ -636,10 +695,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (method === 'POST' && pathname === '/api/admin/login') {
-      const ipRate = loginIpLimiter.peek(clientIp);
-      const accountRate = loginAccountLimiter.peek('admin');
+      // L'essai est compté AVANT la vérification du mot de passe : des requêtes envoyées
+      // en parallèle ne peuvent plus passer toutes avant que la première soit comptée.
+      const ipRate = loginIpLimiter.hit(clientIp);
+      // Une IP qui s'est déjà connectée avec succès récemment n'est pas bloquée par la limite
+      // globale du compte : un attaquant ne peut pas empêcher l'admin de se connecter.
+      const knownIp = isTrustedAdminIp(clientIp);
+      const accountRate = knownIp ? { allowed: true, retryAfterSec: 0 } : loginAccountLimiter.hit('admin');
       if (!ipRate.allowed || !accountRate.allowed) {
-        const wait = Math.max(ipRate.retryAfterSec, accountRate.retryAfterSec);
+        const wait = Math.max(ipRate.allowed ? 0 : ipRate.retryAfterSec, accountRate.allowed ? 0 : accountRate.retryAfterSec);
         logSecurity('login_blocked', { ip: clientIp, severity: accountRate.allowed ? 'warn' : 'high' });
         return tooMany(res, wait, `Trop de tentatives. Réessayez dans ${Math.ceil(wait / 60)} minute(s).`);
       }
@@ -655,8 +719,6 @@ const server = http.createServer(async (req, res) => {
       const emailMatch = safeEqual(email, admin.email);
 
       if (!emailMatch || !passwordMatch) {
-        loginIpLimiter.hit(clientIp);
-        loginAccountLimiter.hit('admin');
         logSecurity('login_failed', { ip: clientIp, email: email.slice(0, 60), severity: 'warn' });
         return sendJson(res, 401, { error: 'Identifiant ou mot de passe incorrect.' });
       }
@@ -666,8 +728,9 @@ const server = http.createServer(async (req, res) => {
       if (needsRehash(admin)) {
         const { salt, hash, kdf } = await hashPassword(password);
         Object.assign(admin, { salt, passwordHash: hash, kdf });
-        await saveAdmin(admin);
       }
+      rememberTrustedAdminIp(admin, clientIp);
+      await saveAdmin(admin);
       logSecurity('login_success', { ip: clientIp, severity: 'info' });
       const ttl = rememberMe ? REMEMBER_TTL_MS : SESSION_TTL_MS;
       return sendJson(
@@ -723,7 +786,9 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 403, { error: 'Mot de passe actuel incorrect.' });
         }
         const { salt, hash, kdf } = await hashPassword(newPassword);
-        Object.assign(admin, { salt, passwordHash: hash, kdf, sessionSecret: crypto.randomBytes(32).toString('hex') });
+        Object.assign(admin, { salt, passwordHash: hash, kdf, sessionSecret: crypto.randomBytes(32).toString('hex'), trustedIps: {} });
+        // Après un changement de mot de passe, seule l'IP actuelle reste de confiance
+        rememberTrustedAdminIp(admin, clientIp);
         await saveAdmin(admin);
         logSecurity('password_changed', { ip: clientIp, severity: 'warn' });
         return sendJson(res, 200, { success: true }, { 'Set-Cookie': sessionCookies(admin, SESSION_TTL_MS, false) });
