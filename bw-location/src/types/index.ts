@@ -67,14 +67,8 @@ export interface Car {
   highlightText: string;
 }
 
-export interface BookingOptions {
-  extraDriver: boolean;
-  childSeat: boolean;
-  gpsPro: boolean;
-  zeroDeductible: boolean; // Pack Zéro Franchise
-  snowChains: boolean;
-  expressCheckin: boolean; // Clés remises immédiatement au garage
-}
+// Clés : voir data/rentalOptions.ts (les anciennes réservations peuvent avoir d'autres clés)
+export type BookingOptions = Record<string, boolean>;
 
 export interface DriverInfo {
   civility: 'M.' | 'Mme';

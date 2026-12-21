@@ -28,6 +28,7 @@ import {
   validateBookingRequest,
   CAR_ID_RE,
 } from './security.mjs';
+import { OPTION_KEYS, computeOptionsPrice } from './rentalOptions.mjs';
 
 // Vérifie les variables d'environnement avant tout (bloque le démarrage en production si invalide)
 validateEnv();
@@ -147,14 +148,7 @@ function buildInitialDb() {
           returnDate: '2026-12-05',
           returnTime: '18:00',
           days: 1,
-          options: {
-            extraDriver: true,
-            childSeat: false,
-            gpsPro: true,
-            zeroDeductible: true,
-            snowChains: false,
-            expressCheckin: true,
-          },
+          options: { assurance: true, conducteur: true },
           driver: {
             civility: 'M.',
             firstName: 'Franklin',
@@ -279,7 +273,6 @@ function hasValidCsrf(req, session) {
 // --- Booking helpers (server is the source of truth for IDs, prices & status) ---
 const BOOKING_STATUSES = ['en_attente', 'confirmée', 'clés_remises', 'terminée', 'annulée'];
 const PAYMENT_METHODS = ['cash_los_santos', 'maze_bank', 'facture_entreprise'];
-const OPTION_KEYS = ['extraDriver', 'childSeat', 'gpsPro', 'zeroDeductible', 'snowChains', 'expressCheckin'];
 const ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BOOKING_ID_RE = /^BW-\d{4}-[A-Z0-9]{5,8}$/i;
 
@@ -320,10 +313,7 @@ function computeCarPrice(car, rateType, days) {
 function computeTotalPrice(car, days, options, rateType = 'jour') {
   return (
     computeCarPrice(car, rateType, days) +
-    (options.extraDriver ? 9 * days : 0) +
-    (options.childSeat ? 7 * days : 0) +
-    (options.zeroDeductible ? 16 * days : 0) +
-    (options.snowChains ? 12 : 0)
+    computeOptionsPrice(options, days)
   );
 }
 

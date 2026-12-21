@@ -7,6 +7,7 @@ import {
 } from '../types';
 import { LOCATION_TBD_ID } from '../data/agencies';
 import { RATE_LABELS, type RateType } from '../types';
+import { RENTAL_OPTIONS, computeOptionsPrice, optionPrice } from '../data/rentalOptions';
 import { computeCarPrice, computePeriods, periodLabel, unitPrice } from '../utils/pricing';
 import { 
   X, 
@@ -103,14 +104,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
   };
 
   // Options
-  const [options, setOptions] = useState<BookingOptions>({
-    extraDriver: false,
-    childSeat: false,
-    gpsPro: true,
-    zeroDeductible: false,
-    snowChains: false,
-    expressCheckin: true
-  });
+  const [options, setOptions] = useState<BookingOptions>({});
 
   // Driver details
   const [driver, setDriver] = useState<DriverInfo>({
@@ -147,12 +141,9 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
   const periods = computePeriods(rateType, days);
   const baseCarPrice = computeCarPrice(car, rateType, days);
   const durationLabel = rateType === 'jour' ? `${days} jour${days > 1 ? 's' : ''}` : periodLabel(rateType, periods);
-  const extraDriverPrice = options.extraDriver ? 9 * days : 0;
-  const childSeatPrice = options.childSeat ? 7 * days : 0;
-  const zeroDeductiblePrice = options.zeroDeductible ? 16 * days : 0;
-  const snowChainsPrice = options.snowChains ? 12 : 0;
+  const optionsPrice = computeOptionsPrice(options, days);
 
-  const totalEstimatedPrice = baseCarPrice + extraDriverPrice + childSeatPrice + zeroDeductiblePrice + snowChainsPrice;
+  const totalEstimatedPrice = baseCarPrice + optionsPrice;
 
   // Validation
   const validateDriver = () => {
@@ -404,112 +395,43 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
           {step === 2 && (
             <div className="space-y-4">
               <p className="text-xs text-stone-600 mb-2">
-                Personnalisez vos équipements. Ces options seront payables sur place lors de votre départ.
+                Options facultatives, réglées avec la location lors de la remise des clés.
               </p>
 
-              {/* Zero Deductible Pack */}
-              <label className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
-                options.zeroDeductible ? 'border-terracotta-500 bg-terracotta-50/50' : 'border-sand-200 bg-white hover:border-sand-300'
-              }`}>
-                <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={options.zeroDeductible}
-                    onChange={(e) => setOptions({ ...options, zeroDeductible: e.target.checked })}
-                    className="w-4 h-4 mt-1 rounded text-terracotta-600 focus:ring-terracotta-500"
-                  />
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs sm:text-sm text-petrol-950">Pack Sérénité 0 € Franchise</span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Recommandé</span>
+              {RENTAL_OPTIONS.map((o) => (
+                <label
+                  key={o.key}
+                  className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
+                    options[o.key] ? 'border-terracotta-500 bg-terracotta-50/50' : 'border-sand-200 bg-white hover:border-sand-300'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(options[o.key])}
+                      onChange={(e) => setOptions({ ...options, [o.key]: e.target.checked })}
+                      className="w-4 h-4 mt-1 rounded text-terracotta-600 focus:ring-terracotta-500"
+                    />
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-xs sm:text-sm text-petrol-950">{o.label}</span>
+                        {o.badge && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">{o.badge}</span>
+                        )}
+                      </div>
+                      <p className="text-xs text-stone-500 mt-0.5">{o.description}</p>
                     </div>
-                    <p className="text-xs text-stone-500 mt-0.5">
-                      Supprime intégralement la responsabilité financière en cas de rayure, bris de glace ou dommage carrosserie. Caution réduite.
-                    </p>
                   </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <span className="text-xs font-bold text-petrol-950">+16 € / jour</span>
-                  <span className="block text-[10px] text-stone-400">({16 * days} € pour {days} j)</span>
-                </div>
-              </label>
-
-              {/* Extra Driver */}
-              <label className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
-                options.extraDriver ? 'border-terracotta-500 bg-terracotta-50/50' : 'border-sand-200 bg-white hover:border-sand-300'
-              }`}>
-                <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={options.extraDriver}
-                    onChange={(e) => setOptions({ ...options, extraDriver: e.target.checked })}
-                    className="w-4 h-4 mt-1 rounded text-terracotta-600 focus:ring-terracotta-500"
-                  />
-                  <div>
-                    <span className="font-bold text-xs sm:text-sm text-petrol-950">Conducteur Additionnel</span>
-                    <p className="text-xs text-stone-500 mt-0.5">
-                      Permet à un second conducteur de prendre le volant dans les mêmes conditions.
-                    </p>
+                  <div className="text-right shrink-0">
+                    <span className="text-xs font-bold text-petrol-950">
+                      {o.per === 'jour' ? `+${o.price} € / jour` : `${o.price} € forfait`}
+                    </span>
+                    {o.per === 'jour' && (
+                      <span className="block text-[10px] text-stone-400">({optionPrice(o, days)} € pour {days} j)</span>
+                    )}
                   </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <span className="text-xs font-bold text-petrol-950">+9 € / jour</span>
-                  <span className="block text-[10px] text-stone-400">({9 * days} € pour {days} j)</span>
-                </div>
-              </label>
-
-              {/* Child Seat */}
-              <label className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
-                options.childSeat ? 'border-terracotta-500 bg-terracotta-50/50' : 'border-sand-200 bg-white hover:border-sand-300'
-              }`}>
-                <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={options.childSeat}
-                    onChange={(e) => setOptions({ ...options, childSeat: e.target.checked })}
-                    className="w-4 h-4 mt-1 rounded text-terracotta-600 focus:ring-terracotta-500"
-                  />
-                  <div>
-                    <span className="font-bold text-xs sm:text-sm text-petrol-950">Siège Bébé / Enfant ISOFIX</span>
-                    <p className="text-xs text-stone-500 mt-0.5">
-                      Siège certifié conforme et nettoyé avant chaque utilisation.
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <span className="text-xs font-bold text-petrol-950">+7 € / jour</span>
-                  <span className="block text-[10px] text-stone-400">({7 * days} € pour {days} j)</span>
-                </div>
-              </label>
-
-              {/* Snow Chains */}
-              <label className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
-                options.snowChains ? 'border-terracotta-500 bg-terracotta-50/50' : 'border-sand-200 bg-white hover:border-sand-300'
-              }`}>
-                <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={options.snowChains}
-                    onChange={(e) => setOptions({ ...options, snowChains: e.target.checked })}
-                    className="w-4 h-4 mt-1 rounded text-terracotta-600 focus:ring-terracotta-500"
-                  />
-                  <div>
-                    <span className="font-bold text-xs sm:text-sm text-petrol-950">Chaussettes & Chaînes Neige</span>
-                    <p className="text-xs text-stone-500 mt-0.5">
-                      Conforme à la Loi Montagne pour les trajets en stations et zones hivernales.
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <span className="text-xs font-bold text-petrol-950">12 € forfait</span>
-                </div>
-              </label>
-
-              {/* Inclusions gratuites */}
-              <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between">
-                <span>GPS Haute Définition + Coupe-file Express</span>
-                <span className="font-bold uppercase tracking-wider text-[10px] bg-emerald-200 px-2 py-0.5 rounded">Inclus 0 €</span>
-              </div>
+                </label>
+              ))}
             </div>
           )}
 
@@ -660,30 +582,12 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                   <span className="font-semibold text-petrol-950">{baseCarPrice} €</span>
                 </div>
 
-                {options.zeroDeductible && (
-                  <div className="flex justify-between text-stone-600">
-                    <span>Pack Sérénité 0€ Franchise</span>
-                    <span className="font-semibold text-petrol-950">+{zeroDeductiblePrice} €</span>
+                {RENTAL_OPTIONS.filter((o) => options[o.key]).map((o) => (
+                  <div key={o.key} className="flex justify-between text-stone-600">
+                    <span>{o.label}</span>
+                    <span className="font-semibold text-petrol-950">+{optionPrice(o, days)} €</span>
                   </div>
-                )}
-                {options.extraDriver && (
-                  <div className="flex justify-between text-stone-600">
-                    <span>Conducteur additionnel</span>
-                    <span className="font-semibold text-petrol-950">+{extraDriverPrice} €</span>
-                  </div>
-                )}
-                {options.childSeat && (
-                  <div className="flex justify-between text-stone-600">
-                    <span>Siège enfant ISOFIX</span>
-                    <span className="font-semibold text-petrol-950">+{childSeatPrice} €</span>
-                  </div>
-                )}
-                {options.snowChains && (
-                  <div className="flex justify-between text-stone-600">
-                    <span>Chaînes à neige</span>
-                    <span className="font-semibold text-petrol-950">+{snowChainsPrice} €</span>
-                  </div>
-                )}
+                ))}
 
                 <div className="pt-2 border-t border-sand-300 flex justify-between text-sm font-bold text-petrol-950">
                   <span>Total estimé à régler sur place :</span>

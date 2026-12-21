@@ -1,4 +1,5 @@
 import React from 'react';
+import { selectedOptionLabels } from '../data/rentalOptions';
 import { bookingDurationLabel } from '../utils/pricing';
 import { Booking } from '../types';
 import { locationLabel } from '../data/agencies';
@@ -326,6 +327,11 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
             <div className="flex items-center justify-between text-xs pt-2 border-t border-petrol-800">
               <span className="text-sand-300">Durée de la location :</span>
               <span className="font-bold text-white">{bookingDurationLabel(booking)}</span>
+            </div>
+
+            <div className="flex items-start justify-between gap-3 text-xs pt-2 border-t border-petrol-800">
+              <span className="text-sand-300 shrink-0">Options :</span>
+              <span className="font-bold text-white text-right">{selectedOptionLabels(booking.options).join(', ') || 'Aucune'}</span>
             </div>
 
             <div className="flex items-center justify-between pt-2 border-t border-petrol-800">
