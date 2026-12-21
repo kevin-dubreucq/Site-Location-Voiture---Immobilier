@@ -21,7 +21,18 @@ type Sort = 'price_asc' | 'price_desc' | 'rating' | 'popular';
 export const SearchResults: React.FC<SearchResultsProps> = ({ cars, categories, search, onSearch, onBook, onDetails, onBrowseCatalog, onBackHome }) => {
   const [editing, setEditing] = useState(false);
   const [fuel, setFuel] = useState<'Tous' | 'Thermique' | 'Électrique'>('Tous');
-  const [maxPrice, setMaxPrice] = useState(500);
+  // null = pas de limite : le curseur suit les prix réels de la flotte.
+  const [maxPriceChoice, setMaxPriceChoice] = useState<number | null>(null);
+  const priceCeiling = useMemo(() => {
+    const top = cars.reduce((m, c) => Math.max(m, c.pricePerDay || 0), 0);
+    return Math.max(500, Math.ceil(top / 100) * 100);
+  }, [cars]);
+  const priceFloor = useMemo(() => {
+    const low = cars.reduce((m, c) => Math.min(m, c.pricePerDay || m), Infinity);
+    return Number.isFinite(low) ? Math.max(0, Math.floor(low / 100) * 100) : 0;
+  }, [cars]);
+  const maxPrice = maxPriceChoice === null ? priceCeiling : Math.min(maxPriceChoice, priceCeiling);
+  const setMaxPrice = (v: number) => setMaxPriceChoice(v >= priceCeiling ? null : v);
   const [sort, setSort] = useState<Sort>('price_asc');
   const [showUnavailable, setShowUnavailable] = useState(false);
 
@@ -134,13 +145,13 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ cars, categories, 
           <div>
             <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40 mb-3">
               Budget / jour
-              <span className="font-mono text-[12px] normal-case tracking-normal text-white">≤ {maxPrice} €</span>
+              <span className="font-mono text-[12px] normal-case tracking-normal text-white">{maxPriceChoice === null ? 'sans limite' : `≤ ${maxPrice.toLocaleString('fr-FR')} €`}</span>
             </div>
             <input
               type="range"
-              min="50"
-              max="500"
-              step="10"
+              min={priceFloor}
+              max={priceCeiling}
+              step="100"
               value={maxPrice}
               onChange={(e) => setMaxPrice(Number(e.target.value))}
               className="w-full accent-ember-500 cursor-pointer"
@@ -200,7 +211,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ cars, categories, 
               <h2 className="font-display text-2xl text-white">Rien pour ces critères</h2>
               <p className="text-white/50 text-sm mt-2">Essayez une autre catégorie ou un budget plus large.</p>
               <div className="mt-6 flex justify-center gap-2">
-                <button onClick={() => { setCategory('Toutes'); setMaxPrice(500); setFuel('Tous'); }} className="h-10 px-5 rounded-md bg-white text-ink-950 text-[13px] font-bold cursor-pointer">
+                <button onClick={() => { setCategory('Toutes'); setMaxPriceChoice(null); setFuel('Tous'); }} className="h-10 px-5 rounded-md bg-white text-ink-950 text-[13px] font-bold cursor-pointer">
                   Tout afficher
                 </button>
               </div>

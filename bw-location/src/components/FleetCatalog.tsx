@@ -41,7 +41,18 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBrand, setSelectedBrand] = useState<string>('Toutes');
   const [selectedFuel, setSelectedFuel] = useState<string>('Tous');
-  const [maxPrice, setMaxPrice] = useState<number>(500);
+  // null = pas de limite : le curseur suit les prix réels de la flotte.
+  const [maxPriceChoice, setMaxPriceChoice] = useState<number | null>(null);
+  const priceCeiling = useMemo(() => {
+    const top = cars.reduce((m, c) => Math.max(m, c.pricePerDay || 0), 0);
+    return Math.max(500, Math.ceil(top / 100) * 100);
+  }, [cars]);
+  const priceFloor = useMemo(() => {
+    const low = cars.reduce((m, c) => Math.min(m, c.pricePerDay || m), Infinity);
+    return Number.isFinite(low) ? Math.max(0, Math.floor(low / 100) * 100) : 0;
+  }, [cars]);
+  const maxPrice = maxPriceChoice === null ? priceCeiling : Math.min(maxPriceChoice, priceCeiling);
+  const setMaxPrice = (v: number) => setMaxPriceChoice(v >= priceCeiling ? null : v);
   const [sortBy, setSortBy] = useState<'popular' | 'price_asc' | 'price_desc' | 'rating'>('popular');
 
   const availableCollections = useMemo(() => {
@@ -103,7 +114,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
     onSelectCollection('Toutes');
     setSelectedBrand('Toutes');
     setSelectedFuel('Tous');
-    setMaxPrice(500);
+    setMaxPriceChoice(null);
     setSearchQuery('');
     setSortBy('popular');
   };
@@ -240,13 +251,13 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
             <div className="flex items-center gap-4 w-full sm:w-auto">
               <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
               <span className="whitespace-nowrap">
-                Budget max <strong className="font-mono text-white font-medium ml-1">{maxPrice} € / jour</strong>
+                Budget max <strong className="font-mono text-white font-medium ml-1">{maxPriceChoice === null ? 'sans limite' : `${maxPrice.toLocaleString('fr-FR')} € / jour`}</strong>
               </span>
               <input
                 type="range"
-                min="50"
-                max="500"
-                step="10"
+                min={priceFloor}
+                max={priceCeiling}
+                step="100"
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(Number(e.target.value))}
                 className="w-full sm:w-56 accent-ember-500 cursor-pointer"
