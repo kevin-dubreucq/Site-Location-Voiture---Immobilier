@@ -1,0 +1,661 @@
+import React, { useState, useEffect } from 'react';
+import { CARS } from './data/cars';
+import { Car, CarCategory, Booking, BookingRequest, DEFAULT_CATEGORIES, DEFAULT_COLLECTIONS } from './types';
+import * as api from './api';
+
+// Réservations créées / retrouvées sur cet appareil : la référence ET l'email
+// sont nécessaires pour relire un dossier côté serveur.
+const MY_BOOKINGS_KEY = 'bw_my_bookings_v2';
+type MyBookingRef = { id: string; email: string };
+
+const readMyBookings = (): MyBookingRef[] => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(MY_BOOKINGS_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((r) => r && r.id && r.email) : [];
+  } catch {
+    return [];
+  }
+};
+
+const rememberMyBooking = (booking: Booking) => {
+  const refs = readMyBookings().filter((r) => r.id !== booking.id);
+  localStorage.setItem(
+    MY_BOOKINGS_KEY,
+    JSON.stringify([{ id: booking.id, email: booking.driver.email }, ...refs].slice(0, 20))
+  );
+};
+
+const upsertBooking = (list: Booking[], booking: Booking) =>
+  list.some((b) => b.id === booking.id)
+    ? list.map((b) => (b.id === booking.id ? booking : b))
+    : [booking, ...list];
+
+// Components
+import { Navbar } from './components/Navbar';
+import { Hero } from './components/Hero';
+import { WhyNoPayment } from './components/WhyNoPayment';
+import { BrandMarquee } from './components/BrandMarquee';
+import { SearchResults } from './components/SearchResults';
+import { FeaturedSelection } from './components/FeaturedSelection';
+import { TripSearch } from './components/SearchForm';
+import { CollectionsMenu } from './components/CollectionsMenu';
+import { FleetCatalog } from './components/FleetCatalog';
+import { HowItWorks } from './components/HowItWorks';
+import { CustomerReviews } from './components/CustomerReviews';
+import { FaqSection } from './components/FaqSection';
+import { Footer } from './components/Footer';
+import { VehicleDetailModal } from './components/VehicleDetailModal';
+import { BookingModal } from './components/BookingModal';
+import { BookingConfirmationModal } from './components/BookingConfirmationModal';
+import { ManageBookingModal } from './components/ManageBookingModal';
+import { CompareModal } from './components/CompareModal';
+import { ToastNotification } from './components/ToastNotification';
+
+// Admin Components
+import { AdminLoginModal } from './components/AdminLoginModal';
+import { AdminDashboard } from './components/AdminDashboard';
+import { AddCarModal } from './components/AddCarModal';
+
+export const App: React.FC = () => {
+  // Public catalog state loaded from secure backend API
+  const [cars, setCars] = useState<Car[]>(CARS);
+  const [categories, setCategories] = useState<string[]>([...DEFAULT_CATEGORIES]);
+  const [collections, setCollections] = useState<string[]>([...DEFAULT_COLLECTIONS]);
+  // true quand le catalogue vient de la feuille Google Sheets (l'admin ne modifie plus les véhicules)
+  const [managedBySheet, setManagedBySheet] = useState(false);
+
+  // Bookings state: all bookings for authenticated admin, or only user's own created bookings
+  const [bookings, setBookings] = useState<Booking[]>([]);
+
+  // Admin authentication state (verified via HttpOnly cookie on server)
+  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(false);
+  const [isAdminLoginModalOpen, setIsAdminLoginModalOpen] = useState(false);
+  const [isAdminDashboardOpen, setIsAdminDashboardOpen] = useState(false);
+  const [isAddCarModalOpen, setIsAddCarModalOpen] = useState(false);
+  const [carToEdit, setCarToEdit] = useState<Car | null>(null);
+
+  // Load initial public catalog + check admin HttpOnly session
+  const loadAdminBookings = async () => {
+    try {
+      const res = await fetch('/api/admin/bookings', { credentials: 'include' });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.bookings)) {
+          setBookings(data.bookings);
+        }
+      }
+    } catch (e) {
+      console.error('Failed to load admin bookings', e);
+    }
+  };
+
+  const loadMyBookings = () => {
+    const refs = readMyBookings();
+    if (refs.length === 0) return;
+    Promise.all(refs.map((r) => api.lookupBooking(r.id, r.email).catch(() => null))).then((results) => {
+      setBookings(results.filter((b): b is Booking => b !== null));
+    });
+  };
+
+  useEffect(() => {
+    // 1. Load public catalog (cars, categories, collections)
+    fetch('/api/public/catalog')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) {
+          if (Array.isArray(data.cars)) setCars(data.cars);
+          if (Array.isArray(data.categories)) setCategories(data.categories);
+          if (Array.isArray(data.collections)) setCollections(data.collections);
+          setManagedBySheet(data.managedBySheet === true);
+        }
+      })
+      .catch((e) => console.error('Failed to load catalog', e));
+
+    // 2. Verify HttpOnly admin session cookie
+    fetch('/api/admin/me', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.authenticated) {
+          setIsAdminLoggedIn(true);
+          loadAdminBookings();
+        } else {
+          loadMyBookings();
+        }
+      })
+      .catch((e) => console.error('Failed to verify session', e));
+  }, []);
+
+  // Modals & Navigation state
+  const [selectedCategory, setSelectedCategory] = useState<CarCategory>('Toutes');
+  const [selectedCollection, setSelectedCollection] = useState<string>('Toutes');
+  const [carForDetails, setCarForDetails] = useState<Car | null>(null);
+  const [carToBook, setCarToBook] = useState<Car | null>(null);
+  const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
+  const [isManageBookingOpen, setIsManageBookingOpen] = useState(false);
+  const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
+  const [comparedCarIds, setComparedCarIds] = useState<string[]>([]);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Search parameters from Hero
+  const [searchParams, setSearchParams] = useState<{
+    pickupAgency: string;
+    returnAgency: string;
+    pickupDate: string;
+    pickupTime: string;
+    returnDate: string;
+    returnTime: string;
+  } | undefined>(undefined);
+
+  // Pages du site public : accueil (réservation directe), résultats d'une recherche, catalogue complet.
+  // Le hash (#resultats, #catalogue) permet d'utiliser le bouton Retour du navigateur.
+  type View = 'accueil' | 'resultats' | 'catalogue';
+  const viewFromHash = (): View =>
+    window.location.hash === '#catalogue' ? 'catalogue' : window.location.hash === '#resultats' ? 'resultats' : 'accueil';
+  const [view, setViewState] = useState<View>(() => (viewFromHash() === 'catalogue' ? 'catalogue' : 'accueil'));
+  const [lastSearch, setLastSearch] = useState<TripSearch | undefined>(undefined);
+
+  const setView = (next: View) => {
+    setViewState(next);
+    const hash = next === 'accueil' ? '' : `#${next}`;
+    if (window.location.hash !== hash) {
+      window.history.pushState(null, '', hash || window.location.pathname + window.location.search);
+    }
+    window.scrollTo({ top: 0 });
+  };
+
+  useEffect(() => {
+    const onPop = () => setViewState(viewFromHash());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Pas de recherche en mémoire (ex. : page rechargée sur #resultats) : retour à l'accueil
+  const effectiveView: View = view === 'resultats' && !lastSearch ? 'accueil' : view;
+
+  const scrollToSection = (sectionId: string) => {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  // Navigation : « flotte » ouvre le catalogue, les autres liens reviennent à l'accueil puis défilent
+  const navigateToSection = (sectionId: string) => {
+    if (sectionId === 'flotte') {
+      setView('catalogue');
+      return;
+    }
+    if (effectiveView !== 'accueil') {
+      setView('accueil');
+      if (sectionId !== 'hero') setTimeout(() => scrollToSection(sectionId), 60);
+      return;
+    }
+    scrollToSection(sectionId);
+  };
+
+  const openCatalog = () => setView('catalogue');
+
+  // Recherche depuis l'accueil : on affiche les véhicules disponibles pour ce trajet
+  const handleHeroSearch = (params: TripSearch) => {
+    setLastSearch(params);
+    setSearchParams({
+      pickupAgency: params.pickupAgency,
+      returnAgency: params.returnAgency,
+      pickupDate: params.pickupDate,
+      pickupTime: params.pickupTime,
+      returnDate: params.returnDate,
+      returnTime: params.returnTime
+    });
+    setSelectedCategory(params.category);
+    if (effectiveView !== 'resultats') setView('resultats');
+  };
+
+  const handleSelectCollection = (col: string) => {
+    setSelectedCollection(col);
+    if (effectiveView !== 'catalogue') setView('catalogue');
+  };
+
+  // Toggle comparison item
+  const handleToggleCompare = (carId: string) => {
+    if (comparedCarIds.includes(carId)) {
+      setComparedCarIds(comparedCarIds.filter(id => id !== carId));
+      setToastMessage('Véhicule retiré du comparateur');
+    } else {
+      if (comparedCarIds.length >= 3) {
+        setToastMessage('Vous pouvez comparer jusqu’à 3 véhicules simultanément');
+        return;
+      }
+      setComparedCarIds([...comparedCarIds, carId]);
+      setToastMessage('Véhicule ajouté au comparateur');
+    }
+  };
+
+  // Shows a toast for a failed admin call; an expired session logs the admin out
+  const handleAdminError = (e: unknown) => {
+    if (e instanceof api.ApiError && e.status === 401) {
+      setIsAdminLoggedIn(false);
+      setIsAdminDashboardOpen(false);
+      setToastMessage('Session administrateur expirée. Reconnectez-vous.');
+      return;
+    }
+    setToastMessage(e instanceof Error ? e.message : 'Erreur inattendue.');
+  };
+
+  // Client booking: the server generates the ID, price and status
+  const handleConfirmBooking = async (request: BookingRequest) => {
+    const booking = await api.createBooking(request);
+    rememberMyBooking(booking);
+    setBookings((prev) => upsertBooking(prev, booking));
+    setCarToBook(null);
+    setConfirmedBooking(booking);
+    setToastMessage(`Réservation ${booking.id} enregistrée ! Nous vous appellerons pour fixer le lieu de retrait.`);
+  };
+
+  const handleLookupBooking = async (id: string, email: string) => {
+    const booking = await api.lookupBooking(id, email);
+    rememberMyBooking(booking);
+    setBookings((prev) => upsertBooking(prev, booking));
+    return booking;
+  };
+
+  const handleClientCancelBooking = async (booking: Booking) => {
+    const updated = await api.cancelBookingAsClient(booking.id, booking.driver.email);
+    setBookings((prev) => upsertBooking(prev, updated));
+    setToastMessage(`Réservation ${updated.id} annulée sans aucun frais.`);
+    return updated;
+  };
+
+  // Admin booking management
+  const handleUpdateBookingStatus = async (bookingId: string, newStatus: Booking['status']) => {
+    try {
+      const updated = await api.adminUpdateBookingStatus(bookingId, newStatus);
+      setBookings((prev) => upsertBooking(prev, updated));
+      setToastMessage(`Statut du dossier ${bookingId} mis à jour : ${newStatus}`);
+    } catch (e) {
+      handleAdminError(e);
+    }
+  };
+
+  const handleAdminCancelBooking = (bookingId: string) => handleUpdateBookingStatus(bookingId, 'annulée');
+
+  const handleDeleteBooking = async (bookingId: string) => {
+    try {
+      await api.adminDeleteBooking(bookingId);
+      setBookings((prev) => prev.filter((b) => b.id !== bookingId));
+      setToastMessage(`Dossier de réservation ${bookingId} supprimé.`);
+    } catch (e) {
+      handleAdminError(e);
+    }
+  };
+
+  // Admin handlers
+  const handleOpenAdmin = () => {
+    if (isAdminLoggedIn) {
+      setIsAdminDashboardOpen(true);
+    } else {
+      setIsAdminLoginModalOpen(true);
+    }
+  };
+
+  const handleAdminLoginSuccess = () => {
+    setIsAdminLoggedIn(true);
+    loadAdminBookings();
+    setIsAdminLoginModalOpen(false);
+    setIsAdminDashboardOpen(true);
+    setToastMessage('Authentification réussie. Bienvenue dans l’espace Admin B & W !');
+  };
+
+  const handleAdminLogout = async () => {
+    try {
+      await api.adminLogout();
+    } catch {
+      // the cookie expires anyway; still log out locally
+    }
+    setIsAdminLoggedIn(false);
+    setIsAdminDashboardOpen(false);
+    setBookings([]);
+    loadMyBookings();
+    setToastMessage('Déconnexion de l’espace administrateur effectuée.');
+  };
+
+  // Fleet CRUD actions
+  const handleAddCar = async (newCar: Car) => {
+    try {
+      const res = await api.adminCreateCar(newCar);
+      setCars(res.cars);
+      setCollections(res.collections);
+      setToastMessage(`Nouveau véhicule "${newCar.name}" ajouté avec succès à la flotte !`);
+    } catch (e) {
+      handleAdminError(e);
+    }
+  };
+
+  const handleUpdateCar = async (updatedCar: Car) => {
+    try {
+      const res = await api.adminUpdateCar(updatedCar);
+      setCars(res.cars);
+      setCollections(res.collections);
+      setToastMessage(`Le véhicule "${updatedCar.name}" a été mis à jour !`);
+    } catch (e) {
+      handleAdminError(e);
+    }
+  };
+
+  // Category CRUD actions (the server stores the list and, on rename, the updated cars)
+  const saveCategories = async (nextCategories: string[], nextCars: Car[] | undefined, message: string) => {
+    try {
+      const res = await api.adminSaveCategories(nextCategories, nextCars);
+      setCategories(res.categories);
+      setCars(res.cars);
+      setToastMessage(message);
+      return true;
+    } catch (e) {
+      handleAdminError(e);
+      return false;
+    }
+  };
+
+  const handleAddCategory = (name: string) => {
+    if (categories.some(c => c.toLowerCase() === name.toLowerCase())) {
+      setToastMessage(`La catégorie "${name}" existe déjà.`);
+      return;
+    }
+    saveCategories([...categories, name], undefined, `Catégorie "${name}" ajoutée !`);
+  };
+
+  const handleRenameCategory = async (oldName: string, newName: string) => {
+    if (oldName === newName) return;
+    const ok = await saveCategories(
+      categories.map(c => (c === oldName ? newName : c)),
+      cars.map(car => (car.category === oldName ? { ...car, category: newName } : car)),
+      `Catégorie "${oldName}" renommée en "${newName}".`
+    );
+    if (ok && selectedCategory === oldName) setSelectedCategory(newName);
+  };
+
+  const handleDeleteCategory = async (name: string) => {
+    const ok = await saveCategories(categories.filter(c => c !== name), undefined, `Catégorie "${name}" supprimée.`);
+    if (ok && selectedCategory === name) setSelectedCategory('Toutes');
+  };
+
+  // Collection CRUD actions
+  const saveCollections = async (nextCollections: string[], nextCars: Car[] | undefined, message: string) => {
+    try {
+      const res = await api.adminSaveCollections(nextCollections, nextCars);
+      setCollections(res.collections);
+      setCars(res.cars);
+      setToastMessage(message);
+      return true;
+    } catch (e) {
+      handleAdminError(e);
+      return false;
+    }
+  };
+
+  const handleAddCollection = (name: string) => {
+    if (collections.some(c => c.toLowerCase() === name.toLowerCase())) {
+      setToastMessage(`La collection "${name}" existe déjà.`);
+      return;
+    }
+    saveCollections([...collections, name], undefined, `Collection "${name}" ajoutée !`);
+  };
+
+  const handleRenameCollection = async (oldName: string, newName: string) => {
+    if (oldName === newName) return;
+    const ok = await saveCollections(
+      collections.map(c => (c === oldName ? newName : c)),
+      cars.map(car => (car.collection === oldName ? { ...car, collection: newName } : car)),
+      `Collection "${oldName}" renommée en "${newName}".`
+    );
+    if (ok && selectedCollection === oldName) setSelectedCollection(newName);
+  };
+
+  const handleDeleteCollection = async (name: string) => {
+    const ok = await saveCollections(
+      collections.filter(c => c !== name),
+      cars.map(car => (car.collection === name ? { ...car, collection: undefined } : car)),
+      `Collection "${name}" supprimée.`
+    );
+    if (ok && selectedCollection === name) setSelectedCollection('Toutes');
+  };
+
+  const handleDeleteCar = async (carId: string) => {
+    const deletedCar = cars.find(c => c.id === carId);
+    try {
+      const res = await api.adminDeleteCar(carId);
+      setCars(res.cars);
+      setComparedCarIds(prev => prev.filter(id => id !== carId));
+      setToastMessage(`Le véhicule "${deletedCar?.name || carId}" a été retiré de la flotte.`);
+    } catch (e) {
+      handleAdminError(e);
+    }
+  };
+
+  const handleToggleCarAvailability = async (carId: string) => {
+    const car = cars.find(c => c.id === carId);
+    if (!car) return;
+    const nextStatus = !car.available;
+    try {
+      const res = await api.adminUpdateCar({ ...car, available: nextStatus });
+      setCars(res.cars);
+      setToastMessage(`Disponibilité de ${car.name} mise à jour : ${nextStatus ? 'Disponible' : 'En révision'}`);
+    } catch (e) {
+      handleAdminError(e);
+    }
+  };
+
+  const handleResetDefaultFleet = async () => {
+    try {
+      const res = await api.adminResetFleet();
+      setCars(res.cars);
+      setToastMessage(`La flotte par défaut a été réinitialisée (${res.cars.length} véhicules).`);
+    } catch (e) {
+      handleAdminError(e);
+    }
+  };
+
+  const comparedCars = cars.filter(c => comparedCarIds.includes(c.id));
+
+  return (
+    <div className="min-h-screen bg-ink-950 text-stone-900 flex flex-col selection:bg-ember-500 selection:text-ink-950">
+      
+      {/* Navigation with Admin quick access */}
+      <Navbar
+        onOpenManageBooking={() => setIsManageBookingOpen(true)}
+        onNavigateToSection={navigateToSection}
+        bookingCount={bookings.filter(b => b.status === 'confirmée').length}
+        isAdminLoggedIn={isAdminLoggedIn}
+        onOpenAdmin={handleOpenAdmin}
+      />
+
+      <main className="flex-1">
+        {effectiveView === 'accueil' && (
+          <>
+            {/* Accueil : module de réservation en premier */}
+            <Hero
+              categories={categories}
+              onSearch={handleHeroSearch}
+              onExploreClick={openCatalog}
+              cars={cars}
+              initialSearch={lastSearch}
+            />
+            <BrandMarquee cars={cars} />
+            <CollectionsMenu
+              cars={cars}
+              collections={collections}
+              selectedCollection={selectedCollection}
+              onSelectCollection={handleSelectCollection}
+            />
+            <FeaturedSelection cars={cars} onDetails={(car) => setCarForDetails(car)} onBrowseCatalog={openCatalog} />
+            <WhyNoPayment />
+            <HowItWorks />
+            <CustomerReviews />
+            <FaqSection />
+          </>
+        )}
+
+        {effectiveView === 'resultats' && lastSearch && (
+          <SearchResults
+            cars={cars}
+            categories={categories}
+            search={lastSearch}
+            onSearch={handleHeroSearch}
+            onBook={(car) => setCarToBook(car)}
+            onDetails={(car) => setCarForDetails(car)}
+            onBrowseCatalog={openCatalog}
+            onBackHome={() => setView('accueil')}
+          />
+        )}
+
+        {effectiveView === 'catalogue' && (
+          <FleetCatalog
+            cars={cars}
+            categories={categories}
+            collections={collections}
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+            selectedCollection={selectedCollection}
+            onSelectCollection={setSelectedCollection}
+            onSelectCarToBook={(car) => setCarToBook(car)}
+            onSelectCarDetails={(car) => setCarForDetails(car)}
+            comparedCarIds={comparedCarIds}
+            onToggleCompare={handleToggleCompare}
+            onOpenCompareModal={() => setIsCompareModalOpen(true)}
+            onSearchDates={() => setView('accueil')}
+          />
+        )}
+      </main>
+
+      {/* Footer */}
+      <Footer
+        onNavigateToSection={navigateToSection}
+        onOpenManageBooking={() => setIsManageBookingOpen(true)}
+      />
+
+      {/* Vehicle Detailed Modal */}
+      <VehicleDetailModal
+        car={carForDetails}
+        onClose={() => setCarForDetails(null)}
+        onBook={(car) => {
+          setCarForDetails(null);
+          setCarToBook(car);
+        }}
+      />
+
+      {/* Booking Stepper Modal (0€ en ligne) */}
+      <BookingModal
+        car={carToBook}
+        initialParams={searchParams}
+        onClose={() => setCarToBook(null)}
+        onConfirmBooking={handleConfirmBooking}
+      />
+
+      {/* Official Voucher / Booking Confirmation Modal */}
+      <BookingConfirmationModal
+        booking={confirmedBooking}
+        onClose={() => setConfirmedBooking(null)}
+        onCopySuccess={() => setToastMessage('Référence de réservation copiée dans le presse-papier !')}
+      />
+
+      {/* Manage / Search Existing Booking Modal */}
+      {isManageBookingOpen && (
+        <ManageBookingModal
+          bookings={bookings}
+          onClose={() => setIsManageBookingOpen(false)}
+          onLookupBooking={handleLookupBooking}
+          onCancelBooking={handleClientCancelBooking}
+          onViewVoucher={(booking) => {
+            setIsManageBookingOpen(false);
+            setConfirmedBooking(booking);
+          }}
+        />
+      )}
+
+      {/* Comparison Modal */}
+      {isCompareModalOpen && (
+        <CompareModal
+          cars={comparedCars}
+          onClose={() => setIsCompareModalOpen(false)}
+          onBookCar={(car) => {
+            setIsCompareModalOpen(false);
+            setCarToBook(car);
+          }}
+          onRemoveFromCompare={(carId) => {
+            setComparedCarIds(comparedCarIds.filter(id => id !== carId));
+          }}
+        />
+      )}
+
+      {/* Admin Login Modal */}
+      <AdminLoginModal
+        isOpen={isAdminLoginModalOpen}
+        onClose={() => setIsAdminLoginModalOpen(false)}
+        onLoginSuccess={handleAdminLoginSuccess}
+      />
+
+      {/* Admin Dashboard Full View */}
+      {isAdminDashboardOpen && (
+        <AdminDashboard
+          cars={cars}
+          bookings={bookings}
+          categories={categories}
+          collections={collections}
+          onClose={() => setIsAdminDashboardOpen(false)}
+          onLogout={handleAdminLogout}
+          onOpenAddCar={() => {
+            setCarToEdit(null);
+            setIsAddCarModalOpen(true);
+          }}
+          onOpenEditCar={(car) => {
+            setCarToEdit(car);
+            setIsAddCarModalOpen(true);
+          }}
+          onDeleteCar={handleDeleteCar}
+          onToggleCarAvailability={handleToggleCarAvailability}
+          onResetDefaultFleet={handleResetDefaultFleet}
+          onViewCarDetails={(car) => setCarForDetails(car)}
+          onViewBookingVoucher={(booking) => setConfirmedBooking(booking)}
+          onCancelBooking={handleAdminCancelBooking}
+          onUpdateBookingStatus={handleUpdateBookingStatus}
+          onDeleteBooking={handleDeleteBooking}
+          onAddCategory={handleAddCategory}
+          onRenameCategory={handleRenameCategory}
+          onDeleteCategory={handleDeleteCategory}
+          onAddCollection={handleAddCollection}
+          onRenameCollection={handleRenameCollection}
+          onDeleteCollection={handleDeleteCollection}
+          managedBySheet={managedBySheet}
+          onSheetSynced={(data) => {
+            setCars(data.cars);
+            setCategories(data.categories);
+            setCollections(data.collections);
+          }}
+          onAdminError={handleAdminError}
+        />
+      )}
+
+      {/* Add / Edit Car Modal */}
+      <AddCarModal
+        isOpen={isAddCarModalOpen}
+        onClose={() => {
+          setIsAddCarModalOpen(false);
+          setCarToEdit(null);
+        }}
+        onAddCar={handleAddCar}
+        onUpdateCar={handleUpdateCar}
+        carToEdit={carToEdit}
+        categories={categories}
+        collections={collections}
+      />
+
+      {/* Toast Notification Alert */}
+      <ToastNotification
+        message={toastMessage}
+        onClose={() => setToastMessage(null)}
+      />
+
+    </div>
+  );
+};
+
+export default App;
