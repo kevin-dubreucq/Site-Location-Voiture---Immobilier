@@ -81,7 +81,7 @@ export const Hero: React.FC<HeroProps> = ({ categories, onSearch, onExploreClick
           {[
             { v: String(availableCount || cars.length || '—'), l: 'Véhicules prêts' },
             { v: minPrice !== null ? `${minPrice} €` : '—', l: 'À partir de / jour' },
-            { v: String(new Set(cars.map((c) => c.brand)).size || '—'), l: 'Marques en flotte' },
+            { v: String(new Set(cars.map((c) => c.brand).filter(Boolean)).size || '—'), l: 'Marques en flotte' },
             { v: 'H-2', l: 'Annulation gratuite' },
           ].map((s) => (
             <div key={s.l} className="py-5 px-5">
