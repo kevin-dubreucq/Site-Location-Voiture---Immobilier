@@ -23,15 +23,16 @@ const shift = (dateStr: string, delta: number) => {
   return toIso(dt);
 };
 
-/** Recherche par défaut : retour dans 2 jours, départ la veille du retour (règle métier B & W). */
+/** Recherche par défaut : départ demain, retour le lendemain (le client peut allonger librement). */
 export const defaultTripSearch = (): TripSearch => {
-  const ret = new Date();
-  ret.setDate(ret.getDate() + 2);
-  const returnDate = toIso(ret);
+  const dep = new Date();
+  dep.setDate(dep.getDate() + 1);
+  const pickupDate = toIso(dep);
+  const returnDate = shift(pickupDate, 1);
   return {
     pickupAgency: LOCATION_TBD_ID,
     returnAgency: LOCATION_TBD_ID,
-    pickupDate: shift(returnDate, -1),
+    pickupDate,
     pickupTime: '10:00',
     returnDate,
     returnTime: '18:00',
@@ -96,16 +97,19 @@ export const SearchForm: React.FC<SearchFormProps> = ({ categories, initial, onS
         <div className={box}>
           <label className={label} htmlFor="sf-pdate">
             <Calendar className="w-3 h-3 text-ember-500" />
-            Départ <span className="normal-case tracking-normal text-white/30">(veille du retour)</span>
+            Départ
           </label>
           <div className="flex items-center gap-2">
             <input
               id="sf-pdate"
               type="date"
               value={pickupDate}
+              min={toIso(new Date())}
               onChange={(e) => {
-                setPickupDate(e.target.value);
-                setReturnDate(shift(e.target.value, 1));
+                const v = e.target.value;
+                if (!v) return;
+                setPickupDate(v);
+                if (returnDate <= v) setReturnDate(shift(v, 1));
               }}
               className={input}
             />
@@ -125,10 +129,8 @@ export const SearchForm: React.FC<SearchFormProps> = ({ categories, initial, onS
               id="sf-rdate"
               type="date"
               value={returnDate}
-              onChange={(e) => {
-                setReturnDate(e.target.value);
-                setPickupDate(shift(e.target.value, -1));
-              }}
+              min={shift(pickupDate, 1)}
+              onChange={(e) => e.target.value && setReturnDate(e.target.value)}
               className={input}
             />
             <select value={returnTime} onChange={(e) => setReturnTime(e.target.value)} className="bg-transparent text-white/70 text-sm font-mono focus:outline-hidden" aria-label="Heure de retour">
