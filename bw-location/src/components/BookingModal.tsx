@@ -303,7 +303,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                           : 'border-sand-300 bg-white text-stone-600 hover:border-terracotta-300'
                       }`}
                     >
-                      <span className="block capitalize">Au {RATE_LABELS[t].unit}</span>
+                      <span className="block">Au {RATE_LABELS[t].unit}</span>
                       <span className="block text-[11px] font-semibold text-terracotta-700">
                         {unitPrice(car, t)} € / {RATE_LABELS[t].unit}
                       </span>
