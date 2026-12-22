@@ -13,7 +13,8 @@ interface CarImageProps {
  * la carte garde son allure même sans image.
  */
 export const CarImage: React.FC<CarImageProps> = ({ src, alt, className = '', eager = false }) => {
-  const [failed, setFailed] = useState(!src);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = !src || failedSrc === src; // une nouvelle photo a droit à un nouvel essai
 
   return (
     <div className={`relative overflow-hidden bg-[radial-gradient(120%_90%_at_50%_100%,#2a2f38_0%,#111317_55%,#0a0b0d_100%)] ${className}`}>
@@ -25,7 +26,7 @@ export const CarImage: React.FC<CarImageProps> = ({ src, alt, className = '', ea
           src={src}
           alt={alt}
           loading={eager ? 'eager' : 'lazy'}
-          onError={() => setFailed(true)}
+          onError={() => setFailedSrc(src)}
           className="relative w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
         />
       )}

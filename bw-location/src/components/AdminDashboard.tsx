@@ -3,6 +3,7 @@ import { bookingDurationLabel } from '../utils/pricing';
 import React, { useEffect, useState } from 'react';
 import { Car, Booking, PublicReviews } from '../types';
 import { AdminReviewsPanel } from './AdminReviewsPanel';
+import { CarPhotoModal } from './CarPhotoModal';
 import { AdminListingsPanel } from './AdminListingsPanel';
 import * as api from '../api';
 import { AdminBookingDetailModal } from './AdminBookingDetailModal';
@@ -17,6 +18,7 @@ import {
   RotateCcw, 
   RefreshCw, 
   FileSpreadsheet, 
+  Camera,
   Search, 
   TrendingUp, 
   Calendar, 
@@ -68,6 +70,7 @@ interface AdminDashboardProps {
   onAdminError?: (e: unknown) => void;
   onReviewsChanged?: (data: PublicReviews) => void;
   onExternalCarsChanged?: (cars: Car[]) => void;
+  onFleetCarsChanged?: (cars: Car[]) => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -97,8 +100,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onSheetSynced,
   onAdminError,
   onReviewsChanged,
-  onExternalCarsChanged
+  onExternalCarsChanged,
+  onFleetCarsChanged
 }) => {
+  const [photoCar, setPhotoCar] = useState<Car | null>(null);
   const [activeTab, setActiveTab] = useState<'fleet' | 'bookings' | 'categories' | 'reviews' | 'listings'>('fleet');
 
   // Véhicules proposés par des particuliers (chargés dès l'ouverture pour afficher le nombre à valider)
@@ -484,7 +489,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
                 <p>
                   Ajoute, modifie ou retire les véhicules dans la feuille : le site la relit
-                  {sheetStatus ? ` toutes les ${sheetStatus.intervalMinutes} min` : ' automatiquement'}. Les changements faits ici seraient refusés.
+                  {sheetStatus ? ` toutes les ${sheetStatus.intervalMinutes} min` : ' automatiquement'}. Les changements faits ici seraient refusés, sauf les photos : le bouton « Photo » fonctionne.
                 </p>
                 {sheetStatus && (
                   <p>
@@ -581,11 +586,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <tr key={car.id} className="hover:bg-sand-50/60 transition-colors">
                           <td className="p-3.5">
                             <div className="flex items-center gap-3">
-                              <img
-                                src={car.image}
-                                alt={car.name}
-                                className="w-16 h-11 object-cover rounded-lg border border-sand-200 shrink-0"
-                              />
+                              <button
+                                type="button"
+                                onClick={() => setPhotoCar(car)}
+                                className="group relative shrink-0 cursor-pointer rounded-lg"
+                                title="Changer la photo"
+                                aria-label={`Changer la photo de ${car.name}`}
+                              >
+                                <img
+                                  src={car.image}
+                                  alt=""
+                                  className="w-16 h-11 object-cover rounded-lg border border-sand-200"
+                                />
+                                <span className="absolute bottom-0.5 right-0.5 p-0.5 rounded bg-petrol-950/85 text-white group-hover:bg-terracotta-600">
+                                  <Camera className="w-3 h-3" />
+                                </span>
+                              </button>
                               <div>
                                 <strong className="font-bold text-petrol-950 text-xs block font-serif">
                                   {car.name}
@@ -666,6 +682,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               </button>
 
                               <button
+                                onClick={() => setPhotoCar(car)}
+                                className="px-2 py-1.5 inline-flex items-center gap-1 rounded-lg border border-sand-300 text-[11px] font-semibold text-stone-700 hover:bg-sand-100 hover:text-petrol-950 transition-colors cursor-pointer"
+                                title="Changer la photo"
+                              >
+                                <Camera className="w-3.5 h-3.5" /> Photo
+                              </button>
+
+                              <button
                                 onClick={() => onOpenEditCar(car)}
                                 className="p-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 hover:border-amber-400 transition-colors cursor-pointer"
                                 title="Modifier ce véhicule"
@@ -691,6 +715,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
           </div>
+        )}
+
+        {photoCar && (
+          <CarPhotoModal car={photoCar} onClose={() => setPhotoCar(null)} onSaved={(next) => onFleetCarsChanged?.(next)} />
         )}
 
         {/* TAB 2: BOOKINGS MANAGEMENT (FORMULAIRES REMPLIS PAR LES CLIENTS) */}

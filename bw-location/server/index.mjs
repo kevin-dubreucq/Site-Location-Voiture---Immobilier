@@ -28,6 +28,8 @@ import {
   validateBookingRequest,
   CAR_ID_RE,
   DEPOSIT_AMOUNT,
+  photoUrl,
+  PHOTO_PATH_RE,
 } from './security.mjs';
 import { validateReview, buildReview, withReview, publicReviews } from './reviews.mjs';
 import { OPTION_KEYS, computeOptionsPrice } from './rentalOptions.mjs';
@@ -41,6 +43,7 @@ import {
   splitPrice,
   withOwner,
 } from './externalListings.mjs';
+import { createPhotoStore, withPhoto, MAX_PHOTO_BYTES } from './photos.mjs';
 import { createExternalSheet } from './externalSheet.mjs';
 
 // Vérifie les variables d'environnement avant tout (bloque le démarrage en production si invalide)
@@ -191,10 +194,14 @@ async function initDb() {
     console.log('🚗 Base initialisée avec la flotte par défaut.');
   }
   if (!Array.isArray(db.reviews)) db.reviews = []; // bases créées avant les avis clients
+  if (!db.carPhotos) db.carPhotos = {}; // photos choisies dans l'admin pour la flotte
   if (!Array.isArray(db.externalListings)) db.externalListings = []; // véhicules de particuliers
   for (const l of db.externalListings) l.car.depositAmount = DEPOSIT_AMOUNT; // demandes reçues avant la caution unique
   dbCache = db;
 }
+
+const photoStore = createPhotoStore({ get: (key) => store.get(key), set: persist });
+const photoCars = (db) => db.cars.map((car) => withPhoto(car, db.carPhotos));
 
 // Renvoie une copie : la modifier ne touche le cache qu'au moment de saveDb
 function loadDb() {
@@ -338,7 +345,7 @@ function buildBookingFromRequest(body, db) {
   if (v.error) return { error: v.error };
   const { carId, pickupDate, returnDate, pickupTime, returnTime, rateType, pickupAgency, returnAgency, driver } = v.data;
 
-  const car = [...db.cars, ...publishedCars(db.externalListings)].find((c) => c.id === carId);
+  const car = [...photoCars(db), ...publishedCars(db.externalListings)].find((c) => c.id === carId);
   if (!car) return { error: 'Véhicule introuvable.' };
   if (!car.available) return { error: 'Ce véhicule n’est pas disponible actuellement.' };
 
@@ -632,6 +639,20 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 403, { error: 'Origine non autorisée.' });
     }
 
+    // Photos envoyées depuis l'admin : leur adresse change à chaque envoi, le navigateur peut les garder
+    const photoMatch = pathname.match(PHOTO_PATH_RE);
+    if ((method === 'GET' || method === 'HEAD') && photoMatch) {
+      const photo = await photoStore.read(photoMatch[1]);
+      if (!photo) return sendJson(res, 404, { error: 'Photo introuvable.' });
+      res.writeHead(200, {
+        ...securityHeaders(),
+        'Content-Type': photo.type,
+        'Content-Length': photo.data.length,
+        'Cache-Control': 'public, max-age=31536000, immutable',
+      });
+      return res.end(method === 'HEAD' ? undefined : photo.data);
+    }
+
     if ((method === 'GET' || method === 'HEAD') && !isApi) {
       if (serveStatic(req, res, pathname)) return;
     }
@@ -650,7 +671,7 @@ const server = http.createServer(async (req, res) => {
     // --- PUBLIC ROUTES ---
     if (method === 'GET' && pathname === '/api/public/catalog') {
       return sendJson(res, 200, {
-        cars: dbCache.cars,
+        cars: photoCars(dbCache),
         externalCars: publishedCars(dbCache.externalListings),
         categories: dbCache.categories,
         collections: dbCache.collections,
@@ -891,11 +912,43 @@ const server = http.createServer(async (req, res) => {
           const status = await sheetSync.runOnce();
           return sendJson(res, 200, {
             status,
-            cars: dbCache.cars,
+            cars: photoCars(dbCache),
             categories: dbCache.categories,
             collections: dbCache.collections,
           });
         }
+      }
+
+      const decodeId = (m) => {
+        try {
+          return cleanStr(decodeURIComponent(m[1]), 80);
+        } catch {
+          return '';
+        }
+      };
+
+      // Photos : modifiables ici même quand la feuille Google fait foi pour le reste
+      if (method === 'POST' && pathname === '/api/admin/photos') {
+        const body = await readJsonBody(req, Math.ceil(MAX_PHOTO_BYTES * 1.4));
+        const { url: photo, error } = await photoStore.add(body.data);
+        if (error) return sendJson(res, 400, { error });
+        return sendJson(res, 201, { url: photo });
+      }
+      const carPhotoMatch = pathname.match(/^\/api\/admin\/car-photos\/([^/]+)$/);
+      if (method === 'PUT' && carPhotoMatch) {
+        const id = decodeId(carPhotoMatch);
+        const body = await readJsonBody(req);
+        const db = loadDb();
+        if (!db.cars.some((c) => c.id === id)) return sendJson(res, 404, { error: 'Véhicule introuvable.' });
+        if (body.url === null) {
+          delete db.carPhotos[id];
+        } else {
+          const photo = photoUrl(body.url);
+          if (!photo) return sendJson(res, 400, { error: 'La photo doit être un lien https:// valide.' });
+          db.carPhotos[id] = photo;
+        }
+        await saveDb(db);
+        return sendJson(res, 200, { cars: photoCars(db) });
       }
 
       // Quand la feuille fait foi, les véhicules et catégories ne se modifient plus depuis l'admin
@@ -914,13 +967,6 @@ const server = http.createServer(async (req, res) => {
 
       const bookingMatch = pathname.match(/^\/api\/admin\/bookings\/([^/]+)$/);
       const carMatch = pathname.match(/^\/api\/admin\/cars\/([^/]+)$/);
-      const decodeId = (m) => {
-        try {
-          return cleanStr(decodeURIComponent(m[1]), 80);
-        } catch {
-          return '';
-        }
-      };
 
       if (method === 'PATCH' && bookingMatch) {
         const id = decodeId(bookingMatch);
@@ -1015,7 +1061,7 @@ const server = http.createServer(async (req, res) => {
         db.cars = DEFAULT_CARS;
         await saveDb(db);
         logSecurity('admin_reset_fleet', { ip: clientIp, severity: 'info' });
-        return sendJson(res, 200, { cars: db.cars });
+        return sendJson(res, 200, { cars: photoCars(db) });
       }
 
       if (method === 'POST' && pathname === '/api/admin/cars') {
@@ -1029,7 +1075,7 @@ const server = http.createServer(async (req, res) => {
         db.cars.unshift(car);
         if (car.collection && !db.collections.includes(car.collection)) db.collections.push(car.collection);
         await saveDb(db);
-        return sendJson(res, 201, { cars: db.cars, collections: db.collections });
+        return sendJson(res, 201, { cars: photoCars(db), collections: db.collections });
       }
 
       if (method === 'PUT' && carMatch) {
@@ -1040,9 +1086,10 @@ const server = http.createServer(async (req, res) => {
         const { car, error } = validateCar({ ...body, depositAmount: DEPOSIT_AMOUNT }, id);
         if (error) return sendJson(res, 400, { error });
         db.cars = db.cars.map((c) => (c.id === id ? car : c));
+        delete db.carPhotos[id]; // la photo du formulaire remplace celle choisie à part
         if (car.collection && !db.collections.includes(car.collection)) db.collections.push(car.collection);
         await saveDb(db);
-        return sendJson(res, 200, { cars: db.cars, collections: db.collections });
+        return sendJson(res, 200, { cars: photoCars(db), collections: db.collections });
       }
 
       if (method === 'DELETE' && carMatch) {
@@ -1050,7 +1097,7 @@ const server = http.createServer(async (req, res) => {
         const db = loadDb();
         db.cars = db.cars.filter((c) => c.id !== id);
         await saveDb(db);
-        return sendJson(res, 200, { cars: db.cars });
+        return sendJson(res, 200, { cars: photoCars(db) });
       }
 
       // Categories & Collections management
@@ -1070,7 +1117,7 @@ const server = http.createServer(async (req, res) => {
           db.cars = cars;
         }
         await saveDb(db);
-        return sendJson(res, 200, { [field]: db[field], cars: db.cars });
+        return sendJson(res, 200, { [field]: db[field], cars: photoCars(db) });
       }
     }
 

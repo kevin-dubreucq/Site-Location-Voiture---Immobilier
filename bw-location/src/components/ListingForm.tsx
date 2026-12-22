@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ExternalListing, FuelType, ListingInput } from '../types';
 import { GTA_BRAND_NAMES } from '../data/gtaBrands';
 import { DEPOSIT_AMOUNT } from '../data/deposit';
+import { PhotoField } from './PhotoField';
 import { SHARE_PARTS, splitPrice } from '../data/externalShare';
 import { PricingMode, ratesFromDay, ratesFromNewPrice } from '../data/pricing';
 
@@ -70,6 +71,7 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
   });
   const [accepted, setAccepted] = useState(false);
   const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   type Field = keyof typeof f;
@@ -302,7 +304,11 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
       <fieldset>
         <legend className={legendCls}>La présentation</legend>
         <div className="space-y-4">
-          {text('image', 'Photo du véhicule (lien https)', { type: 'url', pattern: 'https://.*', maxLength: 1000, placeholder: 'https://… (facultatif)', title: 'Un lien qui commence par https://' })}
+          {listing ? (
+            <PhotoField value={f.image} onChange={(url) => set('image', url)} onBusyChange={setUploading} />
+          ) : (
+            text('image', 'Photo du véhicule (lien https)', { type: 'url', pattern: 'https://.*', maxLength: 1000, placeholder: 'https://… (facultatif)', title: 'Un lien qui commence par https://' })
+          )}
           <label className={labelCls}>
             Description (facultatif)
             <textarea
@@ -328,7 +334,7 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
         <div className="flex flex-wrap gap-3">
           <button
             type="submit"
-            disabled={sending || needsAgreement}
+            disabled={sending || uploading || needsAgreement}
             aria-describedby={needsAgreement ? 'accord-partage' : undefined}
             className="h-12 px-6 rounded-lg bg-ember-500 hover:bg-ember-400 disabled:bg-stone-300 disabled:text-stone-600 disabled:cursor-not-allowed text-ink-950 text-sm font-bold cursor-pointer"
           >

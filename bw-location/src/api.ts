@@ -105,6 +105,13 @@ export const adminCreateCar = (car: Car) =>
 export const adminUpdateCar = (car: Car) =>
   request<{ cars: Car[]; collections: string[] }>('PUT', `/api/admin/cars/${encodeURIComponent(car.id)}`, car);
 
+// Photo déjà réduite, en base64
+export const adminUploadPhoto = (data: string) => request<{ url: string }>('POST', '/api/admin/photos', { data }).then((d) => d.url);
+
+// null : remet la photo d'origine
+export const adminSetCarPhoto = (carId: string, url: string | null) =>
+  request<{ cars: Car[] }>('PUT', `/api/admin/car-photos/${encodeURIComponent(carId)}`, { url }).then((d) => d.cars);
+
 export const adminDeleteCar = (id: string) =>
   request<{ cars: Car[] }>('DELETE', `/api/admin/cars/${encodeURIComponent(id)}`);
 

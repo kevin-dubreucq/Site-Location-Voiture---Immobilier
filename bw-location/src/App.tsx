@@ -672,6 +672,7 @@ export const App: React.FC = () => {
             setCollections(data.collections);
           }}
           onAdminError={handleAdminError}
+          onFleetCarsChanged={setCars}
           onExternalCarsChanged={(next) => {
             setExternalCars(next);
             loadAdminBookings();

@@ -3,7 +3,7 @@
 // Le nom, le téléphone et la plaque du propriétaire ne sortent jamais des routes admin.
 import crypto from 'crypto';
 import { PRICING_MODES, ratesFromDay, ratesFromNewPrice } from './pricing.mjs';
-import { cleanStr, safeHttpsUrl, validateCar, DEPOSIT_AMOUNT, EMAIL_RE, MAX_AMOUNT } from './security.mjs';
+import { cleanStr, photoUrl, validateCar, DEPOSIT_AMOUNT, EMAIL_RE, MAX_AMOUNT } from './security.mjs';
 
 // Partage du prix de location. Mêmes taux que src/data/externalShare.ts : garder les deux identiques.
 export const SHARE = { taxes: 0.2, owner: 0.4, bw: 0.4 };
@@ -69,7 +69,7 @@ export function validateListing(body, { carId, categories, collections }) {
   if (!collections.includes(collection)) return { error: 'Choisissez une collection de la liste.' };
 
   const rawImage = cleanStr(v.image, 1001);
-  const image = rawImage ? safeHttpsUrl(rawImage) : FALLBACK_PHOTO;
+  const image = rawImage ? photoUrl(rawImage) : FALLBACK_PHOTO;
   if (!image) return { error: 'La photo doit être un lien https:// valide.' };
 
   const name = cleanStr(v.name, 80);

@@ -65,6 +65,7 @@ export interface Car {
   includedKm: string;
   available: boolean;
   highlightText: string;
+  customPhoto?: boolean; // photo choisie dans l'admin, à la place de celle du Google Sheet
   external?: boolean; // véhicule d'un particulier, loué par B & W
 }
 

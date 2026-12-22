@@ -296,6 +296,12 @@ export function defaultCollection({ name, category, fuelType }) {
   return Object.hasOwn(COLLECTION_BY_CATEGORY, key) ? COLLECTION_BY_CATEGORY[key] : 'Autres véhicules';
 }
 
+// Photo d'un véhicule : lien https:// ou photo envoyée sur le site (server/photos.mjs)
+export const PHOTO_PATH_RE = /^\/photos\/([a-f0-9]{32})$/;
+export function photoUrl(value) {
+  return typeof value === 'string' && PHOTO_PATH_RE.test(value) ? value : safeHttpsUrl(value);
+}
+
 // Renvoie { car } ou { error }
 export function validateCar(input, id) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'Véhicule invalide.' };
@@ -303,7 +309,7 @@ export function validateCar(input, id) {
   if (!name) return { error: 'Le nom du véhicule est requis.' };
   const pricePerDay = num(input.pricePerDay, 0, MAX_AMOUNT);
   if (pricePerDay === null) return { error: 'Prix par jour invalide.' };
-  const image = safeHttpsUrl(input.image);
+  const image = photoUrl(input.image);
   if (!image) return { error: 'La photo doit être un lien https:// valide.' };
   const fuelType = FUEL_TYPES.includes(input.fuelType) ? input.fuelType : null;
   if (!fuelType) return { error: 'Carburant invalide (Thermique ou Électrique).' };
@@ -312,7 +318,7 @@ export function validateCar(input, id) {
   const level = (v) => num(v, 1, 5, { integer: true }) ?? 1;
   const gallery = (Array.isArray(input.gallery) ? input.gallery : [])
     .slice(0, 10)
-    .map((u) => safeHttpsUrl(u))
+    .map((u) => photoUrl(u))
     .filter(Boolean);
   const features = (Array.isArray(input.features) ? input.features : [])
     .slice(0, 20)
