@@ -59,7 +59,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800 border border-sky-200">
             <CheckCircle2 className="w-3.5 h-3.5 text-sky-600" />
-            Validée / Prête au garage
+            Validée / Prête au retrait
           </span>
         );
       case 'clés_remises':
@@ -166,7 +166,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
                   booking.status === 'confirmée' ? 'bg-sky-600 text-white' : 'bg-white border border-sand-300 text-stone-700 hover:bg-sand-50'
                 }`}
               >
-                Prête au garage
+                Prête au retrait
               </button>
               <button
                 onClick={() => onUpdateStatus(booking.id, 'clés_remises')}
@@ -256,7 +256,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
           <div className="bg-white rounded-2xl border border-sand-200 p-4 sm:p-5 shadow-2xs space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-petrol-950 font-serif flex items-center gap-2 border-b border-sand-100 pb-2">
               <CarIcon className="w-4 h-4 text-terracotta-600" />
-              <span>Véhicule Réservé & Tuning Los Santos</span>
+              <span>Véhicule Réservé & Tuning</span>
             </h3>
 
             <div className="flex flex-col sm:flex-row items-center gap-4">
@@ -343,7 +343,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
           {/* Section 4 : Montant In-Game & Mode de Paiement */}
           <div className="p-4 rounded-2xl bg-petrol-950 text-white space-y-3">
             <div className="flex items-center justify-between gap-3 text-xs">
-              <span className="text-sand-300">Mode de règlement choisi par le client pour le garage :</span>
+              <span className="text-sand-300">Mode de règlement choisi par le client :</span>
               <span className="font-bold text-sand-50 bg-petrol-900 px-3 py-1 rounded-lg border border-petrol-700">
                 {getPaymentLabel(booking.paymentMethodAtCounter)}
               </span>
@@ -361,7 +361,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
 
             <div className="flex items-center justify-between pt-2 border-t border-petrol-800">
               <div>
-                <span className="text-xs text-sand-400 block">Total à encaisser au garage :</span>
+                <span className="text-xs text-sand-400 block">Total à encaisser sur place :</span>
               </div>
               <div className="text-2xl font-bold font-serif text-terracotta-400">
                 {booking.totalEstimatedPrice} $

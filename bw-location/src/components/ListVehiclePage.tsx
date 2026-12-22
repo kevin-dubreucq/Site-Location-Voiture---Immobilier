@@ -48,7 +48,7 @@ export const ListVehiclePage: React.FC<ListVehiclePageProps> = ({ categories, co
               Louez votre véhicule <span className="text-outline">avec B&W</span>
             </h1>
             <p className="mt-5 text-white/65 leading-relaxed">
-              Vous avez un véhicule qui dort au garage ? Proposez-le. Nous le mettons au catalogue, nous gérons les clients et vous touchez votre part à chaque location.
+              Vous avez un véhicule qui dort au parking ? Proposez-le. Nous le mettons au catalogue, nous gérons les clients et vous touchez votre part à chaque location.
             </p>
 
             <h2 className="mt-10 mb-3 font-serif font-bold text-lg text-white">Qui touche quoi</h2>

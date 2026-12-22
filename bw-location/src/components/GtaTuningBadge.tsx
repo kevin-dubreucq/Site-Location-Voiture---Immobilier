@@ -86,7 +86,7 @@ export const GtaTuningBadge: React.FC<GtaTuningBadgeProps> = ({ tuning, compact 
       <div className="flex items-center justify-between border-b border-petrol-800/80 pb-2">
         <span className="text-xs font-bold uppercase tracking-wider text-sand-200 flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-terracotta-500 animate-pulse"></span>
-          Configurations Los Santos Customs (Niveau 1 à 5)
+          Configuration du véhicule (Niveau 1 à 5)
         </span>
         {tuning.turbo && (
           <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-terracotta-500 text-white uppercase tracking-wider">

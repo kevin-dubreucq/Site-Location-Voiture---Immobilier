@@ -91,7 +91,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
   const [originalPrice, setOriginalPrice] = useState<number>(340);
   const [fuelType, setFuelType] = useState<FuelType>('Thermique');
 
-  // GTA Los Santos Customs Tuning Specs (Niveaux 1 à 5)
+  // GTA Tuning Specs (Niveaux 1 à 5)
   const [engineLevel, setEngineLevel] = useState<number>(5);
   const [transmissionLevel, setTransmissionLevel] = useState<number>(5);
   const [brakesLevel, setBrakesLevel] = useState<number>(5);
@@ -105,7 +105,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
   const [tag, setTag] = useState('Supercar GTA 5');
   const [highlightText, setHighlightText] = useState('Le monstre de course de Grotti pour régner sur les avenues de Los Santos.');
   const [image, setImage] = useState(PHOTO_PRESETS[0].url);
-  const [featuresInput, setFeaturesInput] = useState('Full Tuning EMS Niveau 5, Aileron aéro-actif, Freins céramique, Intérieur carbone, Turbo Los Santos Customs');
+  const [featuresInput, setFeaturesInput] = useState('Full Tuning EMS Niveau 5, Aileron aéro-actif, Freins céramique, Intérieur carbone, Turbo');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -162,7 +162,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
       setTag('Supercar GTA 5');
       setHighlightText('Le monstre de course de Grotti pour régner sur les avenues de Los Santos.');
       setImage(PHOTO_PRESETS[0].url);
-      setFeaturesInput('Full Tuning EMS Niveau 5, Aileron aéro-actif, Freins céramique, Intérieur carbone, Turbo Los Santos Customs');
+      setFeaturesInput('Full Tuning EMS Niveau 5, Aileron aéro-actif, Freins céramique, Intérieur carbone, Turbo');
       setErrors({});
     }
   }, [isOpen, carToEdit]);
@@ -460,13 +460,13 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
             </div>
           </div>
 
-          {/* Performance Tuning GTA Los Santos Customs (1 à 5) */}
+          {/* Performance Tuning GTA (1 à 5) */}
           <div className="border-t border-sand-200 pt-4 bg-petrol-950 -mx-5 sm:-mx-6 px-5 sm:px-6 py-4 text-white">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-terracotta-500 animate-pulse"></span>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-sand-100 font-serif">
-                  Configurations GTA / Tuning Los Santos Customs (Niveaux 1 à 5)
+                  Configurations GTA / Tuning (Niveaux 1 à 5)
                 </h3>
               </div>
               <label className="flex items-center gap-2 text-xs text-sand-300 cursor-pointer select-none">

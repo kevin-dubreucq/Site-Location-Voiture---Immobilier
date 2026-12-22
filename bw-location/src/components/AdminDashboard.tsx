@@ -365,7 +365,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {estimatedCounterRevenue} $
             </div>
             <span className="text-[11px] text-terracotta-700 font-medium">
-              À encaisser au garage
+              À encaisser sur place
             </span>
           </div>
         </div>
@@ -790,7 +790,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <th className="p-3.5">Conducteur (Client RP)</th>
                       <th className="p-3.5">Véhicule & Config GTA</th>
                       <th className="p-3.5">Prise en charge</th>
-                      <th className="p-3.5">Paiement au garage</th>
+                      <th className="p-3.5">Paiement sur place</th>
                       <th className="p-3.5">État du dossier</th>
                       <th className="p-3.5 text-right">Actions</th>
                     </tr>
@@ -863,7 +863,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <div className="text-[11px] text-stone-500">Du {booking.pickupDate} au {booking.returnDate}</div>
                           </td>
 
-                          <td data-label="À payer au garage" className="p-3.5">
+                          <td data-label="À payer sur place" className="p-3.5">
                             <div className="font-bold text-petrol-950 font-serif text-sm">
                               {booking.totalEstimatedPrice} $
                             </div>

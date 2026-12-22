@@ -351,7 +351,7 @@ export const CARS: Car[] = [
     depositAmount: 1200,
     includedKm: '400 km / jour inclus',
     available: true,
-    highlightText: 'La voiture préférée des adeptes de rassemblements auto au Los Santos Car Meet.'
+    highlightText: 'La voiture préférée des adeptes de rassemblements auto à Los Santos.'
   },
   {
     id: 'car-ubermacht-rebla-gts',
@@ -577,15 +577,15 @@ export const CARS: Car[] = [
       'Transmission de course Niveau 5',
       'Transmission intégrale ATTESA AWD',
       'Suspension combinés filetés réglables Niveau 4',
-      'Kit carrosserie large Benny’s Original Motor Works'
+      'Kit carrosserie large'
     ],
     rating: 4.96,
     reviewsCount: 184,
-    tag: 'Légende JDM Benny’s',
+    tag: 'Légende JDM',
     depositAmount: 1000,
     includedKm: 'Kilométrage illimité',
     available: true,
-    highlightText: 'Le mythe japonais customisé chez Benny’s. Précision diabolique et pop-and-bang à l’échappement.'
+    highlightText: 'Le mythe japonais. Précision diabolique et pop-and-bang à l’échappement.'
   },
   {
     id: 'car-declasse-granger-3600lx',

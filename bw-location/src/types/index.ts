@@ -25,7 +25,7 @@ export interface TuningSpecs {
   transmissionLevel: number; // Niveau Transmission 1 à 5
   brakesLevel: number;       // Niveau Freins 1 à 5
   suspensionLevel: number;   // Niveau Suspension 1 à 5
-  turbo?: boolean;           // Turbo Los Santos Customs
+  turbo?: boolean;           // Turbo installé
 }
 
 export type RateType = 'jour' | 'semaine' | 'mois';

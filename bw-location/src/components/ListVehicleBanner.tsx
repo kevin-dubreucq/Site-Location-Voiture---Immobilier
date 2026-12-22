@@ -7,7 +7,7 @@ export const ListVehicleBanner: React.FC<{ onOpen: () => void }> = ({ onOpen }) 
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
       <div className="max-w-2xl">
         <h2 className="font-display text-3xl sm:text-4xl text-white">
-          Votre véhicule dort <span className="text-outline">au garage ?</span>
+          Votre véhicule dort <span className="text-outline">au parking ?</span>
         </h2>
         <p className="mt-4 text-white/60 leading-relaxed">
           Confiez-le à B&W. Sur chaque location, 40 % vous reviennent, 40 % vont à B&W et 20 % partent en taxes.

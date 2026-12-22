@@ -171,7 +171,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
             </div>
           </div>
 
-          {/* Performance Tuning GTA Los Santos Customs */}
+          {/* Performance Tuning GTA */}
           <GtaTuningBadge
             tuning={car.tuning || {
               engineLevel: 3,
