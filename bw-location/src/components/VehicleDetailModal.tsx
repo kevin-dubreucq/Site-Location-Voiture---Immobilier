@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Car } from '../types';
 import { GtaTuningBadge } from './GtaTuningBadge';
+import { Logo } from './ui/Logo';
 import { 
   X, 
   Users, 
@@ -37,18 +38,26 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
   const [activeImage, setActiveImage] = useState(car.image);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs overflow-y-auto animate-fadeIn">
-      <div className="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-sand-300 overflow-hidden my-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6 sm:py-10 bg-black/70 backdrop-blur-xs animate-fadeIn">
+      <div className="relative w-full max-w-3xl max-h-full flex flex-col bg-white rounded-2xl shadow-2xl border border-sand-300 overflow-hidden">
         
-        {/* Close Button */}
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center transition-colors cursor-pointer"
-          aria-label="Fermer"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        {/* Barre d'en-tête */}
+        <div className="shrink-0 flex items-center justify-between gap-4 px-5 py-3 bg-ink-950 border-b border-white/10">
+          <div className="flex items-center gap-3 min-w-0">
+            <Logo className="shrink-0" />
+            <span className="text-sm font-semibold text-white truncate">Fiche du véhicule</span>
+          </div>
+          <button
+            onClick={onClose}
+            className="shrink-0 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+            aria-label="Fermer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
 
+        {/* Zone défilante : photo et détails */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
         {/* Modal Header Media Section */}
         <div className="relative h-52 sm:h-64 bg-stone-900">
           <img
@@ -108,7 +117,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 sm:p-6 space-y-5 max-h-[55vh] overflow-y-auto">
+        <div className="p-5 sm:p-6 space-y-5">
           
           {/* Key Specs Row */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-sand-100/60 p-4 rounded-2xl border border-sand-200">
@@ -213,8 +222,10 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
 
         </div>
 
+        </div>
+
         {/* Modal Footer */}
-        <div className="p-4 sm:p-6 bg-sand-50 border-t border-sand-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="shrink-0 p-4 sm:p-6 bg-sand-50 border-t border-sand-200 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-xs text-stone-500 text-center sm:text-left">
             <span className="font-semibold text-petrol-950 block">Annulation sans frais jusqu'à 2h avant</span>
             <span>Présentation d'un permis de conduire valide requis lors du retrait</span>
