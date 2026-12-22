@@ -42,6 +42,8 @@ import { CollectionsMenu } from './components/CollectionsMenu';
 import { FleetCatalog } from './components/FleetCatalog';
 import { HowItWorks } from './components/HowItWorks';
 import { CustomerReviews } from './components/CustomerReviews';
+import { ListVehicleBanner } from './components/ListVehicleBanner';
+import { ListVehiclePage } from './components/ListVehiclePage';
 import { FaqSection } from './components/FaqSection';
 import { Footer } from './components/Footer';
 import { VehicleDetailModal } from './components/VehicleDetailModal';
@@ -61,18 +63,24 @@ export const App: React.FC = () => {
   const [catalogCars, setCars] = useState<Car[]>(CARS);
   // Avis clients : la note affichée d'un véhicule vient toujours des avis, jamais de sa fiche
   const [publicReviews, setPublicReviews] = useState<PublicReviews>({ reviews: [], carRatings: {}, serviceRating: null });
+  // Véhicules de particuliers validés : à part de la flotte B & W, que la feuille Google remplace en entier
+  const [externalCars, setExternalCars] = useState<Car[]>([]);
   const cars = useMemo(
     () =>
-      catalogCars.map((car) => {
+      [...catalogCars, ...externalCars].map((car) => {
         const summary = publicReviews.carRatings[car.id];
         return { ...car, rating: summary?.rating ?? 0, reviewsCount: summary?.count ?? 0 };
       }),
-    [catalogCars, publicReviews]
+    [catalogCars, externalCars, publicReviews]
   );
+  // La flotte B & W seule, pour la gestion du parc et des catégories
+  const fleetCars = useMemo(() => cars.filter((car) => !car.external), [cars]);
   const applyReviews = ({ reviews, carRatings, serviceRating }: PublicReviews) =>
     setPublicReviews({ reviews, carRatings, serviceRating });
   const [categories, setCategories] = useState<string[]>([...DEFAULT_CATEGORIES]);
   const [collections, setCollections] = useState<string[]>([...DEFAULT_COLLECTIONS]);
+  // Catégories des filtres publics : une catégorie portée seulement par un véhicule de particulier reste visible
+  const publicCategories = useMemo(() => [...new Set([...categories, ...externalCars.map((c) => c.category)])], [categories, externalCars]);
   // true quand le catalogue vient de la feuille Google Sheets (l'admin ne modifie plus les véhicules)
   const [managedBySheet, setManagedBySheet] = useState(false);
 
@@ -116,6 +124,7 @@ export const App: React.FC = () => {
       .then((data) => {
         if (data) {
           if (Array.isArray(data.cars)) setCars(data.cars);
+          if (Array.isArray(data.externalCars)) setExternalCars(data.externalCars);
           if (Array.isArray(data.categories)) setCategories(data.categories);
           if (Array.isArray(data.collections)) setCollections(data.collections);
           setManagedBySheet(data.managedBySheet === true);
@@ -160,11 +169,13 @@ export const App: React.FC = () => {
   } | undefined>(undefined);
 
   // Pages du site public : accueil (réservation directe), résultats d'une recherche, catalogue complet.
-  // Le hash (#resultats, #catalogue) permet d'utiliser le bouton Retour du navigateur.
-  type View = 'accueil' | 'resultats' | 'catalogue';
-  const viewFromHash = (): View =>
-    window.location.hash === '#catalogue' ? 'catalogue' : window.location.hash === '#resultats' ? 'resultats' : 'accueil';
-  const [view, setViewState] = useState<View>(() => (viewFromHash() === 'catalogue' ? 'catalogue' : 'accueil'));
+  // Le hash (#resultats, #catalogue, #proposer) permet d'utiliser le bouton Retour du navigateur.
+  type View = 'accueil' | 'resultats' | 'catalogue' | 'proposer';
+  const viewFromHash = (): View => {
+    const hash = window.location.hash.slice(1);
+    return hash === 'catalogue' || hash === 'resultats' || hash === 'proposer' ? hash : 'accueil';
+  };
+  const [view, setViewState] = useState<View>(viewFromHash);
   const [lastSearch, setLastSearch] = useState<TripSearch | undefined>(undefined);
 
   const setView = (next: View) => {
@@ -196,6 +207,10 @@ export const App: React.FC = () => {
   const navigateToSection = (sectionId: string) => {
     if (sectionId === 'flotte') {
       setView('catalogue');
+      return;
+    }
+    if (sectionId === 'proposer') {
+      setView('proposer');
       return;
     }
     if (effectiveView !== 'accueil') {
@@ -388,7 +403,7 @@ export const App: React.FC = () => {
     if (oldName === newName) return;
     const ok = await saveCategories(
       categories.map(c => (c === oldName ? newName : c)),
-      cars.map(car => (car.category === oldName ? { ...car, category: newName } : car)),
+      fleetCars.map(car => (car.category === oldName ? { ...car, category: newName } : car)),
       `Catégorie "${oldName}" renommée en "${newName}".`
     );
     if (ok && selectedCategory === oldName) setSelectedCategory(newName);
@@ -425,7 +440,7 @@ export const App: React.FC = () => {
     if (oldName === newName) return;
     const ok = await saveCollections(
       collections.map(c => (c === oldName ? newName : c)),
-      cars.map(car => (car.collection === oldName ? { ...car, collection: newName } : car)),
+      fleetCars.map(car => (car.collection === oldName ? { ...car, collection: newName } : car)),
       `Collection "${oldName}" renommée en "${newName}".`
     );
     if (ok && selectedCollection === oldName) setSelectedCollection(newName);
@@ -434,7 +449,7 @@ export const App: React.FC = () => {
   const handleDeleteCollection = async (name: string) => {
     const ok = await saveCollections(
       collections.filter(c => c !== name),
-      cars.map(car => (car.collection === name ? { ...car, collection: undefined } : car)),
+      fleetCars.map(car => (car.collection === name ? { ...car, collection: undefined } : car)),
       `Collection "${name}" supprimée.`
     );
     if (ok && selectedCollection === name) setSelectedCollection('Toutes');
@@ -494,7 +509,7 @@ export const App: React.FC = () => {
           <>
             {/* Accueil : module de réservation en premier */}
             <Hero
-              categories={categories}
+              categories={publicCategories}
               onSearch={handleHeroSearch}
               onExploreClick={openCatalog}
               cars={cars}
@@ -511,6 +526,7 @@ export const App: React.FC = () => {
             <WhyNoPayment />
             <HowItWorks />
             <CustomerReviews data={publicReviews} onLeaveReview={() => setIsManageBookingOpen(true)} />
+            <ListVehicleBanner onOpen={() => setView('proposer')} />
             <FaqSection />
           </>
         )}
@@ -518,7 +534,7 @@ export const App: React.FC = () => {
         {effectiveView === 'resultats' && lastSearch && (
           <SearchResults
             cars={cars}
-            categories={categories}
+            categories={publicCategories}
             search={lastSearch}
             onSearch={handleHeroSearch}
             onBook={(car) => setCarToBook(car)}
@@ -531,7 +547,7 @@ export const App: React.FC = () => {
         {effectiveView === 'catalogue' && (
           <FleetCatalog
             cars={cars}
-            categories={categories}
+            categories={publicCategories}
             collections={collections}
             selectedCategory={selectedCategory}
             onSelectCategory={setSelectedCategory}
@@ -545,6 +561,8 @@ export const App: React.FC = () => {
             onSearchDates={() => setView('accueil')}
           />
         )}
+
+        {effectiveView === 'proposer' && <ListVehiclePage categories={categories} collections={collections} onBrowseCatalog={openCatalog} />}
       </main>
 
       {/* Footer */}
@@ -619,7 +637,7 @@ export const App: React.FC = () => {
       {/* Admin Dashboard Full View */}
       {isAdminDashboardOpen && (
         <AdminDashboard
-          cars={cars}
+          cars={fleetCars}
           bookings={bookings}
           categories={categories}
           collections={collections}
@@ -654,6 +672,10 @@ export const App: React.FC = () => {
             setCollections(data.collections);
           }}
           onAdminError={handleAdminError}
+          onExternalCarsChanged={(next) => {
+            setExternalCars(next);
+            loadAdminBookings();
+          }}
           onReviewsChanged={(data) => {
             applyReviews(data);
             loadAdminBookings();

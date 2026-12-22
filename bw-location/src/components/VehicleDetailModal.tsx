@@ -186,7 +186,9 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
               Présentation du véhicule
             </h3>
             <p className="text-stone-600 text-sm leading-relaxed">
-              {car.highlightText} Ce véhicule fait partie de notre flotte 2025/2026 garantie. Soigneusement entretenu et nettoyé en profondeur avant chaque prise en charge, il est livré avec le plein d'énergie (carburant ou 100% de batterie).
+              {car.highlightText} {car.external
+                ? 'Ce véhicule appartient à un particulier. B & W l’a validé et gère toute la location, de la réservation au retour des clés.'
+                : <>Ce véhicule fait partie de notre flotte 2025/2026 garantie. Soigneusement entretenu et nettoyé en profondeur avant chaque prise en charge, il est livré avec le plein d'énergie (carburant ou 100% de batterie).</>}
             </p>
           </div>
 

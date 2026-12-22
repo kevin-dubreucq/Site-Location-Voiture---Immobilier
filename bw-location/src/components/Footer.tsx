@@ -52,6 +52,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateToSection, onOpenManag
               ['sans-prepaiement', 'Engagements'],
               ['comment-ca-marche', 'Comment ça marche'],
               ['faq', 'FAQ'],
+              ['proposer', 'Louer mon véhicule'],
             ].map(([id, label]) => (
               <div key={id}>
                 <button onClick={() => onNavigateToSection(id)} className={link}>{label}</button>

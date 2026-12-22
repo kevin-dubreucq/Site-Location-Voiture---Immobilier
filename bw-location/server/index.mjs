@@ -30,6 +30,17 @@ import {
 } from './security.mjs';
 import { validateReview, buildReview, withReview, publicReviews } from './reviews.mjs';
 import { OPTION_KEYS, computeOptionsPrice } from './rentalOptions.mjs';
+import {
+  LISTING_STATUSES,
+  MAX_PENDING_LISTINGS,
+  validateListing,
+  newListingIds,
+  buildListing,
+  publishedCars,
+  splitPrice,
+  withOwner,
+} from './externalListings.mjs';
+import { createExternalSheet } from './externalSheet.mjs';
 
 // Vérifie les variables d'environnement avant tout (bloque le démarrage en production si invalide)
 validateEnv();
@@ -179,6 +190,7 @@ async function initDb() {
     console.log('🚗 Base initialisée avec la flotte par défaut.');
   }
   if (!Array.isArray(db.reviews)) db.reviews = []; // bases créées avant les avis clients
+  if (!Array.isArray(db.externalListings)) db.externalListings = []; // véhicules de particuliers
   dbCache = db;
 }
 
@@ -324,7 +336,7 @@ function buildBookingFromRequest(body, db) {
   if (v.error) return { error: v.error };
   const { carId, pickupDate, returnDate, pickupTime, returnTime, rateType, pickupAgency, returnAgency, driver } = v.data;
 
-  const car = db.cars.find((c) => c.id === carId);
+  const car = [...db.cars, ...publishedCars(db.externalListings)].find((c) => c.id === carId);
   if (!car) return { error: 'Véhicule introuvable.' };
   if (!car.available) return { error: 'Ce véhicule n’est pas disponible actuellement.' };
 
@@ -354,11 +366,18 @@ function buildBookingFromRequest(body, db) {
       driver,
       paymentMethodAtCounter,
       totalEstimatedPrice: computeTotalPrice(car, days, options, rateType),
+      // Véhicule de particulier : partage du prix de location, hors options
+      ...(car.external ? { split: splitPrice(computeCarPrice(car, rateType, days)) } : {}),
       amountPaidOnline: 0,
       createdAt: new Date().toISOString(),
       status: 'en_attente',
     },
   };
+}
+
+// Dossier complet pour l'admin (avis + propriétaire du véhicule de particulier)
+function adminBooking(booking, db) {
+  return withOwner(withReview(booking, db.reviews), db.externalListings);
 }
 
 // A client can only see / cancel a booking if they know both its reference and the driver's email
@@ -378,6 +397,7 @@ const loginIpLimiter = new RateLimiter(5, 15 * 60 * 1000); // 5 essais / 15 min 
 const loginAccountLimiter = new RateLimiter(20, 15 * 60 * 1000); // 20 essais / 15 min, toutes IP inconnues confondues
 const createBookingLimiter = new RateLimiter(20, 60 * 60 * 1000);
 const lookupLimiter = new RateLimiter(30, 15 * 60 * 1000);
+const createListingLimiter = new RateLimiter(5, 60 * 60 * 1000); // véhicules proposés par des particuliers
 const adminWriteLimiter = new RateLimiter(120, 5 * 60 * 1000);
 const passwordChangeLimiter = new RateLimiter(5, 60 * 60 * 1000);
 
@@ -564,6 +584,7 @@ await initDb();
 
 // Catalogue piloté par Google Sheets si GOOGLE_SHEET_CSV_URL est définie (voir server/sheetSync.mjs)
 const sheetSync = createSheetSync({ getDb: loadDb, saveDb });
+const externalSheet = createExternalSheet({ getListings: () => dbCache.externalListings });
 const SHEET_LOCKED_MSG = 'Le catalogue est géré depuis Google Sheets : modifie la feuille, le site se met à jour tout seul.';
 
 const server = http.createServer(async (req, res) => {
@@ -628,6 +649,7 @@ const server = http.createServer(async (req, res) => {
     if (method === 'GET' && pathname === '/api/public/catalog') {
       return sendJson(res, 200, {
         cars: dbCache.cars,
+        externalCars: publishedCars(dbCache.externalListings),
         categories: dbCache.categories,
         collections: dbCache.collections,
         managedBySheet: sheetSync.enabled,
@@ -648,6 +670,27 @@ const server = http.createServer(async (req, res) => {
       db.bookings.unshift(result.booking);
       await saveDb(db);
       return sendJson(res, 201, { booking: result.booking });
+    }
+
+    // Un particulier propose son véhicule : rien n'est publié avant la validation d'un admin
+    if (method === 'POST' && pathname === '/api/public/listings') {
+      const rl = createListingLimiter.hit(clientIp);
+      if (!rl.allowed) {
+        logSecurity('rate_limit_listing', { ip: clientIp });
+        return tooMany(res, rl.retryAfterSec, 'Trop de propositions depuis cet appareil. Réessayez plus tard.');
+      }
+      const body = await readJsonBody(req, 16 * 1024);
+      if (body.acceptShare !== true) return sendJson(res, 400, { error: 'Vous devez accepter le partage des revenus.' });
+      const db = loadDb();
+      if (db.externalListings.filter((l) => l.status === 'en_attente').length >= MAX_PENDING_LISTINGS) {
+        return sendJson(res, 503, { error: 'Trop de demandes en attente. Réessayez dans quelques jours.' });
+      }
+      const { id, carId } = newListingIds(db.externalListings);
+      const { data, error } = validateListing(body, { carId, categories: db.categories, collections: db.collections });
+      if (error) return sendJson(res, 400, { error });
+      db.externalListings.unshift(buildListing(id, data));
+      await saveDb(db);
+      return sendJson(res, 201, { id });
     }
 
     // Lookup a single booking: reference + driver email required (never returns all bookings)
@@ -864,7 +907,7 @@ const server = http.createServer(async (req, res) => {
 
       // Bookings management
       if (method === 'GET' && pathname === '/api/admin/bookings') {
-        return sendJson(res, 200, { bookings: dbCache.bookings.map((b) => withReview(b, dbCache.reviews)) });
+        return sendJson(res, 200, { bookings: dbCache.bookings.map((b) => adminBooking(b, dbCache)) });
       }
 
       const bookingMatch = pathname.match(/^\/api\/admin\/bookings\/([^/]+)$/);
@@ -888,7 +931,7 @@ const server = http.createServer(async (req, res) => {
         if (idx === -1) return sendJson(res, 404, { error: 'Dossier introuvable.' });
         db.bookings[idx].status = body.status;
         await saveDb(db);
-        return sendJson(res, 200, { booking: withReview(db.bookings[idx], db.reviews) });
+        return sendJson(res, 200, { booking: adminBooking(db.bookings[idx], db) });
       }
 
       if (method === 'DELETE' && bookingMatch) {
@@ -918,6 +961,50 @@ const server = http.createServer(async (req, res) => {
         await saveDb(db);
         if (!body) logSecurity('admin_delete_review', { ip: clientIp, id, severity: 'info' });
         return sendJson(res, 200, { adminReviews: db.reviews, ...publicReviews(db.reviews) });
+      }
+
+      // Véhicules de particuliers : validation, modification, retrait
+      if (method === 'GET' && pathname === '/api/admin/listings') {
+        return sendJson(res, 200, { listings: dbCache.externalListings, sheet: externalSheet.status() });
+      }
+
+      const listingMatch = pathname.match(/^\/api\/admin\/listings\/([^/]+)$/);
+      if (listingMatch && ['PATCH', 'PUT', 'DELETE'].includes(method)) {
+        const id = decodeId(listingMatch);
+        const body = method === 'DELETE' ? null : await readJsonBody(req, 16 * 1024);
+        const db = loadDb();
+        const listing = db.externalListings.find((l) => l.id === id);
+        if (!listing) return sendJson(res, 404, { error: 'Demande introuvable.' });
+
+        if (method === 'PATCH') {
+          if (body.status !== undefined) {
+            if (!LISTING_STATUSES.includes(body.status)) return sendJson(res, 400, { error: 'Statut invalide.' });
+            listing.status = body.status;
+            if (body.status === 'validée' && !listing.validatedAt) listing.validatedAt = new Date().toISOString();
+          }
+          if (body.available !== undefined) {
+            if (typeof body.available !== 'boolean') return sendJson(res, 400, { error: 'Valeur invalide.' });
+            listing.car.available = body.available;
+          }
+        } else if (method === 'PUT') {
+          // La catégorie et la collection déjà enregistrées restent acceptées même si la feuille ne les utilise plus
+          const categories = [...db.categories, listing.car.category];
+          const collections = [...db.collections, listing.car.collection];
+          const { data, error } = validateListing(body, { carId: listing.car.id, categories, collections });
+          if (error) return sendJson(res, 400, { error });
+          data.car.available = listing.car.available;
+          Object.assign(listing, data);
+        } else {
+          const active = db.bookings.some(
+            (b) => b.car.id === listing.car.id && ['en_attente', 'confirmée', 'clés_remises'].includes(b.status)
+          );
+          if (active) return sendJson(res, 409, { error: 'Une réservation est en cours sur ce véhicule : terminez-la ou annulez-la d’abord.' });
+          db.externalListings = db.externalListings.filter((l) => l.id !== id);
+          logSecurity('admin_delete_listing', { ip: clientIp, id, severity: 'info' });
+        }
+        await saveDb(db);
+        externalSheet.push(); // en arrière-plan : la réponse n'attend pas Google
+        return sendJson(res, 200, { listings: db.externalListings, externalCars: publishedCars(db.externalListings) });
       }
 
       // Fleet management
@@ -1012,6 +1099,7 @@ server.maxHeadersCount = 100;
 server.listen(PORT, HOST, () => {
   console.log(`🔒 B & W Secure API Server running on http://${HOST}:${PORT} (stockage : ${store.kind})`);
   sheetSync.start();
+  externalSheet.start();
 });
 
 async function shutdown() {

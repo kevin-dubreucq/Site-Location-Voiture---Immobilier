@@ -288,6 +288,24 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
             </div>
           </div>
 
+          {/* Véhicule de particulier : propriétaire à prévenir et partage du prix de location */}
+          {booking.car.external && booking.split && (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-2">
+              <h3 className="font-bold text-sm">Véhicule d’un particulier</h3>
+              {booking.externalOwner ? (
+                <p>
+                  {booking.externalOwner.firstName} {booking.externalOwner.lastName} · {booking.externalOwner.phone} · {booking.externalOwner.email} · plaque {booking.externalOwner.plate} ({booking.externalOwner.listingId})
+                </p>
+              ) : (
+                <p>La fiche du propriétaire a été supprimée.</p>
+              )}
+              <p>
+                Location hors options : <strong>{booking.split.base.toLocaleString('fr-FR')} €</strong>, soit {booking.split.taxes.toLocaleString('fr-FR')} € de taxes,{' '}
+                <strong>{booking.split.owner.toLocaleString('fr-FR')} € au propriétaire</strong> et {booking.split.bw.toLocaleString('fr-FR')} € à B & W.
+              </p>
+            </div>
+          )}
+
           {/* Section 3 : Lieu & Dates */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="p-4 rounded-2xl bg-white border border-sand-200 space-y-1.5">

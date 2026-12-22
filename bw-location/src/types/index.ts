@@ -65,6 +65,7 @@ export interface Car {
   includedKm: string;
   available: boolean;
   highlightText: string;
+  external?: boolean; // véhicule d'un particulier, loué par B & W
 }
 
 // Clés : voir data/rentalOptions.ts (les anciennes réservations peuvent avoir d'autres clés)
@@ -103,6 +104,50 @@ export interface Booking {
   createdAt: string;
   status: 'en_attente' | 'confirmée' | 'clés_remises' | 'terminée' | 'annulée';
   review?: BookingReview | null; // avis laissé par le client après la location
+  // Véhicule de particulier : partage calculé par le serveur, propriétaire visible par l'admin seulement
+  split?: { base: number; taxes: number; owner: number; bw: number };
+  externalOwner?: (ListingOwner & { listingId: string; plate: string }) | null;
+}
+
+export interface ListingOwner {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string;
+}
+
+// Formulaire « Louer mon véhicule » (proposition publique et modification admin)
+export interface ListingInput {
+  owner: ListingOwner;
+  vehicle: {
+    name: string;
+    brand: string;
+    category: string;
+    collection: string;
+    plate: string;
+    fuelType: FuelType;
+    seats: number;
+    doors: number;
+    luggage: number;
+    tuning: TuningSpecs;
+    pricePerDay: number;
+    pricePerWeek: number | null;
+    pricePerMonth: number | null;
+    depositAmount: number | null;
+    image: string;
+    description: string;
+  };
+  acceptShare: boolean;
+}
+
+export interface ExternalListing {
+  id: string;
+  status: 'en_attente' | 'validée' | 'refusée' | 'retirée';
+  owner: ListingOwner;
+  plate: string;
+  car: Car;
+  createdAt: string;
+  validatedAt: string | null;
 }
 
 export interface ReviewInput {

@@ -125,3 +125,20 @@ Le site peut relire ta feuille « Gestion flotte B&W » toutes les 5 minutes. La
 - Si Google ne répond pas ou si la feuille devient invalide, le site garde le dernier catalogue correct.
 - Pour revenir à la gestion depuis l'admin : supprime la variable `GOOGLE_SHEET_CSV_URL` sur Render.
 - Option : `SHEET_SYNC_MINUTES` (1 à 60, défaut 5) change la fréquence de lecture.
+
+## Véhicules de particuliers et onglet « Location Externe »
+
+Un joueur propose son véhicule sur la page **Louer mon véhicule**. La demande arrive dans l'admin, onglet **Véhicules de particuliers**. Rien n'est publié avant **Valider et mettre en ligne**. Le partage (20 % taxes, 40 % propriétaire, 40 % B & W) porte sur le prix de location, hors options.
+
+Le site sait écrire les véhicules validés dans l'onglet **Location Externe** de la feuille « Gestion flotte B&W ». Il faut relier les deux une fois :
+
+1. Dans la feuille : *Extensions → Apps Script*. Remplace tout le contenu par celui de `google-apps-script/LocationExterne.gs`, puis enregistre.
+2. *Déployer → Nouveau déploiement → Application Web*. Exécuter en tant que : **moi**. Accès : **Tout le monde**. Clique sur **Déployer** et accepte l'autorisation Google.
+3. Copie l'URL de l'application Web (elle finit par `/exec`). **C'est un secret** : qui l'a peut écrire dans cet onglet.
+4. Sur Render → ton service → *Environment* : ajoute `EXTERNAL_SHEET_SCRIPT_URL` = cette URL. Sauvegarde.
+
+**Bon à savoir**
+- Ne publie jamais l'onglet « Location Externe » sur le Web : il contient les coordonnées des propriétaires.
+- Ne renomme ni l'onglet, ni les titres de colonnes, et garde « Référence » en colonne A. Tu peux ajouter tes propres colonnes, le site n'y touche pas.
+- C'est le site qui remplit l'onglet, pas l'inverse : pour changer un tarif ou retirer un véhicule, passe par l'admin.
+- Si l'envoi échoue, l'admin l'affiche et le site réessaie toutes les 10 minutes.

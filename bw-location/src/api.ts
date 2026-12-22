@@ -1,6 +1,6 @@
 // Petit client HTTP pour l'API B & W (server/index.mjs).
 // Toutes les écritures passent par ici : le serveur reste la source de vérité.
-import type { AdminReview, Booking, BookingRequest, Car, PublicReviews, ReviewInput } from './types';
+import type { AdminReview, Booking, BookingRequest, Car, ExternalListing, ListingInput, PublicReviews, ReviewInput } from './types';
 
 export class ApiError extends Error {
   status: number;
@@ -56,7 +56,30 @@ export const submitReview = (id: string, email: string, review: ReviewInput) =>
     ...review,
   });
 
+export const submitListing = (input: ListingInput) =>
+  request<{ id: string }>('POST', '/api/public/listings', input).then((d) => d.id);
+
 // --- Admin ---
+export interface AdminListings {
+  listings: ExternalListing[];
+  sheet: { enabled: boolean; lastSuccessAt: string | null; lastError: string | null };
+}
+export interface ListingsChanged {
+  listings: ExternalListing[];
+  externalCars: Car[];
+}
+
+export const adminListListings = () => request<AdminListings>('GET', '/api/admin/listings');
+
+export const adminPatchListing = (id: string, patch: { status?: ExternalListing['status']; available?: boolean }) =>
+  request<ListingsChanged>('PATCH', `/api/admin/listings/${encodeURIComponent(id)}`, patch);
+
+export const adminUpdateListing = (id: string, input: ListingInput) =>
+  request<ListingsChanged>('PUT', `/api/admin/listings/${encodeURIComponent(id)}`, input);
+
+export const adminDeleteListing = (id: string) =>
+  request<ListingsChanged>('DELETE', `/api/admin/listings/${encodeURIComponent(id)}`);
+
 export const adminListReviews = () =>
   request<{ reviews: AdminReview[] }>('GET', '/api/admin/reviews').then((d) => d.reviews);
 

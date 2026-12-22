@@ -11,7 +11,7 @@ const scryptAsync = promisify(crypto.scrypt);
 // ---------------------------------------------------------------------------
 export const IS_PROD = process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER);
 export const MIN_PASSWORD_LENGTH = 12;
-const EMAIL_RE = /^[^\s@<>"']+@[^\s@<>"']+$/;
+export const EMAIL_RE = /^[^\s@<>"']+@[^\s@<>"']+$/;
 
 // Vérifie la configuration au démarrage. En production, une erreur bloque le lancement
 // (mieux vaut un déploiement qui échoue qu'un site en ligne mal configuré).

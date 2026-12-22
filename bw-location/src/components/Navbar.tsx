@@ -17,6 +17,7 @@ const LINKS = [
   { id: 'sans-prepaiement', label: 'Engagements' },
   { id: 'comment-ca-marche', label: 'Comment ça marche' },
   { id: 'faq', label: 'FAQ' },
+  { id: 'proposer', label: 'Louer mon véhicule' },
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -60,7 +61,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               key={l.id}
               onClick={() => handleNavClick(l.id)}
-              className="px-3 py-2 rounded-md text-[13px] font-medium text-white/65 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+              className={`px-3 py-2 rounded-md text-[13px] font-medium whitespace-nowrap text-white/65 hover:text-white hover:bg-white/5 transition-colors cursor-pointer ${
+                l.id === 'sans-prepaiement' ? 'hidden xl:block' : '' // pas la place sous 1280 px
+              }`}
             >
               {l.label}
             </button>

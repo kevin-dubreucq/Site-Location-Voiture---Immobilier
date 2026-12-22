@@ -19,3 +19,5 @@ services:
         sync: false
       - key: GOOGLE_SHEET_CSV_URL
         sync: false # lien « Publier sur le Web » de la feuille du catalogue (facultatif)
+      - key: EXTERNAL_SHEET_SCRIPT_URL
+        sync: false # URL /exec du script Google qui remplit l'onglet « Location Externe » (facultatif, secret)

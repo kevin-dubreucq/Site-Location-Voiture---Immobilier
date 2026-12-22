@@ -3,6 +3,7 @@ import { bookingDurationLabel } from '../utils/pricing';
 import React, { useEffect, useState } from 'react';
 import { Car, Booking, PublicReviews } from '../types';
 import { AdminReviewsPanel } from './AdminReviewsPanel';
+import { AdminListingsPanel } from './AdminListingsPanel';
 import * as api from '../api';
 import { AdminBookingDetailModal } from './AdminBookingDetailModal';
 import { 
@@ -35,6 +36,7 @@ import {
   Tag,
   Check,
   Star,
+  KeyRound,
   X
 } from 'lucide-react';
 
@@ -65,6 +67,7 @@ interface AdminDashboardProps {
   onSheetSynced?: (data: { cars: Car[]; categories: string[]; collections: string[] }) => void;
   onAdminError?: (e: unknown) => void;
   onReviewsChanged?: (data: PublicReviews) => void;
+  onExternalCarsChanged?: (cars: Car[]) => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -93,9 +96,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   managedBySheet = false,
   onSheetSynced,
   onAdminError,
-  onReviewsChanged
+  onReviewsChanged,
+  onExternalCarsChanged
 }) => {
-  const [activeTab, setActiveTab] = useState<'fleet' | 'bookings' | 'categories' | 'reviews'>('fleet');
+  const [activeTab, setActiveTab] = useState<'fleet' | 'bookings' | 'categories' | 'reviews' | 'listings'>('fleet');
+
+  // Véhicules proposés par des particuliers (chargés dès l'ouverture pour afficher le nombre à valider)
+  const [listings, setListings] = useState<api.AdminListings | null>(null);
+  const loadListings = () => {
+    api.adminListListings().then(setListings).catch((e) => onAdminError?.(e));
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(loadListings, []);
+  const pendingListings = listings?.listings.filter((l) => l.status === 'en_attente').length ?? 0;
 
   // Synchro Google Sheets (quand la feuille fait foi pour le catalogue)
   const [sheetStatus, setSheetStatus] = useState<api.SheetSyncStatus | null>(null);
@@ -402,6 +415,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <Star className="w-4 h-4" />
               <span>Avis clients</span>
             </button>
+
+            <button
+              onClick={() => {
+                setActiveTab('listings');
+                loadListings();
+              }}
+              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
+                activeTab === 'listings'
+                  ? 'bg-petrol-900 text-white shadow-xs'
+                  : 'bg-white text-stone-600 border border-sand-200 hover:bg-sand-50'
+              }`}
+            >
+              <KeyRound className="w-4 h-4" />
+              <span>Véhicules de particuliers</span>
+              {pendingListings > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-amber-500 text-ink-950 text-[10px] font-bold">
+                  {pendingListings} à valider
+                </span>
+              )}
+            </button>
           </div>
 
           {activeTab === 'fleet' && managedBySheet ? (
@@ -432,7 +465,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <span>Ajouter un véhicule</span>
               </button>
             </div>
-          ) : activeTab === 'reviews' ? null : (
+          ) : activeTab === 'reviews' || activeTab === 'listings' ? null : (
             <div className="text-xs text-stone-500 font-medium bg-sand-200/80 px-3 py-1.5 rounded-lg">
               {filteredBookings.length} formulaire{filteredBookings.length > 1 ? 's' : ''} affiché{filteredBookings.length > 1 ? 's' : ''}
             </div>
@@ -836,6 +869,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             </div>
           </div>
+        )}
+
+        {activeTab === 'listings' && (
+          <AdminListingsPanel
+            data={listings}
+            categories={categories}
+            collections={collections}
+            onChanged={(res) => {
+              setListings((prev) => prev && { ...prev, listings: res.listings });
+              onExternalCarsChanged?.(res.externalCars);
+            }}
+            onError={onAdminError}
+          />
         )}
 
         {activeTab === 'reviews' && <AdminReviewsPanel onChanged={onReviewsChanged} onError={onAdminError} />}

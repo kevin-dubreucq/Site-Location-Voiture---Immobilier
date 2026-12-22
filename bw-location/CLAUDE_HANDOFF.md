@@ -92,3 +92,11 @@
   - Classic Bikes : relevé sur `classicbikes.fr/catalogue.php`, 30 véhicules (les 29 absents de PDM + Sentinel Classique Large). Flash GT relevé au prix normal (210 989 $), pas au prix promo −5 %.
   - Résultat : les 107 véhicules ont au moins un prix neuf. Ces prix ne se mettent pas à jour tout seuls : il faut refaire un relevé.
 - Pas encore fait : afficher « Prix sur demande » pour les véhicules sans tarif / jour (idée abandonnée à la demande de Kevin).
+
+## 7. Véhicules de particuliers (22/12/2026)
+- Page publique `#proposer` (`ListVehiclePage` + `ListingForm`) → `POST /api/public/listings` (5/h/IP, `acceptShare: true` obligatoire). Statuts : `en_attente` → `validée` | `refusée` | `retirée`.
+- Stockage : `db.externalListings`, **à part de `db.cars`** (la synchro Google Sheets remplace `db.cars`). Logique dans `server/externalListings.mjs`. Collection obligatoire.
+- Le catalogue public renvoie `externalCars` (véhicules validés, `external: true`), sans propriétaire ni plaque. `App.tsx` les fusionne dans `cars` ; l'admin du parc reçoit `fleetCars` (flotte B & W seule).
+- Admin : onglet « Véhicules de particuliers » (`AdminListingsPanel`), routes `GET /api/admin/listings`, `PATCH|PUT|DELETE /api/admin/listings/:id`. Suppression refusée si une réservation est en cours.
+- Partage 20 / 40 / 40 sur le prix de location hors options : `splitPrice` (serveur) = `src/data/externalShare.ts`, à garder identiques. Enregistré dans `booking.split` ; `externalOwner` n'est ajouté qu'aux réponses admin.
+- Tableur : `server/externalSheet.mjs` envoie la liste complète à `google-apps-script/LocationExterne.gs` (variable `EXTERNAL_SHEET_SCRIPT_URL`, secrète), qui met à jour l'onglet « Location Externe » (gid 1153986259, jamais publié) par référence et par titre de colonne.
