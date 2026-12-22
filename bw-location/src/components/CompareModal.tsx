@@ -44,7 +44,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                 Comparateur de véhicules
               </h2>
               <p className="hidden sm:block text-xs text-sand-300">
-                Comparez côte à côte les caractéristiques techniques, niveaux d’amélioration et tarifs.
+                Comparez côte à côte les caractéristiques techniques, niveaux de préparation et tarifs.
               </p>
             </div>
           </div>

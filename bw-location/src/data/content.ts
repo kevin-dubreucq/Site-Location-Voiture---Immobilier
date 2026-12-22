@@ -30,8 +30,8 @@ export const FAQ_ITEMS: FaqItem[] = [
 export const WHY_POINTS = [
   {
     number: '01',
-    title: 'Des fiches détaillées',
-    desc: 'Le niveau du moteur, de la transmission, des freins et de la suspension est indiqué sur la fiche de chaque véhicule.'
+    title: 'Préparés ou d’origine',
+    desc: 'Certains de nos véhicules sont préparés, d’autres gardent leur préparation d’origine. Le détail est indiqué sur la fiche de chaque véhicule.'
   },
   {
     number: '02',

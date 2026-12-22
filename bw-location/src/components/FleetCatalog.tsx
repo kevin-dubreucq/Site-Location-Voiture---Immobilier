@@ -135,7 +135,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
           index="—"
           eyebrow="Catalogue complet"
           title={<>La flotte <span className="text-outline">B&W</span></>}
-          intro="Chaque fiche affiche les caractéristiques réelles du véhicule. Ce que vous réservez est ce que vous conduisez."
+          intro="Chaque fiche affiche la préparation réelle du véhicule. Ce que vous réservez est ce que vous conduisez."
           aside={
             <div className="flex flex-wrap items-center gap-2">
               {onSearchDates && (
