@@ -55,7 +55,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ cars, categories, 
       if (a.available !== b.available) return a.available ? -1 : 1;
       if (sort === 'price_asc') return a.pricePerDay - b.pricePerDay;
       if (sort === 'price_desc') return b.pricePerDay - a.pricePerDay;
-      if (sort === 'rating') return b.rating - a.rating;
+      if (sort === 'rating') return b.rating - a.rating || b.reviewsCount - a.reviewsCount;
       return b.reviewsCount - a.reviewsCount;
     });
     return { results: visible, hiddenUnavailable: base.filter((c) => !c.available).length };
@@ -241,7 +241,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ cars, categories, 
                       <div className="flex items-center gap-2 text-[11px] text-white/45">
                         <span className="text-ember-400 font-semibold">{car.category}</span>
                         <span className="w-1 h-1 rounded-full bg-white/20" />
-                        <span className="flex items-center gap-1"><Star className="w-3 h-3 fill-ember-500 text-ember-500" /><span className="font-mono text-white/70">{car.rating}</span> ({car.reviewsCount})</span>
+                        <span className="flex items-center gap-1"><Star className="w-3 h-3 fill-ember-500 text-ember-500" />{car.reviewsCount > 0 ? <><span className="font-mono text-white/70">{car.rating.toLocaleString('fr-FR')}</span> ({car.reviewsCount})</> : 'Pas encore noté'}</span>
                       </div>
                       <h2 className="font-display text-2xl text-white mt-1.5">{car.name}</h2>
                       <p className="text-[13px] text-white/50 mt-1 line-clamp-1">{car.highlightText}</p>

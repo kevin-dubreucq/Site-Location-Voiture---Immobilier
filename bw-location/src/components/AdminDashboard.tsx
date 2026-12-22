@@ -1,7 +1,8 @@
 import { locationLabel } from '../data/agencies';
 import { bookingDurationLabel } from '../utils/pricing';
 import React, { useEffect, useState } from 'react';
-import { Car, Booking } from '../types';
+import { Car, Booking, PublicReviews } from '../types';
+import { AdminReviewsPanel } from './AdminReviewsPanel';
 import * as api from '../api';
 import { AdminBookingDetailModal } from './AdminBookingDetailModal';
 import { 
@@ -33,6 +34,7 @@ import {
   Layers,
   Tag,
   Check,
+  Star,
   X
 } from 'lucide-react';
 
@@ -62,6 +64,7 @@ interface AdminDashboardProps {
   managedBySheet?: boolean;
   onSheetSynced?: (data: { cars: Car[]; categories: string[]; collections: string[] }) => void;
   onAdminError?: (e: unknown) => void;
+  onReviewsChanged?: (data: PublicReviews) => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -89,9 +92,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onDeleteCollection,
   managedBySheet = false,
   onSheetSynced,
-  onAdminError
+  onAdminError,
+  onReviewsChanged
 }) => {
-  const [activeTab, setActiveTab] = useState<'fleet' | 'bookings' | 'categories'>('fleet');
+  const [activeTab, setActiveTab] = useState<'fleet' | 'bookings' | 'categories' | 'reviews'>('fleet');
 
   // Synchro Google Sheets (quand la feuille fait foi pour le catalogue)
   const [sheetStatus, setSheetStatus] = useState<api.SheetSyncStatus | null>(null);
@@ -345,7 +349,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
         {/* Tab navigation bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-sand-300 pb-3 gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => setActiveTab('fleet')}
               className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
@@ -386,6 +390,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <Layers className="w-4 h-4" />
               <span>Catégories & Collections ({categories.length + collections.length})</span>
             </button>
+
+            <button
+              onClick={() => setActiveTab('reviews')}
+              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
+                activeTab === 'reviews'
+                  ? 'bg-petrol-900 text-white shadow-xs'
+                  : 'bg-white text-stone-600 border border-sand-200 hover:bg-sand-50'
+              }`}
+            >
+              <Star className="w-4 h-4" />
+              <span>Avis clients</span>
+            </button>
           </div>
 
           {activeTab === 'fleet' && managedBySheet ? (
@@ -416,7 +432,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <span>Ajouter un véhicule</span>
               </button>
             </div>
-          ) : (
+          ) : activeTab === 'reviews' ? null : (
             <div className="text-xs text-stone-500 font-medium bg-sand-200/80 px-3 py-1.5 rounded-lg">
               {filteredBookings.length} formulaire{filteredBookings.length > 1 ? 's' : ''} affiché{filteredBookings.length > 1 ? 's' : ''}
             </div>
@@ -821,6 +837,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
           </div>
         )}
+
+        {activeTab === 'reviews' && <AdminReviewsPanel onChanged={onReviewsChanged} onError={onAdminError} />}
 
         {/* TAB 3: CATEGORIES & COLLECTIONS MANAGEMENT */}
         {activeTab === 'categories' && (

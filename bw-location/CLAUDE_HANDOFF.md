@@ -33,6 +33,13 @@
 - **Accès client à un dossier :** référence **+ email du conducteur** obligatoires. Le navigateur garde `{id, email}` dans `localStorage` (`bw_my_bookings_v2`) pour retrouver ses dossiers. Annulation client possible seulement si `en_attente` ou `confirmée`.
 - **Validation admin :** statut de dossier limité aux 5 valeurs du type `Booking['status']`, véhicule = nom + prix requis, ID véhicule généré/dédoublonné côté serveur.
 
+## 2a bis. Avis clients (22/12/2026)
+- Un avis par dossier **terminé** : note prestation + note véhicule (1 à 5, entiers) + commentaire facultatif (500 max). Accès par référence + email (`ManageBookingModal` → `ReviewForm`).
+- Stockage : `db.reviews`, **jamais dans `db.cars`** (la synchro Google Sheets remplace les véhicules). Lien par `carId` : changer le numéro d'un véhicule dans la feuille détache ses avis.
+- Logique dans `server/reviews.mjs`. Routes : `POST /api/public/bookings/:id/review`, `GET /api/admin/reviews`, `PATCH /api/admin/reviews/:id` (`{hidden}`), `DELETE /api/admin/reviews/:id`. Le catalogue public renvoie `reviews`, `carRatings`, `serviceRating` (avis masqués exclus, référence du dossier jamais publiée).
+- `App.tsx` remplace `rating` / `reviewsCount` de chaque véhicule par la moyenne des avis (0 = « Pas encore noté »). Les témoignages de `content.ts` ne s'affichent sur l'accueil que tant qu'aucun vrai avis commenté n'existe.
+- Modération : onglet admin « Avis clients » (`AdminReviewsPanel`).
+
 ## 2b. Front ↔ API
 - Toutes les écritures passent par `src/api.ts` (une fonction par route). `App.tsx` met à jour son état **avec la réponse serveur**, jamais avant.
 - Une erreur 401 sur une action admin déconnecte l'admin côté front (session expirée).

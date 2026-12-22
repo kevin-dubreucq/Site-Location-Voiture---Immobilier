@@ -108,7 +108,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
     }).sort((a, b) => {
       if (sortBy === 'price_asc') return a.pricePerDay - b.pricePerDay;
       if (sortBy === 'price_desc') return b.pricePerDay - a.pricePerDay;
-      if (sortBy === 'rating') return b.rating - a.rating;
+      if (sortBy === 'rating') return b.rating - a.rating || b.reviewsCount - a.reviewsCount;
       // 'popular'
       return b.reviewsCount - a.reviewsCount;
     });
@@ -297,8 +297,14 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
                       ) : <span />}
                       <span className="flex items-center gap-1 px-2 py-1 rounded-sm bg-ink-950/75 backdrop-blur-sm border border-white/10 text-[11px] font-mono text-white">
                         <Star className="w-3 h-3 fill-ember-500 text-ember-500" />
-                        {car.rating}
-                        <span className="text-white/40">({car.reviewsCount})</span>
+                        {car.reviewsCount > 0 ? (
+                          <>
+                            {car.rating.toLocaleString('fr-FR')}
+                            <span className="text-white/40">({car.reviewsCount})</span>
+                          </>
+                        ) : (
+                          <span className="text-white/60">Pas encore noté</span>
+                        )}
                       </span>
                     </div>
 

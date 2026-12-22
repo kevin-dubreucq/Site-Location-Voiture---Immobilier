@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { CARS } from './data/cars';
-import { Car, CarCategory, Booking, BookingRequest, DEFAULT_CATEGORIES, DEFAULT_COLLECTIONS } from './types';
+import { Car, CarCategory, Booking, BookingRequest, PublicReviews, ReviewInput, DEFAULT_CATEGORIES, DEFAULT_COLLECTIONS } from './types';
 import * as api from './api';
 
 // Réservations créées / retrouvées sur cet appareil : la référence ET l'email
@@ -58,7 +58,19 @@ import { AddCarModal } from './components/AddCarModal';
 
 export const App: React.FC = () => {
   // Public catalog state loaded from secure backend API
-  const [cars, setCars] = useState<Car[]>(CARS);
+  const [catalogCars, setCars] = useState<Car[]>(CARS);
+  // Avis clients : la note affichée d'un véhicule vient toujours des avis, jamais de sa fiche
+  const [publicReviews, setPublicReviews] = useState<PublicReviews>({ reviews: [], carRatings: {}, serviceRating: null });
+  const cars = useMemo(
+    () =>
+      catalogCars.map((car) => {
+        const summary = publicReviews.carRatings[car.id];
+        return { ...car, rating: summary?.rating ?? 0, reviewsCount: summary?.count ?? 0 };
+      }),
+    [catalogCars, publicReviews]
+  );
+  const applyReviews = ({ reviews, carRatings, serviceRating }: PublicReviews) =>
+    setPublicReviews({ reviews, carRatings, serviceRating });
   const [categories, setCategories] = useState<string[]>([...DEFAULT_CATEGORIES]);
   const [collections, setCollections] = useState<string[]>([...DEFAULT_COLLECTIONS]);
   // true quand le catalogue vient de la feuille Google Sheets (l'admin ne modifie plus les véhicules)
@@ -107,6 +119,7 @@ export const App: React.FC = () => {
           if (Array.isArray(data.categories)) setCategories(data.categories);
           if (Array.isArray(data.collections)) setCollections(data.collections);
           setManagedBySheet(data.managedBySheet === true);
+          if (Array.isArray(data.reviews)) applyReviews(data);
         }
       })
       .catch((e) => console.error('Failed to load catalog', e));
@@ -263,6 +276,14 @@ export const App: React.FC = () => {
     setBookings((prev) => upsertBooking(prev, updated));
     setToastMessage(`Réservation ${updated.id} annulée sans aucun frais.`);
     return updated;
+  };
+
+  const handleSubmitReview = async (booking: Booking, review: ReviewInput) => {
+    const res = await api.submitReview(booking.id, booking.driver.email, review);
+    setBookings((prev) => upsertBooking(prev, res.booking));
+    applyReviews(res);
+    setToastMessage('Merci ! Votre avis est publié.');
+    return res.booking;
   };
 
   // Admin booking management
@@ -489,7 +510,7 @@ export const App: React.FC = () => {
             <FeaturedSelection cars={cars} onDetails={(car) => setCarForDetails(car)} onBrowseCatalog={openCatalog} />
             <WhyNoPayment />
             <HowItWorks />
-            <CustomerReviews />
+            <CustomerReviews data={publicReviews} onLeaveReview={() => setIsManageBookingOpen(true)} />
             <FaqSection />
           </>
         )}
@@ -535,6 +556,7 @@ export const App: React.FC = () => {
       {/* Vehicle Detailed Modal */}
       <VehicleDetailModal
         car={carForDetails}
+        reviews={publicReviews.reviews.filter((r) => r.carId === carForDetails?.id)}
         onClose={() => setCarForDetails(null)}
         onBook={(car) => {
           setCarForDetails(null);
@@ -564,6 +586,7 @@ export const App: React.FC = () => {
           onClose={() => setIsManageBookingOpen(false)}
           onLookupBooking={handleLookupBooking}
           onCancelBooking={handleClientCancelBooking}
+          onSubmitReview={handleSubmitReview}
           onViewVoucher={(booking) => {
             setIsManageBookingOpen(false);
             setConfirmedBooking(booking);
@@ -631,6 +654,10 @@ export const App: React.FC = () => {
             setCollections(data.collections);
           }}
           onAdminError={handleAdminError}
+          onReviewsChanged={(data) => {
+            applyReviews(data);
+            loadAdminBookings();
+          }}
         />
       )}
 

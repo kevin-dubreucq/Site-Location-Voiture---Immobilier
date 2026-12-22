@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Car } from '../types';
+import { Car, Review } from '../types';
+import { StarRow } from './ui/Stars';
 import { GtaTuningBadge } from './GtaTuningBadge';
 import { Logo } from './ui/Logo';
 import { 
@@ -21,6 +22,7 @@ import {
 
 interface VehicleDetailModalProps {
   car: Car | null;
+  reviews: Review[];
   onClose: () => void;
   onBook: (car: Car) => void;
 }
@@ -31,6 +33,7 @@ export const VehicleDetailModal: React.FC<VehicleDetailModalProps> = ({ car, ...
 
 const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> & { car: Car }> = ({
   car,
+  reviews,
   onClose,
   onBook
 }) => {
@@ -76,7 +79,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
                 </span>
                 <span className="flex items-center gap-1 text-xs text-amber-300 font-medium">
                   <Star className="w-3.5 h-3.5 fill-amber-300" />
-                  {car.rating} ({car.reviewsCount} avis certifiés)
+                  {car.reviewsCount > 0 ? `${car.rating.toLocaleString('fr-FR')} (${car.reviewsCount} avis)` : 'Pas encore noté'}
                 </span>
               </div>
               <h2 className="text-xl sm:text-3xl font-serif font-bold text-white">
@@ -204,6 +207,33 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
                 <span>{car.includedKm}</span>
               </div>
             </div>
+          </div>
+
+          {/* Avis des clients qui ont loué ce véhicule */}
+          <div>
+            <h3 className="text-sm font-bold uppercase tracking-wider text-petrol-950 mb-3 font-serif">
+              Avis clients{car.reviewsCount > 0 && ` (${car.reviewsCount})`}
+            </h3>
+            {reviews.length === 0 ? (
+              <p className="text-xs text-stone-500">
+                Aucun avis pour ce véhicule. Les clients peuvent le noter une fois leur location terminée.
+              </p>
+            ) : (
+              <ul className="space-y-2.5">
+                {reviews.map((r) => (
+                  <li key={r.id} className="bg-sand-50 p-3 rounded-lg border border-sand-200">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-semibold text-petrol-950 truncate">{r.author}</span>
+                      <span className="text-[11px] text-stone-500 shrink-0">
+                        {new Date(r.createdAt).toLocaleDateString('fr-FR')}
+                      </span>
+                    </div>
+                    <StarRow value={r.vehicleRating} className="mt-1" />
+                    {r.comment && <p className="text-xs text-stone-600 leading-relaxed mt-1.5 break-words">{r.comment}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           {/* Booking Guarantee Notice */}

@@ -58,7 +58,7 @@ export interface Car {
   image: string;
   gallery: string[];
   features: string[];
-  rating: number;
+  rating: number; // moyenne des avis clients, 0 si aucun avis (calculée dans App.tsx)
   reviewsCount: number;
   tag?: string;
   depositAmount: number; // Caution en jeu (sans débit sur le site)
@@ -102,6 +102,41 @@ export interface Booking {
   amountPaidOnline: 0; // Toujours 0$ en ligne
   createdAt: string;
   status: 'en_attente' | 'confirmée' | 'clés_remises' | 'terminée' | 'annulée';
+  review?: BookingReview | null; // avis laissé par le client après la location
+}
+
+export interface ReviewInput {
+  serviceRating: number; // Prestation B & W, 1 à 5
+  vehicleRating: number; // Véhicule loué, 1 à 5
+  comment: string;
+}
+
+export interface BookingReview extends ReviewInput {
+  createdAt: string;
+}
+
+export interface Review extends BookingReview {
+  id: string;
+  carId: string;
+  carName: string;
+  author: string;
+}
+
+export interface AdminReview extends Review {
+  bookingId: string;
+  hidden: boolean;
+}
+
+export interface RatingSummary {
+  rating: number;
+  count: number;
+}
+
+// Avis visibles + moyennes calculées par le serveur
+export interface PublicReviews {
+  reviews: Review[];
+  carRatings: Record<string, RatingSummary>;
+  serviceRating: RatingSummary | null;
 }
 
 export interface FilterState {

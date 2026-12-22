@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Booking, BOOKING_STATUS_LABELS } from '../types';
+import { Booking, ReviewInput, BOOKING_STATUS_LABELS } from '../types';
+import { ReviewForm } from './ReviewForm';
 import { locationLabel } from '../data/agencies';
 import { 
   X, 
@@ -22,6 +23,7 @@ interface ManageBookingModalProps {
   onLookupBooking: (bookingId: string, email: string) => Promise<Booking>;
   onCancelBooking: (booking: Booking) => Promise<Booking>;
   onViewVoucher: (booking: Booking) => void;
+  onSubmitReview: (booking: Booking, review: ReviewInput) => Promise<Booking>;
 }
 
 export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
@@ -29,7 +31,8 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
   onClose,
   onLookupBooking,
   onCancelBooking,
-  onViewVoucher
+  onViewVoucher,
+  onSubmitReview
 }) => {
   const [searchRef, setSearchRef] = useState('');
   const [searchEmail, setSearchEmail] = useState('');
@@ -98,7 +101,7 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
             Retrouver ou gérer votre dossier
           </h2>
           <p className="text-sand-300 text-xs mt-0.5">
-            Consultez votre bon de prise en charge ou annulez sans frais en un clic.
+            Consultez votre bon de prise en charge, annulez sans frais ou notez une location terminée.
           </p>
 
           {/* Quick Search Bar */}
@@ -251,6 +254,14 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
                       {selectedBooking.totalEstimatedPrice} €
                     </span>
                   </div>
+
+                  {selectedBooking.status === 'terminée' && (
+                    <ReviewForm
+                      key={selectedBooking.id}
+                      booking={selectedBooking}
+                      onSubmit={async (review) => setSelectedBooking(await onSubmitReview(selectedBooking, review))}
+                    />
+                  )}
 
                   {/* Actions on this booking */}
                   <div className="pt-3 border-t border-sand-200 flex flex-wrap items-center justify-between gap-2">

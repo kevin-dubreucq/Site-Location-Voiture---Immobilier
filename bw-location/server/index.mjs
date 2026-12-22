@@ -28,6 +28,7 @@ import {
   validateBookingRequest,
   CAR_ID_RE,
 } from './security.mjs';
+import { validateReview, buildReview, withReview, publicReviews } from './reviews.mjs';
 import { OPTION_KEYS, computeOptionsPrice } from './rentalOptions.mjs';
 
 // Vérifie les variables d'environnement avant tout (bloque le démarrage en production si invalide)
@@ -177,6 +178,7 @@ async function initDb() {
     await store.set('db', db);
     console.log('🚗 Base initialisée avec la flotte par défaut.');
   }
+  if (!Array.isArray(db.reviews)) db.reviews = []; // bases créées avant les avis clients
   dbCache = db;
 }
 
@@ -629,6 +631,7 @@ const server = http.createServer(async (req, res) => {
         categories: dbCache.categories,
         collections: dbCache.collections,
         managedBySheet: sheetSync.enabled,
+        ...publicReviews(dbCache.reviews),
       });
     }
 
@@ -660,7 +663,7 @@ const server = http.createServer(async (req, res) => {
         logSecurity('booking_lookup_failed', { ip: clientIp, severity: 'info' });
         return sendJson(res, 404, { error: 'Réservation introuvable pour cette référence et cet email.' });
       }
-      return sendJson(res, 200, { booking: dbCache.bookings[idx] });
+      return sendJson(res, 200, { booking: withReview(dbCache.bookings[idx], dbCache.reviews) });
     }
 
     const cancelMatch = pathname.match(/^\/api\/public\/bookings\/([^/]+)\/cancel$/);
@@ -688,7 +691,42 @@ const server = http.createServer(async (req, res) => {
       }
       db.bookings[idx].status = 'annulée';
       await saveDb(db);
-      return sendJson(res, 200, { booking: db.bookings[idx] });
+      return sendJson(res, 200, { booking: withReview(db.bookings[idx], db.reviews) });
+    }
+
+    // Avis client : même accès que le dossier (référence + email), location terminée, un seul avis
+    const reviewMatch = pathname.match(/^\/api\/public\/bookings\/([^/]+)\/review$/);
+    if (method === 'POST' && reviewMatch) {
+      const rl = lookupLimiter.hit(clientIp);
+      if (!rl.allowed) {
+        logSecurity('rate_limit_lookup', { ip: clientIp });
+        return tooMany(res, rl.retryAfterSec, 'Trop de tentatives. Réessayez dans quelques minutes.');
+      }
+      let id;
+      try {
+        id = decodeURIComponent(reviewMatch[1]);
+      } catch {
+        return sendJson(res, 400, { error: 'Référence invalide.' });
+      }
+      const body = await readJsonBody(req, 8 * 1024);
+      const db = loadDb();
+      const idx = findClientBooking(db, id, body.email);
+      if (idx === -1) {
+        logSecurity('booking_review_failed', { ip: clientIp, severity: 'info' });
+        return sendJson(res, 404, { error: 'Réservation introuvable pour cette référence et cet email.' });
+      }
+      const booking = db.bookings[idx];
+      if (booking.status !== 'terminée') {
+        return sendJson(res, 409, { error: 'Vous pourrez laisser un avis une fois la location terminée.' });
+      }
+      if (db.reviews.some((r) => r.bookingId === booking.id)) {
+        return sendJson(res, 409, { error: 'Vous avez déjà donné votre avis sur cette location.' });
+      }
+      const { data, error } = validateReview(body);
+      if (error) return sendJson(res, 400, { error });
+      db.reviews.unshift(buildReview(booking, data));
+      await saveDb(db);
+      return sendJson(res, 201, { booking: withReview(booking, db.reviews), ...publicReviews(db.reviews) });
     }
 
     // --- ADMIN AUTH ROUTES ---
@@ -826,7 +864,7 @@ const server = http.createServer(async (req, res) => {
 
       // Bookings management
       if (method === 'GET' && pathname === '/api/admin/bookings') {
-        return sendJson(res, 200, { bookings: dbCache.bookings });
+        return sendJson(res, 200, { bookings: dbCache.bookings.map((b) => withReview(b, dbCache.reviews)) });
       }
 
       const bookingMatch = pathname.match(/^\/api\/admin\/bookings\/([^/]+)$/);
@@ -850,7 +888,7 @@ const server = http.createServer(async (req, res) => {
         if (idx === -1) return sendJson(res, 404, { error: 'Dossier introuvable.' });
         db.bookings[idx].status = body.status;
         await saveDb(db);
-        return sendJson(res, 200, { booking: db.bookings[idx] });
+        return sendJson(res, 200, { booking: withReview(db.bookings[idx], db.reviews) });
       }
 
       if (method === 'DELETE' && bookingMatch) {
@@ -860,6 +898,26 @@ const server = http.createServer(async (req, res) => {
         await saveDb(db);
         logSecurity('admin_delete_booking', { ip: clientIp, id, severity: 'info' });
         return sendJson(res, 200, { success: true });
+      }
+
+      // Modération des avis clients
+      if (method === 'GET' && pathname === '/api/admin/reviews') {
+        return sendJson(res, 200, { reviews: dbCache.reviews });
+      }
+
+      const adminReviewMatch = pathname.match(/^\/api\/admin\/reviews\/([^/]+)$/);
+      if (adminReviewMatch && (method === 'PATCH' || method === 'DELETE')) {
+        const id = decodeId(adminReviewMatch);
+        const body = method === 'PATCH' ? await readJsonBody(req) : null;
+        if (body && typeof body.hidden !== 'boolean') return sendJson(res, 400, { error: 'Valeur invalide.' });
+        const db = loadDb();
+        const review = db.reviews.find((r) => r.id === id);
+        if (!review) return sendJson(res, 404, { error: 'Avis introuvable.' });
+        if (body) review.hidden = body.hidden;
+        else db.reviews = db.reviews.filter((r) => r.id !== id);
+        await saveDb(db);
+        if (!body) logSecurity('admin_delete_review', { ip: clientIp, id, severity: 'info' });
+        return sendJson(res, 200, { adminReviews: db.reviews, ...publicReviews(db.reviews) });
       }
 
       // Fleet management
@@ -887,9 +945,10 @@ const server = http.createServer(async (req, res) => {
 
       if (method === 'PUT' && carMatch) {
         const id = decodeId(carMatch);
+        const body = await readJsonBody(req);
         const db = loadDb();
         if (!db.cars.some((c) => c.id === id)) return sendJson(res, 404, { error: 'Véhicule introuvable.' });
-        const { car, error } = validateCar(await readJsonBody(req), id);
+        const { car, error } = validateCar(body, id);
         if (error) return sendJson(res, 400, { error });
         db.cars = db.cars.map((c) => (c.id === id ? car : c));
         if (car.collection && !db.collections.includes(car.collection)) db.collections.push(car.collection);

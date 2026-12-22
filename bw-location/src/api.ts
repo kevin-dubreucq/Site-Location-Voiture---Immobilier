@@ -1,6 +1,6 @@
 // Petit client HTTP pour l'API B & W (server/index.mjs).
 // Toutes les écritures passent par ici : le serveur reste la source de vérité.
-import type { Booking, BookingRequest, Car } from './types';
+import type { AdminReview, Booking, BookingRequest, Car, PublicReviews, ReviewInput } from './types';
 
 export class ApiError extends Error {
   status: number;
@@ -50,7 +50,22 @@ export const cancelBookingAsClient = (id: string, email: string) =>
     (d) => d.booking
   );
 
+export const submitReview = (id: string, email: string, review: ReviewInput) =>
+  request<{ booking: Booking } & PublicReviews>('POST', `/api/public/bookings/${encodeURIComponent(id)}/review`, {
+    email,
+    ...review,
+  });
+
 // --- Admin ---
+export const adminListReviews = () =>
+  request<{ reviews: AdminReview[] }>('GET', '/api/admin/reviews').then((d) => d.reviews);
+
+export const adminSetReviewHidden = (id: string, hidden: boolean) =>
+  request<{ adminReviews: AdminReview[] } & PublicReviews>('PATCH', `/api/admin/reviews/${encodeURIComponent(id)}`, { hidden });
+
+export const adminDeleteReview = (id: string) =>
+  request<{ adminReviews: AdminReview[] } & PublicReviews>('DELETE', `/api/admin/reviews/${encodeURIComponent(id)}`);
+
 export const adminLogout = () => request<{ authenticated: false }>('POST', '/api/admin/logout');
 
 export const adminUpdateBookingStatus = (id: string, status: Booking['status']) =>
