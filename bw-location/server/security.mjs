@@ -256,6 +256,9 @@ export function safeHttpsUrl(value, max = 1000) {
   }
 }
 
+// Caution unique, imposée à tout véhicule ajouté depuis le site ou l'admin (même montant que src/data/deposit.ts)
+export const DEPOSIT_AMOUNT = 16150;
+
 const FUEL_TYPES = ['Thermique', 'Électrique'];
 export const CAR_ID_RE = /^[a-z0-9][a-z0-9-]{0,79}$/i;
 

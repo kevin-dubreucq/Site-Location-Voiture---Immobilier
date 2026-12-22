@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ExternalListing, FuelType, ListingInput } from '../types';
 import { GTA_BRAND_NAMES } from '../data/gtaBrands';
+import { DEPOSIT_AMOUNT } from '../data/deposit';
 import { SHARE_PARTS, splitPrice } from '../data/externalShare';
 
 interface ListingFormProps {
@@ -52,7 +53,6 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
     pricePerDay: car ? String(car.pricePerDay) : '',
     pricePerWeek: car?.pricePerWeek ? String(car.pricePerWeek) : '',
     pricePerMonth: car?.pricePerMonth ? String(car.pricePerMonth) : '',
-    depositAmount: car ? String(car.depositAmount) : '',
     image: car?.image ?? '',
     description: car?.highlightText ?? '',
   });
@@ -109,7 +109,6 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
           pricePerDay: Number(f.pricePerDay),
           pricePerWeek: optionalNumber(f.pricePerWeek),
           pricePerMonth: optionalNumber(f.pricePerMonth),
-          depositAmount: optionalNumber(f.depositAmount),
           image: f.image.trim(),
           description: f.description,
         },
@@ -198,12 +197,12 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
 
       <fieldset>
         <legend className={legendCls}>Le tarif de location</legend>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {text('pricePerDay', 'Par jour (€)', { required: true, type: 'number', min: 1, max: 1000000, step: 1 })}
           {text('pricePerWeek', 'Par semaine (€)', { type: 'number', min: 1, step: 1, placeholder: 'Facultatif' })}
           {text('pricePerMonth', 'Par mois (€)', { type: 'number', min: 1, step: 1, placeholder: 'Facultatif' })}
-          {text('depositAmount', 'Caution (€)', { type: 'number', min: 0, step: 1, placeholder: 'Facultatif' })}
         </div>
+        <p className="mt-3 text-xs text-stone-600">Caution demandée au client : {euros(DEPOSIT_AMOUNT)}, la même pour tous les véhicules.</p>
         <div className="mt-4 rounded-xl bg-petrol-950 text-white p-4 sm:p-5" aria-live="polite">
           <div className="text-xs text-white/65 mb-3">
             {price > 0 ? `Pour une journée louée ${euros(price)}` : 'Indiquez un tarif par jour pour voir votre part'}

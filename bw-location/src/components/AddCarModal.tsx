@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Car, CarCategory, FuelType, DEFAULT_COLLECTIONS, DEFAULT_CATEGORIES } from '../types';
+import { DEPOSIT_AMOUNT } from '../data/deposit';
 import { 
   X, 
   Plus, 
@@ -97,7 +98,6 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
   const [seats, setSeats] = useState<number>(2);
   const [doors, setDoors] = useState<number>(2);
   const [luggage, setLuggage] = useState<number>(2);
-  const [depositAmount, setDepositAmount] = useState<number>(2000);
   const [includedKm, setIncludedKm] = useState('Kilométrage illimité');
   const [tag, setTag] = useState('Supercar GTA 5');
   const [highlightText, setHighlightText] = useState('Le monstre de course de Grotti pour régner sur les avenues de Los Santos.');
@@ -131,7 +131,6 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
       setSeats(carToEdit.seats);
       setDoors(carToEdit.doors);
       setLuggage(carToEdit.luggage);
-      setDepositAmount(carToEdit.depositAmount);
       setIncludedKm(carToEdit.includedKm);
       setTag(carToEdit.tag || '');
       setHighlightText(carToEdit.highlightText);
@@ -156,7 +155,6 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
       setSeats(2);
       setDoors(2);
       setLuggage(2);
-      setDepositAmount(2000);
       setIncludedKm('Kilométrage illimité');
       setTag('Supercar GTA 5');
       setHighlightText('Le monstre de course de Grotti pour régner sur les avenues de Los Santos.');
@@ -214,7 +212,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
       rating: 0,
       reviewsCount: 0,
       tag: tag.trim() || undefined,
-      depositAmount: Number(depositAmount),
+      depositAmount: DEPOSIT_AMOUNT,
       includedKm,
       available: carToEdit ? carToEdit.available : true,
       highlightText
@@ -411,14 +409,14 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
             </div>
           </div>
 
-          {/* Tarification & Caution */}
+          {/* Tarification */}
           <div className="border-t border-sand-200 pt-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-petrol-950 font-serif mb-3 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
               <span>Tarification & Conditions</span>
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="text-[11px] font-semibold text-stone-700 block mb-1">Prix par jour (€) *</label>
                 <input
@@ -440,17 +438,6 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
                   value={originalPrice}
                   onChange={(e) => setOriginalPrice(Number(e.target.value))}
                   placeholder="Ex: 260"
-                  className="w-full p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-sand-50/50"
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-semibold text-stone-700 block mb-1">Caution (€)</label>
-                <input
-                  type="number"
-                  min="200"
-                  value={depositAmount}
-                  onChange={(e) => setDepositAmount(Number(e.target.value))}
                   className="w-full p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-sand-50/50"
                 />
               </div>

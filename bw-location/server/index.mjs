@@ -27,6 +27,7 @@ import {
   validateNameList,
   validateBookingRequest,
   CAR_ID_RE,
+  DEPOSIT_AMOUNT,
 } from './security.mjs';
 import { validateReview, buildReview, withReview, publicReviews } from './reviews.mjs';
 import { OPTION_KEYS, computeOptionsPrice } from './rentalOptions.mjs';
@@ -191,6 +192,7 @@ async function initDb() {
   }
   if (!Array.isArray(db.reviews)) db.reviews = []; // bases créées avant les avis clients
   if (!Array.isArray(db.externalListings)) db.externalListings = []; // véhicules de particuliers
+  for (const l of db.externalListings) l.car.depositAmount = DEPOSIT_AMOUNT; // demandes reçues avant la caution unique
   dbCache = db;
 }
 
@@ -1022,7 +1024,7 @@ const server = http.createServer(async (req, res) => {
         let id = cleanStr(body.id, 60);
         if (!CAR_ID_RE.test(id)) id = `car-${Date.now()}`;
         if (db.cars.some((c) => c.id === id)) id = `${id}-${crypto.randomBytes(3).toString('hex')}`;
-        const { car, error } = validateCar(body, id);
+        const { car, error } = validateCar({ ...body, depositAmount: DEPOSIT_AMOUNT }, id);
         if (error) return sendJson(res, 400, { error });
         db.cars.unshift(car);
         if (car.collection && !db.collections.includes(car.collection)) db.collections.push(car.collection);
@@ -1035,7 +1037,7 @@ const server = http.createServer(async (req, res) => {
         const body = await readJsonBody(req);
         const db = loadDb();
         if (!db.cars.some((c) => c.id === id)) return sendJson(res, 404, { error: 'Véhicule introuvable.' });
-        const { car, error } = validateCar(body, id);
+        const { car, error } = validateCar({ ...body, depositAmount: DEPOSIT_AMOUNT }, id);
         if (error) return sendJson(res, 400, { error });
         db.cars = db.cars.map((c) => (c.id === id ? car : c));
         if (car.collection && !db.collections.includes(car.collection)) db.collections.push(car.collection);

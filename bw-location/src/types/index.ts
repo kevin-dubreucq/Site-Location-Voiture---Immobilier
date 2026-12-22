@@ -133,7 +133,6 @@ export interface ListingInput {
     pricePerDay: number;
     pricePerWeek: number | null;
     pricePerMonth: number | null;
-    depositAmount: number | null;
     image: string;
     description: string;
   };

@@ -2,7 +2,7 @@
 // Rangés dans db.externalListings, à part de db.cars : la synchro Google Sheets remplace db.cars en entier.
 // Le nom, le téléphone et la plaque du propriétaire ne sortent jamais des routes admin.
 import crypto from 'crypto';
-import { cleanStr, safeHttpsUrl, validateCar, EMAIL_RE } from './security.mjs';
+import { cleanStr, safeHttpsUrl, validateCar, DEPOSIT_AMOUNT, EMAIL_RE } from './security.mjs';
 
 // Partage du prix de location. Mêmes taux que src/data/externalShare.ts : garder les deux identiques.
 export const SHARE = { taxes: 0.2, owner: 0.4, bw: 0.4 };
@@ -54,9 +54,8 @@ export function validateListing(body, { carId, categories, collections }) {
   if (!pricePerDay) return { error: 'Tarif par jour invalide.' };
   const pricePerWeek = amount(v.pricePerWeek, MAX_PRICE * 7);
   const pricePerMonth = amount(v.pricePerMonth, MAX_PRICE * 30);
-  const depositAmount = Number(v.depositAmount) === 0 ? 0 : amount(v.depositAmount, MAX_PRICE * 10);
-  if (pricePerWeek === undefined || pricePerMonth === undefined || depositAmount === undefined) {
-    return { error: 'Tarif ou caution invalide.' };
+  if (pricePerWeek === undefined || pricePerMonth === undefined) {
+    return { error: 'Tarif par semaine ou par mois invalide.' };
   }
 
   const rawImage = cleanStr(v.image, 1001);
@@ -74,7 +73,7 @@ export function validateListing(body, { carId, categories, collections }) {
       pricePerDay,
       pricePerWeek,
       pricePerMonth,
-      depositAmount: depositAmount ?? 0,
+      depositAmount: DEPOSIT_AMOUNT,
       tuning: v.tuning,
       seats: v.seats,
       doors: v.doors,

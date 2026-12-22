@@ -6,7 +6,7 @@
 // - délai max 15 s, 2 Mo max, 500 lignes max ;
 // - chaque ligne repasse par validateCar (liste blanche, photos https:// uniquement) ;
 // - si la feuille est inaccessible ou ne donne aucun véhicule valide, le dernier catalogue valide est gardé.
-import { validateCar, safeHttpsUrl, cleanStr, logSecurity } from './security.mjs';
+import { DEPOSIT_AMOUNT, validateCar, safeHttpsUrl, cleanStr, logSecurity } from './security.mjs';
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_ROWS = 500;
@@ -260,7 +260,7 @@ export function carsFromCsv(text, { defaultPhoto = FALLBACK_PHOTO } = {}) {
         features,
         rating: 5,
         reviewsCount: 0,
-        depositAmount: parsePrice(get(row, 'deposit')) ?? 0,
+        depositAmount: parsePrice(get(row, 'deposit')) ?? DEPOSIT_AMOUNT,
         // Prix barré affiché seulement s'il est plus élevé que le tarif / jour
         originalPrice: (parsePrice(get(row, 'originalPrice')) ?? 0) > pricePerDay ? parsePrice(get(row, 'originalPrice')) : null,
         includedKm: get(row, 'includedKm') || 'Kilométrage illimité',
