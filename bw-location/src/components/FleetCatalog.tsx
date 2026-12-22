@@ -135,7 +135,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
           index="—"
           eyebrow="Catalogue complet"
           title={<>Le garage <span className="text-outline">B&W</span></>}
-          intro="Chaque fiche affiche la préparation Los Santos Customs réelle du véhicule. Ce que vous réservez est ce que vous conduisez."
+          intro="Chaque fiche affiche les caractéristiques réelles du véhicule. Ce que vous réservez est ce que vous conduisez."
           aside={
             <div className="flex flex-wrap items-center gap-2">
               {onSearchDates && (
@@ -337,7 +337,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
 
                     <p className="text-[13px] text-white/55 line-clamp-2 leading-relaxed mb-4 sm:min-h-[2.6em] max-sm:empty:hidden">{car.highlightText}</p>
 
-                    {/* Préparation LS Customs */}
+                    {/* Niveaux moteur, transmission, freins, suspension */}
                     <div className="grid grid-cols-4 gap-px rounded-md overflow-hidden bg-white/10 mb-4">
                       {specs.map((sp) => (
                         <div key={sp.k} className="bg-ink-900 px-2.5 py-2">

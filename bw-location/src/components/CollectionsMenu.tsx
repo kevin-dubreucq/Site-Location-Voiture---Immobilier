@@ -23,7 +23,7 @@ const getCollectionMeta = (name: string) => {
     case 'Sport & Drift':
       return {
         icon: Flame,
-        desc: 'Coupés sportifs, légendes JDM et muscle cars préparées',
+        desc: 'Coupés sportifs, légendes JDM et muscle cars',
         accent: 'from-terracotta-500/20 to-rose-500/20 border-terracotta-400/30',
         iconColor: 'text-terracotta-400',
       };
@@ -51,7 +51,7 @@ const getCollectionMeta = (name: string) => {
     case 'Fast & Furious':
       return {
         icon: Gauge,
-        desc: 'Les préparations street racing inspirées de la saga',
+        desc: 'Les voitures de street racing inspirées de la saga',
         accent: 'from-rose-500/20 to-petrol-700/30 border-rose-400/30',
         iconColor: 'text-rose-400',
       };

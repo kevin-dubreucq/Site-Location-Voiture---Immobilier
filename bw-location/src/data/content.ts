@@ -18,7 +18,7 @@ export const TESTIMONIALS: Testimonial[] = [
     city: 'LSIA Airport',
     rating: 5,
     date: 'Il y a 3 jours',
-    comment: 'Service au top chez B & W ! Bon de réservation reçu en 30 secondes chrono, et le véhicule était préparé au millimètre au Terminal. Prise en charge ultra rapide.',
+    comment: 'Service au top chez B & W ! Bon de réservation reçu en 30 secondes chrono, et le véhicule m’attendait au Terminal. Prise en charge ultra rapide.',
     carModel: 'Pfister Neon',
     avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80'
   },
@@ -29,7 +29,7 @@ export const TESTIMONIALS: Testimonial[] = [
     city: 'Vinewood Hills',
     rating: 5,
     date: 'Il y a 1 semaine',
-    comment: 'L’équipe de B & W à Vinewood était d’une courtoisie remarquable. La voiture était impeccable et la préparation Los Santos Customs se sent immédiatement sur la route.',
+    comment: 'L’équipe de B & W à Vinewood était d’une courtoisie remarquable. La voiture était impeccable et très agréable à conduire.',
     carModel: 'Gallivanter Baller ST',
     avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80'
   },
@@ -78,8 +78,8 @@ export const FAQ_ITEMS: FaqItem[] = [
 export const WHY_POINTS = [
   {
     number: '01',
-    title: 'Préparation Los Santos Customs',
-    desc: 'Tous nos véhicules disposent de configurations tuning détaillées (Moteur, Transmission, Freins, Suspension de 1 à 5).'
+    title: 'Des fiches détaillées',
+    desc: 'Le niveau du moteur, de la transmission, des freins et de la suspension est indiqué sur la fiche de chaque véhicule.'
   },
   {
     number: '02',

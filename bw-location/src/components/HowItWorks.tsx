@@ -5,7 +5,7 @@ import { SectionHeading } from './ui/SectionHeading';
 const STEPS = [
   {
     title: 'Choisissez le modèle',
-    desc: 'Parcourez la flotte, comparez la préparation moteur, freins, transmission et suspension.',
+    desc: 'Parcourez la flotte, comparez le moteur, les freins, la transmission et la suspension.',
     icon: Car,
   },
   {

@@ -25,7 +25,7 @@ const LEVELS = [
 const PRICING_CHOICES: { mode: PricingMode; title: string; text: string; recommended?: boolean }[] = [
   { mode: 'manual', title: 'Je fixe les trois prix', text: 'Vous indiquez le jour, la semaine et le mois.' },
   { mode: 'day', title: 'Je fixe le prix au jour', text: 'La semaine et le mois sont calculés pour vous.' },
-  { mode: 'new', title: 'Je donne le prix neuf', text: 'Tout est calculé, préparation comprise.', recommended: true },
+  { mode: 'new', title: 'Je donne le prix neuf', text: 'Tout est calculé, améliorations comprises.', recommended: true },
 ];
 
 const STOCK = { engineLevel: 1, brakesLevel: 1, transmissionLevel: 1, suspensionLevel: 1, turbo: false };
@@ -206,7 +206,7 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
       </fieldset>
 
       <fieldset>
-        <legend className={legendCls}>La préparation Los Santos Customs</legend>
+        <legend className={legendCls}>Les améliorations du véhicule</legend>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {LEVELS.map(([key, label]) => (
             <label key={key} className={labelCls}>
@@ -254,7 +254,7 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {f.pricingMode === 'new'
-            ? text('newPrice', 'Prix neuf, sans la préparation (€)', { required: true, type: 'number', min: 1, step: 1 })
+            ? text('newPrice', 'Prix neuf, sans les améliorations (€)', { required: true, type: 'number', min: 1, step: 1 })
             : text('pricePerDay', 'Par jour (€)', { required: true, type: 'number', min: 1, step: 1 })}
           {f.pricingMode === 'manual' && (
             <>
@@ -276,7 +276,7 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
             {f.pricingMode === 'new' && (
               <p className="mt-2 text-xs text-stone-600">
                 {tuningPerDay > 0
-                  ? `Dont ${euros(tuningPerDay)} par jour pour la préparation.`
+                  ? `Dont ${euros(tuningPerDay)} par jour pour les améliorations.`
                   : 'Moteur, freins, transmission, suspension et turbo font monter le tarif.'}
                 {!f.category && ' Choisissez la catégorie plus haut : elle peut changer le tarif.'}
               </p>

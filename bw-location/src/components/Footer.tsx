@@ -36,7 +36,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateToSection, onOpenManag
           <div className="col-span-2 lg:col-span-5 space-y-5">
             <Logo variant="full" />
             <p className="text-white/50 leading-relaxed max-w-sm">
-              Location de véhicules préparés Los Santos Customs à San Andreas. Réservez le modèle exact, récupérez vos clés sur place.
+              Location de véhicules à San Andreas. Réservez le modèle exact, récupérez vos clés sur place.
             </p>
             <div className="text-[12px] text-white/35 space-y-1">
               <div>Siège : Legion Square, Pillbox Hill, Los Santos</div>

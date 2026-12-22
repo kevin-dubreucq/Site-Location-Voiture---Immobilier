@@ -643,7 +643,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             )}
                           </td>
 
-                          <td data-label="Préparation" className="p-3.5">
+                          <td data-label="Améliorations" className="p-3.5">
                             <div className="flex items-center gap-1 text-[10px] font-mono font-bold">
                               <span className="px-1.5 py-0.5 rounded bg-terracotta-100 text-terracotta-800" title="Moteur EMS">
                                 M:{car.tuning?.engineLevel || 3}
