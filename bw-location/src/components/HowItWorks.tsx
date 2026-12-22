@@ -27,7 +27,7 @@ const STEPS = [
 
 export const HowItWorks: React.FC = () => {
   return (
-    <section id="comment-ca-marche" className="relative py-24 bg-ink-950 text-bone border-b border-white/10">
+    <section id="comment-ca-marche" className="relative py-14 sm:py-24 bg-ink-950 text-bone border-b border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <SectionHeading
           index="04"

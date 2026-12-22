@@ -28,7 +28,7 @@ export const CustomerReviews: React.FC<CustomerReviewsProps> = ({ data, onLeaveR
   const [first, ...others] = items;
 
   return (
-    <section className="relative py-24 bg-ink-950 text-bone border-b border-white/10 overflow-hidden">
+    <section className="relative py-14 sm:py-24 bg-ink-950 text-bone border-b border-white/10 overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/50 mb-10">
           <span className="font-mono text-ember-500">05</span>

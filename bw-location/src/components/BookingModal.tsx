@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useBackToClose } from '../utils/useBackToClose';
 import { 
   Car, 
   BookingOptions, 
@@ -169,6 +170,16 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
     }
   };
 
+  // Chaque étape s'ouvre en haut ; sur une erreur, on montre le premier champ à corriger
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 });
+  }, [step]);
+  useEffect(() => {
+    if (Object.keys(errors).length > 0) bodyRef.current?.querySelector('.border-rose-500')?.scrollIntoView({ block: 'center' });
+  }, [errors]);
+  useBackToClose(true, () => (step > 1 ? setStep((step - 1) as typeof step) : onClose()));
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -204,14 +215,14 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
 
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto m-overlay">
+      <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6 m-panel">
         
         {/* Header */}
-        <div className="bg-petrol-950 text-white p-5 sm:p-6 relative">
+        <div className="bg-petrol-950 text-white p-4 sm:p-6 relative">
           <button
             onClick={onClose}
-            className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+            className="absolute top-3 right-3 sm:top-5 sm:right-5 m-close w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -223,36 +234,36 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
             <span className="text-sand-400 text-xs">• Étape {step} sur 4</span>
           </div>
 
-          <h2 className="text-xl sm:text-2xl font-serif font-bold text-sand-50">
+          <h2 className="pr-12 sm:pr-0 text-xl sm:text-2xl font-serif font-bold text-sand-50">
             Réservation : {car.name}
           </h2>
-          <p className="text-sand-300 text-xs mt-0.5">
+          <p className="hidden sm:block text-sand-300 text-xs mt-0.5">
             Bloquez votre tarif et votre véhicule en toute sérénité.
           </p>
 
           {/* Stepper Progress Bar */}
-          <div className="grid grid-cols-4 gap-2 mt-4 pt-3 border-t border-petrol-800 text-[11px] font-medium text-sand-300">
+          <div className="grid grid-cols-4 gap-2 mt-3 sm:mt-4 pt-3 border-t border-petrol-800 text-[11px] font-medium text-sand-300">
             <div className={`flex items-center gap-1.5 ${step >= 1 ? 'text-terracotta-400 font-bold' : 'opacity-40'}`}>
               <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${step >= 1 ? 'bg-terracotta-500 text-white' : 'bg-petrol-800 text-sand-400'}`}>1</span>
-              <span className="hidden sm:inline">Trajet</span>
+              <span className={step === 1 ? '' : 'hidden sm:inline'}>Trajet</span>
             </div>
             <div className={`flex items-center gap-1.5 ${step >= 2 ? 'text-terracotta-400 font-bold' : 'opacity-40'}`}>
               <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${step >= 2 ? 'bg-terracotta-500 text-white' : 'bg-petrol-800 text-sand-400'}`}>2</span>
-              <span className="hidden sm:inline">Options</span>
+              <span className={step === 2 ? '' : 'hidden sm:inline'}>Options</span>
             </div>
             <div className={`flex items-center gap-1.5 ${step >= 3 ? 'text-terracotta-400 font-bold' : 'opacity-40'}`}>
               <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${step >= 3 ? 'bg-terracotta-500 text-white' : 'bg-petrol-800 text-sand-400'}`}>3</span>
-              <span className="hidden sm:inline">Conducteur</span>
+              <span className={step === 3 ? '' : 'hidden sm:inline'}>Conducteur</span>
             </div>
             <div className={`flex items-center gap-1.5 ${step >= 4 ? 'text-terracotta-400 font-bold' : 'opacity-40'}`}>
               <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${step >= 4 ? 'bg-terracotta-500 text-white' : 'bg-petrol-800 text-sand-400'}`}>4</span>
-              <span className="hidden sm:inline">Validation</span>
+              <span className={step === 4 ? '' : 'hidden sm:inline'}>Validation</span>
             </div>
           </div>
         </div>
 
         {/* Body content based on step */}
-        <div className="p-5 sm:p-7 max-h-[62vh] overflow-y-auto">
+        <div ref={bodyRef} className="p-4 sm:p-7 max-h-[62vh] overflow-y-auto m-body m-read">
           
           {/* STEP 1: Trajet & Durée */}
           {step === 1 && (
@@ -619,7 +630,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
         )}
 
         {/* Modal Stepper Navigation Controls */}
-        <div className="p-4 sm:p-6 bg-sand-50 border-t border-sand-200 flex items-center justify-between">
+        <div className="p-4 sm:p-6 bg-sand-50 border-t border-sand-200 flex items-center justify-between gap-2 m-foot">
           {step > 1 ? (
             <button
               onClick={() => setStep((step - 1) as any)}

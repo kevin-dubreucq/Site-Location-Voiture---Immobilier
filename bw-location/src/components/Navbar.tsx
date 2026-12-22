@@ -112,7 +112,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center gap-2 sm:hidden">
           <button
             onClick={onOpenManageBooking}
-            className="relative w-10 h-10 rounded-md border border-white/10 text-white/80 flex items-center justify-center"
+            className="relative w-11 h-11 rounded-md border border-white/10 text-white/80 flex items-center justify-center"
             aria-label="Mes réservations"
           >
             <FileCheck className="w-4 h-4" />
@@ -124,7 +124,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="w-10 h-10 rounded-md border border-white/10 text-white flex items-center justify-center cursor-pointer"
+            className="w-11 h-11 rounded-md border border-white/10 text-white flex items-center justify-center cursor-pointer"
             aria-label="Menu"
             aria-expanded={mobileMenuOpen}
           >
@@ -142,7 +142,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </nav>
 
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-white/10 px-4 pt-2 pb-6 animate-slideUp">
+        <div className="lg:hidden border-t border-white/10 px-4 pt-2 pb-6 max-h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain animate-slideUp">
           {LINKS.map((l, i) => (
             <button
               key={l.id}

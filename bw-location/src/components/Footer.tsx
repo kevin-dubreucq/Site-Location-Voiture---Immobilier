@@ -15,7 +15,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateToSection, onOpenManag
     <footer className="relative bg-ink-950 text-bone overflow-hidden">
       {/* Appel à l'action final */}
       <div className="border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
           <h2 className="font-display text-5xl sm:text-7xl text-white">
             Le moteur
             <br />
@@ -44,7 +44,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateToSection, onOpenManag
             </div>
           </div>
 
-          <div className="lg:col-span-2 space-y-2.5">
+          <div className="lg:col-span-2 sm:space-y-2.5">
             <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35 mb-4">Navigation</div>
             {[
               ['flotte', 'Catalogue'],
@@ -55,14 +55,14 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateToSection, onOpenManag
               ['proposer', 'Louer mon véhicule'],
             ].map(([id, label]) => (
               <div key={id}>
-                <button onClick={() => onNavigateToSection(id)} className={link}>{label}</button>
+                <button onClick={() => onNavigateToSection(id)} className={`${link} max-sm:min-h-10`}>{label}</button>
               </div>
             ))}
           </div>
 
-          <div className="lg:col-span-2 space-y-2.5">
+          <div className="lg:col-span-2 sm:space-y-2.5">
             <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35 mb-4">Espace client</div>
-            <button onClick={onOpenManageBooking} className="flex items-center gap-1.5 text-ember-400 hover:text-ember-300 font-semibold cursor-pointer">
+            <button onClick={onOpenManageBooking} className="max-sm:min-h-10 flex items-center gap-1.5 text-ember-400 hover:text-ember-300 font-semibold cursor-pointer">
               <FileCheck className="w-3.5 h-3.5" />
               Mes réservations
             </button>
@@ -72,7 +72,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateToSection, onOpenManag
           <div className="col-span-2 lg:col-span-3 space-y-2.5">
             <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35 mb-4">Contact</div>
             {CONTACTS.map((c) => (
-              <a key={c.phone} href={`tel:${c.phone.replace(/[^0-9]/g, '')}`} className="flex items-start gap-2 text-white/55 hover:text-white">
+              <a key={c.phone} href={`tel:${c.phone.replace(/[^0-9]/g, '')}`} className="max-sm:py-1.5 flex items-start gap-2 text-white/55 hover:text-white">
                 <Phone className="w-3.5 h-3.5 text-ember-500 mt-0.5" />
                 <span>
                   <span className="font-mono text-white/80">{c.phone}</span> · {c.name}
@@ -86,7 +86,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateToSection, onOpenManag
 
         <div className="pt-8 border-t border-white/10 text-[12px] text-white/35 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div>© 2026 B&W · Los Santos. Site de jeu de rôle.</div>
-          <div className="flex items-center gap-5">
+          <div className="flex max-sm:flex-wrap max-sm:justify-center items-center gap-x-5 max-sm:*:py-2.5">
             <a href="#hero" className="hover:text-white/70">Conditions de réservation</a>
             <a href="#hero" className="hover:text-white/70">Données personnelles</a>
             <a href="#hero" className="hover:text-white/70">Mentions légales</a>

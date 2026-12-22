@@ -125,11 +125,11 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
   };
 
   const selectCls =
-    'w-full h-11 px-3 rounded-md border border-white/10 bg-ink-950 text-[13px] font-medium text-white focus:outline-hidden focus:border-ember-500 cursor-pointer';
+    'w-full min-w-0 h-11 px-3 max-sm:px-2 rounded-md border border-white/10 bg-ink-950 text-[13px] font-medium text-white focus:outline-hidden focus:border-ember-500 cursor-pointer';
   const DEFAULT_TUNING = { engineLevel: 3, transmissionLevel: 3, brakesLevel: 3, suspensionLevel: 3 };
 
   return (
-    <section id="flotte" className="relative py-24 bg-ink-900 text-bone border-b border-white/10">
+    <section id="flotte" className="relative py-14 sm:py-24 bg-ink-900 text-bone border-b border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <SectionHeading
           index="—"
@@ -180,9 +180,9 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
         </div>
 
         {/* Filtres */}
-        <div className="rounded-lg border border-white/10 bg-ink-850 p-3 mb-10">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
-            <div className="relative lg:col-span-2">
+        <div className="rounded-lg border border-white/10 bg-ink-850 p-3 mb-6 sm:mb-10">
+          <div className="grid grid-cols-2 lg:grid-cols-6 gap-2">
+            <div className="relative max-sm:col-span-2 lg:col-span-2">
               <Search className="w-4 h-4 text-white/35 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -238,7 +238,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
                 aria-label="Budget maximum par jour"
               />
             </div>
-            <button onClick={resetFilters} className="flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer">
+            <button onClick={resetFilters} className="max-sm:min-h-11 flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer">
               <RotateCcw className="w-3.5 h-3.5" />
               Réinitialiser
             </button>
@@ -335,7 +335,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
                       )}
                     </div>
 
-                    <p className="text-[13px] text-white/55 line-clamp-2 leading-relaxed mb-4 min-h-[2.6em]">{car.highlightText}</p>
+                    <p className="text-[13px] text-white/55 line-clamp-2 leading-relaxed mb-4 sm:min-h-[2.6em] max-sm:empty:hidden">{car.highlightText}</p>
 
                     {/* Préparation LS Customs */}
                     <div className="grid grid-cols-4 gap-px rounded-md overflow-hidden bg-white/10 mb-4">
@@ -386,9 +386,9 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
                             Indisponible pour le moment
                           </span>
                         )}
-                        <div className="flex items-baseline gap-2">
-                          <span className="font-mono text-2xl text-white">{car.pricePerDay} €</span>
-                          <span className="text-[11px] text-white/40">/ jour</span>
+                        <div className="flex max-sm:flex-wrap items-baseline gap-x-2">
+                          <span className="font-mono text-2xl text-white whitespace-nowrap">{car.pricePerDay} €</span>
+                          <span className="text-[11px] text-white/40 whitespace-nowrap">/ jour</span>
                           {car.originalPrice && (
                             <span className="font-mono text-[12px] text-white/35 line-through">{car.originalPrice} €</span>
                           )}
@@ -401,7 +401,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
                           title={isCompared ? 'Retirer du comparateur' : 'Ajouter au comparateur'}
                           aria-label={isCompared ? 'Retirer du comparateur' : 'Ajouter au comparateur'}
                           aria-pressed={isCompared}
-                          className={`w-10 h-10 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
+                          className={`w-11 h-11 sm:w-10 sm:h-10 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
                             isCompared ? 'border-ember-500 bg-ember-500/15 text-ember-400' : 'border-white/10 text-white/55 hover:text-white hover:border-white/30'
                           }`}
                         >
@@ -410,7 +410,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
                         <button
                           onClick={() => onSelectCarToBook(car)}
                           disabled={!car.available}
-                          className="h-10 px-4 rounded-md bg-ember-500 hover:bg-ember-400 disabled:bg-white/10 disabled:text-white/35 disabled:cursor-not-allowed text-ink-950 text-[13px] font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
+                          className="h-11 sm:h-10 px-4 rounded-md bg-ember-500 hover:bg-ember-400 disabled:bg-white/10 disabled:text-white/35 disabled:cursor-not-allowed text-ink-950 text-[13px] font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
                         >
                           Réserver
                           <ArrowRight className="w-3.5 h-3.5" />
@@ -424,6 +424,19 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
           </div>
         )}
       </div>
+
+      {/* Téléphone : le comparateur reste à portée de pouce pendant qu'on parcourt la liste */}
+      {comparedCarIds.length > 0 && (
+        <div className="sm:hidden sticky bottom-0 z-30 mt-6 px-4 py-3 bg-ink-950/95 backdrop-blur-xl border-t border-white/10">
+          <button
+            onClick={onOpenCompareModal}
+            className="w-full h-12 rounded-md bg-white text-ink-950 text-[15px] font-bold flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Scale className="w-4 h-4" />
+            Comparer ({comparedCarIds.length}/3)
+          </button>
+        </div>
+      )}
     </section>
   );
 };

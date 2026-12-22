@@ -37,7 +37,7 @@ export const Hero: React.FC<HeroProps> = ({ categories, onSearch, onExploreClick
       <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-transparent to-transparent pointer-events-none" />
       <div className="absolute top-0 left-0 right-0 h-px hairline-gold" />
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 md:pt-12 pb-14">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 md:pt-12 pb-10 sm:pb-14">
         <div className="max-w-4xl">
           <div className="inline-flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/55 mb-5">
             <span className="w-8 h-px bg-ember-500" />
@@ -57,18 +57,19 @@ export const Hero: React.FC<HeroProps> = ({ categories, onSearch, onExploreClick
         {/* Module de réservation */}
         <div className="mt-7 rounded-lg border border-white/10 bg-ink-900/90 backdrop-blur-xl shadow-2xl shadow-black/50">
           <div className="flex border-b border-white/10 text-[13px] font-semibold">
-            <span className="relative flex items-center gap-2 px-5 py-4 text-white">
+            <span className="relative flex items-center gap-2 px-4 sm:px-5 py-4 text-white max-sm:flex-1 max-sm:justify-center">
               <CalendarCheck className="w-4 h-4 text-ember-500" />
-              Réserver un véhicule
+              <span>Réserver<span className="hidden sm:inline"> un véhicule</span></span>
               <span className="absolute left-4 right-4 -bottom-px h-0.5 bg-ember-500" />
             </span>
             <button
               type="button"
               onClick={onExploreClick}
-              className="flex items-center gap-2 px-5 py-4 text-white/50 hover:text-white transition-colors cursor-pointer"
+              className="flex items-center gap-2 px-4 sm:px-5 py-4 max-sm:flex-1 max-sm:justify-center text-white/50 hover:text-white transition-colors cursor-pointer"
             >
               <LayoutGrid className="w-4 h-4" />
-              Parcourir le catalogue
+              <span className="hidden sm:inline">Parcourir le catalogue</span>
+              <span className="sm:hidden">Catalogue</span>
             </button>
           </div>
           <div className="p-3 sm:p-4">
@@ -77,14 +78,14 @@ export const Hero: React.FC<HeroProps> = ({ categories, onSearch, onExploreClick
         </div>
 
         {/* Chiffres clés */}
-        <dl className="mt-10 grid grid-cols-2 md:grid-cols-4 border-y border-white/10 divide-x divide-white/10">
+        <dl className="mt-8 sm:mt-10 grid grid-cols-2 md:grid-cols-4 border-y border-white/10 divide-x divide-white/10">
           {[
             { v: String(availableCount || cars.length || '—'), l: 'Véhicules prêts' },
             { v: minPrice !== null ? `${minPrice} €` : '—', l: 'À partir de / jour' },
             { v: String(new Set(cars.map((c) => c.brand).filter(Boolean)).size || '—'), l: 'Marques en flotte' },
             { v: 'H-2', l: 'Annulation gratuite' },
           ].map((s) => (
-            <div key={s.l} className="py-5 px-5">
+            <div key={s.l} className="py-4 sm:py-5 px-4 sm:px-5">
               <dt className="text-[10px] uppercase tracking-[0.18em] text-white/40">{s.l}</dt>
               <dd className="font-mono text-2xl sm:text-3xl text-white mt-1">{s.v}</dd>
             </div>

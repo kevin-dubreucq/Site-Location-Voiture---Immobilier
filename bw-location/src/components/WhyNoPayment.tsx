@@ -19,7 +19,7 @@ const BW = [
 
 export const WhyNoPayment: React.FC = () => {
   return (
-    <section id="sans-prepaiement" className="relative py-24 bg-bone text-ink-950">
+    <section id="sans-prepaiement" className="relative py-14 sm:py-24 bg-bone text-ink-950">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <SectionHeading
           light

@@ -22,7 +22,7 @@ const STATUS: Record<ExternalListing['status'], { label: string; cls: string }> 
 };
 const ORDER: ExternalListing['status'][] = ['en_attente', 'validée', 'retirée', 'refusée'];
 
-const btn = 'px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-60';
+const btn = 'max-sm:min-h-11 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-60';
 const plain = `${btn} border border-sand-300 text-stone-700 hover:bg-sand-50`;
 const primary = `${btn} bg-emerald-700 hover:bg-emerald-800 text-white`;
 const danger = `${btn} border border-rose-300 text-rose-700 hover:bg-rose-50`;

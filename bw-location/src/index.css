@@ -218,3 +218,139 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
+
+/*
+ * Téléphones (moins de 640 px). Au-dessus, rien ne change.
+ * m-overlay / m-panel / m-body / m-foot : les fenêtres passent en plein écran, seul le contenu défile.
+ * m-read : petits textes remontés à une taille lisible.  m-cards : tableau affiché en fiches.
+ */
+@media screen and (max-width: 639px) {
+  /* Sous 16 px, l'iPhone zoome tout seul quand on touche un champ */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .dark-inputs input,
+  .dark-inputs select {
+    min-height: 36px;
+  }
+
+  body:has(.fixed.inset-0) {
+    overflow: hidden;
+  }
+
+  .m-overlay {
+    padding: 0;
+    align-items: stretch;
+    overflow: hidden;
+  }
+  .m-panel {
+    display: flex;
+    flex-direction: column;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .m-body {
+    flex: 1 1 0%;
+    min-height: 0;
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .m-foot {
+    flex-shrink: 0;
+    padding: 12px 16px;
+  }
+  .m-foot button {
+    min-height: 46px;
+    justify-content: center;
+    font-size: 14px;
+  }
+  .m-close {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+  }
+
+  .m-read .text-xs {
+    font-size: 13px;
+  }
+  .m-read .text-\[9px\],
+  .m-read .text-\[10px\],
+  .m-read .text-\[11px\] {
+    font-size: 12px;
+  }
+
+  .m-cards,
+  .m-cards tbody {
+    display: block;
+  }
+  .m-cards thead {
+    display: none;
+  }
+  .m-cards tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 12px;
+    padding: 16px;
+  }
+  .m-cards td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .m-cards td.m-full {
+    grid-column: 1 / -1;
+  }
+  .m-cards td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 12px;
+    color: #78716c;
+  }
+  .m-cards button {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    align-items: center;
+  }
+  .m-cards td.m-actions > div {
+    justify-content: flex-start;
+  }
+  .m-cards td.m-actions button {
+    display: flex;
+    padding-inline: 8px;
+    white-space: nowrap;
+    flex: 1;
+  }
+}
+
+/* Téléphone à l'horizontale : trop peu de hauteur pour un en-tête et un pied fixes, la fenêtre défile en entier */
+@media screen and (min-width: 640px) and (max-height: 500px) and (pointer: coarse) {
+  body:has(.fixed.inset-0) {
+    overflow: hidden;
+  }
+  .m-overlay {
+    align-items: flex-start;
+    padding: 8px;
+    overflow-y: auto;
+  }
+  .m-panel {
+    margin: 0 auto;
+    max-height: none;
+  }
+  .m-body {
+    max-height: none;
+    overflow: visible;
+  }
+}

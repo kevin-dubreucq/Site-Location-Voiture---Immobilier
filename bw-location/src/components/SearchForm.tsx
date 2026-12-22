@@ -164,7 +164,7 @@ export const SearchForm: React.FC<SearchFormProps> = ({ categories, initial, onS
           Durée : <span className="font-mono text-white/80">{days} jour{days > 1 ? 's' : ''}</span> · lieu de retrait à définir lors de l’appel avec notre équipe
         </span>
         {onBrowseCatalog && (
-          <button type="button" onClick={onBrowseCatalog} className="flex items-center gap-1.5 text-ember-400 hover:text-ember-300 font-semibold cursor-pointer">
+          <button type="button" onClick={onBrowseCatalog} className="max-sm:min-h-11 flex items-center gap-1.5 text-ember-400 hover:text-ember-300 font-semibold cursor-pointer">
             <LayoutGrid className="w-3.5 h-3.5" />
             Voir tout le catalogue sans dates
           </button>

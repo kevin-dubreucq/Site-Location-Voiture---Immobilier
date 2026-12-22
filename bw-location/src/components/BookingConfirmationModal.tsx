@@ -1,3 +1,4 @@
+import { useBackToClose } from '../utils/useBackToClose';
 import React, { useEffect } from 'react';
 import { selectedOptionLabels } from '../data/rentalOptions';
 import { bookingDurationLabel } from '../utils/pricing';
@@ -32,6 +33,8 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
   onClose,
   onCopySuccess
 }) => {
+  useBackToClose(booking !== null, onClose);
+
   useEffect(() => {
     if (booking) {
       // Launch celebratory confetti!
@@ -61,19 +64,19 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto m-overlay">
+      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6 m-panel">
         
         {/* Modal Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 z-10 w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 flex items-center justify-center transition-colors cursor-pointer"
+          className="absolute top-4 right-4 z-10 m-close w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 flex items-center justify-center transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
 
         {/* Printable Area Wrapper */}
-        <div id="printable-voucher" className="p-6 sm:p-8 space-y-6">
+        <div id="printable-voucher" className="p-4 sm:p-8 space-y-4 sm:space-y-6 m-body m-read">
           
           {/* Header Brand & Voucher Status */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-sand-200">
@@ -231,8 +234,8 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
         </div>
 
         {/* Modal Action Buttons */}
-        <div className="p-4 sm:p-6 bg-sand-50 border-t border-sand-200 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+        <div className="p-4 sm:p-6 bg-sand-50 border-t border-sand-200 flex flex-wrap items-center justify-between gap-2 sm:gap-3 m-foot">
+          <div className="flex items-center gap-2 max-sm:w-full max-sm:*:flex-1">
             <button
               onClick={handleCopyCode}
               className="px-3.5 py-2 rounded-xl border border-sand-300 bg-white hover:bg-sand-100 text-stone-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
@@ -252,7 +255,7 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
 
           <button
             onClick={onClose}
-            className="px-6 py-2.5 rounded-xl bg-petrol-900 hover:bg-petrol-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+            className="max-sm:w-full px-6 py-2.5 rounded-xl bg-petrol-900 hover:bg-petrol-800 text-white text-xs font-semibold transition-colors cursor-pointer"
           >
             Fermer et conserver le bon
           </button>

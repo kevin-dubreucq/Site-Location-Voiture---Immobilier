@@ -18,7 +18,7 @@ export const ListVehiclePage: React.FC<ListVehiclePageProps> = ({ categories, co
 
   if (sentId) {
     return (
-      <section className="py-24 bg-ink-900 text-bone min-h-[70vh]">
+      <section className="py-14 sm:py-24 bg-ink-900 text-bone min-h-[70vh]">
         <div className="max-w-2xl mx-auto px-4 sm:px-6" role="status">
           <CheckCircle2 className="w-10 h-10 text-emerald-400 mb-6" />
           <h1 className="font-display text-4xl sm:text-5xl text-white">Demande envoyée</h1>
@@ -40,11 +40,11 @@ export const ListVehiclePage: React.FC<ListVehiclePageProps> = ({ categories, co
   }
 
   return (
-    <section className="py-16 sm:py-20 bg-ink-900 text-bone">
+    <section className="py-10 sm:py-20 bg-ink-900 text-bone">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
         <div className="lg:col-span-5">
           <div className="lg:sticky lg:top-28">
-            <h1 className="font-display text-4xl sm:text-5xl text-white">
+            <h1 className="font-display text-[32px] sm:text-5xl text-white">
               Louez votre véhicule <span className="text-outline">avec B&W</span>
             </h1>
             <p className="mt-5 text-white/65 leading-relaxed">
@@ -54,8 +54,8 @@ export const ListVehiclePage: React.FC<ListVehiclePageProps> = ({ categories, co
             <h2 className="mt-10 mb-3 font-serif font-bold text-lg text-white">Qui touche quoi</h2>
             <div className="flex rounded-lg overflow-hidden">
               {SHARE_PARTS.map((p) => (
-                <div key={p.key} style={{ width: `${p.percent}%` }} className={`p-3 sm:p-4 ${BAR[p.key]}`}>
-                  <div className="font-display text-2xl sm:text-3xl">{p.percent}%</div>
+                <div key={p.key} style={{ width: `${p.percent}%` }} className={`p-2 sm:p-4 ${BAR[p.key]}`}>
+                  <div className="font-display text-lg sm:text-3xl">{p.percent}%</div>
                   <div className="mt-1 text-[11px] sm:text-xs leading-tight">{p.label}</div>
                 </div>
               ))}

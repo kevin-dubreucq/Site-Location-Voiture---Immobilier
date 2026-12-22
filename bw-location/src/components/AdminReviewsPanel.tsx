@@ -69,14 +69,14 @@ export const AdminReviewsPanel: React.FC<AdminReviewsPanelProps> = ({ onChanged,
           <div className="flex gap-2 shrink-0">
             <button
               onClick={() => run(() => api.adminSetReviewHidden(r.id, !r.hidden))}
-              className="px-3 py-2 rounded-xl border border-sand-300 text-stone-700 hover:bg-sand-50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="max-sm:min-h-11 max-sm:flex-1 max-sm:justify-center px-3 py-2 rounded-xl border border-sand-300 text-stone-700 hover:bg-sand-50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               {r.hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
               {r.hidden ? 'Afficher' : 'Masquer'}
             </button>
             <button
               onClick={() => handleDelete(r)}
-              className="px-3 py-2 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="max-sm:min-h-11 max-sm:flex-1 max-sm:justify-center px-3 py-2 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               Supprimer

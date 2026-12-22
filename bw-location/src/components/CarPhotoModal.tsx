@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import { useBackToClose } from '../utils/useBackToClose';
 import * as api from '../api';
 import { Car } from '../types';
 import { PhotoField } from './PhotoField';
@@ -12,6 +13,7 @@ interface CarPhotoModalProps {
 
 /** Change la photo d'un véhicule de la flotte, même quand le catalogue vient de Google Sheets. */
 export const CarPhotoModal: React.FC<CarPhotoModalProps> = ({ car, onClose, onSaved }) => {
+  useBackToClose(true, onClose);
   const [url, setUrl] = useState(car.image);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);

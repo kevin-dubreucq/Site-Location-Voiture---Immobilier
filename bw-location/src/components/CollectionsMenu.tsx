@@ -125,7 +125,7 @@ export const CollectionsMenu: React.FC<CollectionsMenuProps> = ({
   };
 
   return (
-    <section id="collections" className="relative py-24 bg-ink-950 text-bone border-b border-white/10">
+    <section id="collections" className="relative py-14 sm:py-24 bg-ink-950 text-bone border-b border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <SectionHeading
           index="01"
@@ -147,7 +147,7 @@ export const CollectionsMenu: React.FC<CollectionsMenuProps> = ({
           }
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+        <div className="max-sm:-mx-4 max-sm:px-4 max-sm:scroll-px-4 max-sm:flex max-sm:overflow-x-auto max-sm:snap-x max-sm:snap-mandatory no-scrollbar sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           {availableCollections.map((colName, i) => {
             const inCollection = cars.filter((c) => c.collection === colName);
             const count = inCollection.length;
@@ -161,7 +161,7 @@ export const CollectionsMenu: React.FC<CollectionsMenuProps> = ({
                 key={colName}
                 onClick={() => handleSelect(colName)}
                 aria-pressed={isActive}
-                className={`group relative text-left rounded-lg overflow-hidden border transition-colors cursor-pointer min-h-[220px] sm:min-h-[280px] flex flex-col justify-end ${
+                className={`group relative max-sm:w-[76%] max-sm:shrink-0 max-sm:snap-start text-left rounded-lg overflow-hidden border transition-colors cursor-pointer min-h-[220px] sm:min-h-[280px] flex flex-col justify-end ${
                   isActive ? 'border-ember-500 ring-1 ring-ember-500/50' : 'border-white/10 hover:border-white/30'
                 }`}
               >

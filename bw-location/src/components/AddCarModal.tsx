@@ -1,3 +1,4 @@
+import { useBackToClose } from '../utils/useBackToClose';
 import React, { useState, useEffect } from 'react';
 import { Car, CarCategory, FuelType, DEFAULT_COLLECTIONS, DEFAULT_CATEGORIES } from '../types';
 import { DEPOSIT_AMOUNT } from '../data/deposit';
@@ -78,6 +79,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
 }) => {
   const isEditing = Boolean(carToEdit);
 
+  useBackToClose(isOpen, onClose);
   const [brand, setBrand] = useState('Grotti');
   const [model, setModel] = useState('Itali RSX V8 Bi-Turbo Hybrid');
   const [name, setName] = useState('Grotti Itali RSX');
@@ -227,11 +229,11 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto m-overlay">
+      <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6 m-panel">
         
         {/* Header */}
-        <div className="bg-petrol-950 text-white p-5 sm:p-6 flex items-center justify-between">
+        <div className="bg-petrol-950 text-white p-4 sm:p-6 gap-3 flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-terracotta-500 text-white">
@@ -242,7 +244,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
             <h2 className="text-xl sm:text-2xl font-serif font-bold text-sand-50">
               {isEditing ? `Modifier : ${carToEdit?.name}` : 'Ajouter un nouveau véhicule à la flotte'}
             </h2>
-            <p className="text-sand-300 text-xs mt-0.5">
+            <p className="hidden sm:block text-sand-300 text-xs mt-0.5">
               {isEditing
                 ? 'Modifiez librement toutes les informations, la catégorie, la collection, les tarifs et le tuning.'
                 : 'Le véhicule sera immédiatement visible et réservable sur le site B & W.'}
@@ -251,14 +253,14 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
 
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+            className="m-close w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Form Container */}
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 max-h-[75vh] overflow-y-auto space-y-6">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 max-h-[75vh] overflow-y-auto space-y-6 m-body m-read">
           
           {/* Main Info */}
           <div>
@@ -701,7 +703,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
           </div>
 
           {/* Actions */}
-          <div className="border-t border-sand-200 pt-4 flex items-center justify-between">
+          <div className="border-t border-sand-200 pt-4 flex items-center justify-between gap-2 max-sm:*:min-h-12">
             <button
               type="button"
               onClick={onClose}

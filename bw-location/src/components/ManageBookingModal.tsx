@@ -1,3 +1,4 @@
+import { useBackToClose } from '../utils/useBackToClose';
 import React, { useState } from 'react';
 import { Booking, ReviewInput, BOOKING_STATUS_LABELS } from '../types';
 import { ReviewForm } from './ReviewForm';
@@ -34,6 +35,7 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
   onViewVoucher,
   onSubmitReview
 }) => {
+  useBackToClose(true, onClose);
   const [searchRef, setSearchRef] = useState('');
   const [searchEmail, setSearchEmail] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -79,14 +81,14 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
 
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto m-overlay">
+      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6 m-panel">
         
         {/* Header */}
-        <div className="bg-petrol-950 text-white p-5 sm:p-6 relative">
+        <div className="bg-petrol-950 text-white p-4 sm:p-6 relative">
           <button
             onClick={onClose}
-            className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+            className="absolute top-3 right-3 sm:top-5 sm:right-5 m-close w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -97,7 +99,7 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
               Espace Réservation Client
             </span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-serif font-bold text-sand-50">
+          <h2 className="pr-10 sm:pr-0 text-xl sm:text-2xl font-serif font-bold text-sand-50">
             Retrouver ou gérer votre dossier
           </h2>
           <p className="text-sand-300 text-xs mt-0.5">
@@ -105,15 +107,15 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
           </p>
 
           {/* Quick Search Bar */}
-          <form onSubmit={handleSearch} className="mt-4 flex gap-2">
-            <div className="relative flex-1">
+          <form onSubmit={handleSearch} className="mt-4 flex flex-col sm:flex-row gap-2">
+            <div className="relative sm:flex-1">
               <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Ex : BW-2026-K7Q2MX"
                 value={searchRef}
                 onChange={(e) => setSearchRef(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 rounded-xl bg-petrol-900 border border-petrol-700 text-sand-100 text-xs focus:outline-hidden focus:border-terracotta-400"
+                className="w-full max-sm:h-11 pl-9 pr-3 py-2 rounded-xl bg-petrol-900 border border-petrol-700 text-sand-100 text-xs focus:outline-hidden focus:border-terracotta-400"
               />
             </div>
             <input
@@ -121,11 +123,11 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
               placeholder="Email du conducteur"
               value={searchEmail}
               onChange={(e) => setSearchEmail(e.target.value)}
-              className="flex-1 px-3 py-2 rounded-xl bg-petrol-900 border border-petrol-700 text-sand-100 text-xs focus:outline-hidden focus:border-terracotta-400"
+              className="sm:flex-1 max-sm:h-11 px-3 py-2 rounded-xl bg-petrol-900 border border-petrol-700 text-sand-100 text-xs focus:outline-hidden focus:border-terracotta-400"
             />
             <button
               type="submit"
-              className="px-4 py-2 bg-terracotta-600 hover:bg-terracotta-500 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              className="max-sm:h-11 max-sm:text-sm px-4 py-2 bg-terracotta-600 hover:bg-terracotta-500 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer"
               disabled={isSearching}
             >
               {isSearching ? 'Recherche…' : 'Rechercher'}
@@ -134,7 +136,7 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 sm:p-6 max-h-[60vh] overflow-y-auto space-y-4">
+        <div className="p-4 sm:p-6 max-h-[60vh] overflow-y-auto space-y-4 m-body m-read">
           
           {actionError && (
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800">
@@ -171,7 +173,7 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
                       <button
                         key={b.id}
                         onClick={() => setSelectedBooking(b)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                        className={`max-sm:min-h-10 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                           selectedBooking?.id === b.id
                             ? 'bg-petrol-900 text-white'
                             : 'bg-sand-100 text-stone-700 hover:bg-sand-200'
@@ -270,7 +272,7 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
                         onClose();
                         onViewVoucher(selectedBooking);
                       }}
-                      className="px-3.5 py-2 rounded-xl bg-petrol-900 text-white text-xs font-semibold hover:bg-petrol-800 transition-colors flex items-center gap-1.5 cursor-pointer"
+                      className="max-sm:w-full max-sm:min-h-11 max-sm:justify-center px-3.5 py-2 rounded-xl bg-petrol-900 text-white text-xs font-semibold hover:bg-petrol-800 transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <Printer className="w-3.5 h-3.5 text-terracotta-400" />
                       <span>Voir & Imprimer le Bon de retrait</span>
@@ -279,7 +281,7 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
                     {(selectedBooking.status === 'confirmée' || selectedBooking.status === 'en_attente') && (
                       <button
                         onClick={() => handleCancel(selectedBooking)}
-                        className="px-3.5 py-2 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                        className="max-sm:w-full max-sm:min-h-11 max-sm:justify-center px-3.5 py-2 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                       >
                         <XCircle className="w-3.5 h-3.5" />
                         <span>Annuler sans frais</span>

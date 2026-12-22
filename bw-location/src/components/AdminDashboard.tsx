@@ -1,3 +1,4 @@
+import { useBackToClose } from '../utils/useBackToClose';
 import { locationLabel } from '../data/agencies';
 import { bookingDurationLabel } from '../utils/pricing';
 import React, { useEffect, useState } from 'react';
@@ -139,6 +140,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const formatTime = (iso: string | null) =>
     iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : 'jamais';
 
+  useBackToClose(true, onClose);
+
   // Category & Collection management state
   const [newCategoryName, setNewCategoryName] = useState('');
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
@@ -266,39 +269,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       
       {/* Admin Top Navigation Bar */}
       <header className="bg-petrol-950 text-white border-b border-petrol-800 sticky top-0 z-20 shadow-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between gap-3">
           
           {/* Brand & Admin Badge */}
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-terracotta-500 flex items-center justify-center text-white font-bold font-serif shadow-sm">
+            <div className="w-10 h-10 max-sm:hidden rounded-xl bg-terracotta-500 flex items-center justify-center text-white font-bold font-serif shadow-sm">
               BW
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-serif font-bold text-lg text-sand-50">B & W Backoffice</span>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                <span className="font-serif font-bold text-lg whitespace-nowrap text-sand-50">B & W Backoffice</span>
+                <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                   Mode Administrateur
                 </span>
               </div>
-              <p className="text-[11px] text-sand-400">
+              <p className="hidden sm:block text-[11px] text-sand-400">
                 Gestionnaire Flotte & Formulaires Réservations (admin@bw.com)
               </p>
             </div>
           </div>
 
           {/* Quick Actions */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
               onClick={onClose}
-              className="px-3.5 py-2 rounded-xl bg-petrol-800 hover:bg-petrol-700 text-sand-200 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="max-sm:h-11 whitespace-nowrap px-3.5 py-2 rounded-xl bg-petrol-800 hover:bg-petrol-700 text-sand-200 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Voir le site public</span>
+              <span><span className="hidden sm:inline">Voir le </span><span className="max-sm:capitalize">site</span><span className="hidden sm:inline"> public</span></span>
             </button>
 
             <button
               onClick={onLogout}
-              className="px-3.5 py-2 rounded-xl border border-petrol-700 hover:border-rose-400 text-sand-300 hover:text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              aria-label="Déconnexion"
+              className="max-sm:h-11 px-3.5 py-2 rounded-xl border border-petrol-700 hover:border-rose-400 text-sand-300 hover:text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
               title="Se déconnecter"
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -310,13 +314,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       </header>
 
       {/* Main Backoffice Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-1 space-y-6">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 w-full flex-1 space-y-4 sm:space-y-6 m-read">
         
         {/* KPI Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white p-5 rounded-2xl border border-sand-200 shadow-2xs">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">Flotte Totale</span>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+          <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-sand-200 shadow-2xs min-w-0">
+            <div className="flex items-start sm:items-center justify-between gap-2 mb-2">
+              <span className="text-xs font-semibold text-stone-500 sm:uppercase sm:tracking-wider">Flotte Totale</span>
               <CarIcon className="w-4 h-4 text-terracotta-600" />
             </div>
             <div className="text-2xl sm:text-3xl font-bold font-serif text-petrol-950">
@@ -327,9 +331,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </span>
           </div>
 
-          <div className="bg-white p-5 rounded-2xl border border-sand-200 shadow-2xs">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">Demandes en attente</span>
+          <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-sand-200 shadow-2xs min-w-0">
+            <div className="flex items-start sm:items-center justify-between gap-2 mb-2">
+              <span className="text-xs font-semibold text-stone-500 sm:uppercase sm:tracking-wider">Demandes en attente</span>
               <Clock className="w-4 h-4 text-amber-600" />
             </div>
             <div className="text-2xl sm:text-3xl font-bold font-serif text-petrol-950">
@@ -340,9 +344,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </span>
           </div>
 
-          <div className="bg-white p-5 rounded-2xl border border-sand-200 shadow-2xs">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">Réservations Actives</span>
+          <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-sand-200 shadow-2xs min-w-0">
+            <div className="flex items-start sm:items-center justify-between gap-2 mb-2">
+              <span className="text-xs font-semibold text-stone-500 sm:uppercase sm:tracking-wider">Réservations Actives</span>
               <FileCheck className="w-4 h-4 text-emerald-600" />
             </div>
             <div className="text-2xl sm:text-3xl font-bold font-serif text-petrol-950">
@@ -353,9 +357,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </span>
           </div>
 
-          <div className="bg-white p-5 rounded-2xl border border-sand-200 shadow-2xs">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-stone-500 uppercase tracking-wider">C.A. Prévisionnel In-Game</span>
+          <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-sand-200 shadow-2xs min-w-0">
+            <div className="flex items-start sm:items-center justify-between gap-2 mb-2">
+              <span className="text-xs font-semibold text-stone-500 sm:uppercase sm:tracking-wider">C.A. Prévisionnel In-Game</span>
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
             </div>
             <div className="text-2xl sm:text-3xl font-bold font-serif text-petrol-950">
@@ -369,7 +373,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
         {/* Tab navigation bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-sand-300 pb-3 gap-3">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex sm:flex-wrap items-center gap-2 sm:gap-3 max-sm:-mx-4 max-sm:px-4 max-sm:overflow-x-auto max-sm:*:shrink-0 max-sm:*:min-h-11 no-scrollbar">
             <button
               onClick={() => setActiveTab('fleet')}
               className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
@@ -460,7 +464,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <button
               onClick={handleSheetSync}
               disabled={sheetSyncing}
-              className="px-4 py-2 rounded-xl bg-terracotta-600 hover:bg-terracotta-700 disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+              className="max-sm:min-h-11 max-sm:justify-center px-4 py-2 rounded-xl bg-terracotta-600 hover:bg-terracotta-700 disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer"
             >
               <RefreshCw className={`w-4 h-4 ${sheetSyncing ? 'animate-spin' : ''}`} />
               <span>{sheetSyncing ? 'Synchronisation…' : 'Relire la feuille maintenant'}</span>
@@ -469,7 +473,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="flex items-center gap-2">
               <button
                 onClick={handleResetWithPrompt}
-                className="px-3 py-2 rounded-xl border border-sand-300 bg-white hover:bg-sand-50 text-stone-600 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                aria-label="Flotte par défaut"
+                className="max-sm:min-h-11 px-3 py-2 rounded-xl border border-sand-300 bg-white hover:bg-sand-50 text-stone-600 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Restaurer la liste d'origine"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -478,7 +483,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <button
                 onClick={onOpenAddCar}
-                className="px-4 py-2 rounded-xl bg-terracotta-600 hover:bg-terracotta-700 text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+                className="max-sm:min-h-11 max-sm:justify-center px-4 py-2 rounded-xl bg-terracotta-600 hover:bg-terracotta-700 text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Ajouter un véhicule</span>
@@ -540,7 +545,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   placeholder="Filtrer par nom, marque..."
                   value={searchCarQuery}
                   onChange={(e) => setSearchCarQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-sand-300 text-xs bg-sand-50/50 focus:outline-hidden"
+                  className="w-full max-sm:h-11 pl-9 pr-3 py-2 rounded-xl border border-sand-300 text-xs bg-sand-50/50 focus:outline-hidden"
                 />
               </div>
 
@@ -549,7 +554,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <select
                   value={brandFilter}
                   onChange={(e) => setBrandFilter(e.target.value)}
-                  className="w-full sm:w-auto py-2 px-3 rounded-xl border border-sand-300 text-xs bg-sand-50/50 font-semibold cursor-pointer"
+                  className="w-full min-w-0 max-sm:h-11 sm:w-auto py-2 px-3 rounded-xl border border-sand-300 text-xs bg-sand-50/50 font-semibold cursor-pointer"
                 >
                   <option value="Toutes">🏎️ Toutes marques GTA</option>
                   {Array.from(new Set(cars.map((c) => (c.brand || '').trim()).filter(Boolean)))
@@ -563,7 +568,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <select
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="w-full sm:w-auto py-2 px-3 rounded-xl border border-sand-300 text-xs bg-sand-50/50 cursor-pointer"
+                  className="w-full min-w-0 max-sm:h-11 sm:w-auto py-2 px-3 rounded-xl border border-sand-300 text-xs bg-sand-50/50 cursor-pointer"
                 >
                   <option value="Toutes">Toutes catégories</option>
                   {categories.map((cat) => (
@@ -576,7 +581,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* Cars List Table */}
             <div className="bg-white rounded-2xl border border-sand-200 overflow-hidden shadow-2xs">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
+                <table className="w-full text-left text-xs border-collapse m-cards">
                   <thead>
                     <tr className="bg-sand-50 border-b border-sand-200 text-stone-500 font-semibold uppercase tracking-wider text-[10px]">
                       <th className="p-3.5">Véhicule</th>
@@ -591,14 +596,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <tbody className="divide-y divide-sand-100 text-stone-700">
                     {filteredCars.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="p-8 text-center text-stone-500">
+                        <td colSpan={7} className="m-full p-8 text-center text-stone-500">
                           Aucun véhicule ne correspond aux critères de recherche.
                         </td>
                       </tr>
                     ) : (
                       filteredCars.map((car) => (
                         <tr key={car.id} className="hover:bg-sand-50/60 transition-colors">
-                          <td className="p-3.5">
+                          <td className="m-full p-3.5">
                             <div className="flex items-center gap-3">
                               <button
                                 type="button"
@@ -630,7 +635,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </div>
                           </td>
 
-                          <td className="p-3.5">
+                          <td data-label="Catégorie" className="p-3.5">
                             <span className="font-medium text-stone-800 block">{car.category}</span>
                             {car.collection && (
                               <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-petrol-900/10 text-petrol-900">
@@ -639,7 +644,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             )}
                           </td>
 
-                          <td className="p-3.5">
+                          <td data-label="Préparation" className="p-3.5">
                             <div className="flex items-center gap-1 text-[10px] font-mono font-bold">
                               <span className="px-1.5 py-0.5 rounded bg-terracotta-100 text-terracotta-800" title="Moteur EMS">
                                 M:{car.tuning?.engineLevel || 3}
@@ -659,18 +664,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </span>
                           </td>
 
-                          <td className="p-3.5">
+                          <td data-label="Tarif" className="p-3.5">
                             <div className="font-bold text-petrol-950 font-serif text-sm">
                               {car.pricePerDay} $
                             </div>
                             <span className="text-[10px] text-stone-400">/ jour</span>
                           </td>
 
-                          <td className="p-3.5 font-medium text-stone-600">
+                          <td data-label="Caution" className="p-3.5 font-medium text-stone-600">
                             {car.depositAmount} $
                           </td>
 
-                          <td className="p-3.5">
+                          <td data-label="Statut" className="p-3.5">
                             <button
                               onClick={() => onToggleCarAvailability(car.id)}
                               className={`px-2.5 py-1 rounded-full text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-1 ${
@@ -685,7 +690,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </button>
                           </td>
 
-                          <td className="p-3.5 text-right">
+                          <td className="p-3.5 text-right m-full m-actions">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 onClick={() => onViewCarDetails(car)}
@@ -748,7 +753,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   placeholder="Rechercher par référence, nom client, radio..."
                   value={searchBookingQuery}
                   onChange={(e) => setSearchBookingQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-sand-300 text-xs bg-sand-50/50 focus:outline-hidden"
+                  className="w-full max-sm:h-11 pl-9 pr-3 py-2 rounded-xl border border-sand-300 text-xs bg-sand-50/50 focus:outline-hidden"
                 />
               </div>
 
@@ -764,7 +769,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <button
                     key={s.id}
                     onClick={() => setBookingStatusFilter(s.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`max-sm:min-h-11 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                       bookingStatusFilter === s.id
                         ? 'bg-petrol-900 text-white'
                         : 'bg-sand-100 text-stone-600 hover:bg-sand-200'
@@ -779,7 +784,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* Bookings Table */}
             <div className="bg-white rounded-2xl border border-sand-200 overflow-hidden shadow-2xs">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
+                <table className="w-full text-left text-xs border-collapse m-cards">
                   <thead>
                     <tr className="bg-sand-50 border-b border-sand-200 text-stone-500 font-semibold uppercase tracking-wider text-[10px]">
                       <th className="p-3.5">Réf & Reçu le</th>
@@ -794,7 +799,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <tbody className="divide-y divide-sand-100 text-stone-700">
                     {filteredBookings.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="p-10 text-center text-stone-500">
+                        <td colSpan={7} className="m-full p-10 text-center text-stone-500">
                           <FileText className="w-8 h-8 text-stone-400 mx-auto mb-2" />
                           <p className="font-semibold text-stone-700 text-sm">Aucun formulaire de réservation trouvé</p>
                           <p className="text-xs text-stone-400 mt-0.5">
@@ -810,7 +815,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             booking.status === 'en_attente' ? 'bg-amber-50/30' : ''
                           }`}
                         >
-                          <td className="p-3.5">
+                          <td data-label="Référence" className="p-3.5">
                             <span className="font-mono font-bold text-petrol-950 block">
                               {booking.id}
                             </span>
@@ -819,7 +824,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </span>
                           </td>
 
-                          <td className="p-3.5">
+                          <td data-label="Client" className="p-3.5">
                             <strong className="text-petrol-950 block text-xs font-serif">
                               {booking.driver.civility} {booking.driver.firstName} {booking.driver.lastName}
                             </strong>
@@ -837,7 +842,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             )}
                           </td>
 
-                          <td className="p-3.5">
+                          <td className="m-full p-3.5">
                             <div className="flex items-center gap-2.5">
                               <img
                                 src={booking.car.image}
@@ -854,12 +859,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </div>
                           </td>
 
-                          <td className="p-3.5">
+                          <td data-label="Prise en charge" className="p-3.5">
                             <div className="font-semibold text-stone-800 text-[11px]">{locationLabel(booking.pickupAgency)}</div>
                             <div className="text-[11px] text-stone-500">Du {booking.pickupDate} au {booking.returnDate}</div>
                           </td>
 
-                          <td className="p-3.5">
+                          <td data-label="À payer au garage" className="p-3.5">
                             <div className="font-bold text-petrol-950 font-serif text-sm">
                               {booking.totalEstimatedPrice} $
                             </div>
@@ -868,11 +873,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </span>
                           </td>
 
-                          <td className="p-3.5">
+                          <td className="m-full p-3.5">
                             {getStatusBadge(booking.status)}
                           </td>
 
-                          <td className="p-3.5 text-right">
+                          <td className="p-3.5 text-right m-full m-actions">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 onClick={() => setSelectedBookingForModal(booking)}
@@ -937,7 +942,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             
             {/* Catégories Panel */}
-            <div className="bg-white rounded-2xl border border-sand-200 p-6 shadow-2xs space-y-4">
+            <div className="bg-white rounded-2xl border border-sand-200 p-4 sm:p-6 shadow-2xs space-y-4">
               <div className="flex items-center justify-between border-b border-sand-200 pb-3">
                 <div className="flex items-center gap-2">
                   <Tag className="w-5 h-5 text-terracotta-600" />
@@ -967,11 +972,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   value={newCategoryName}
                   onChange={(e) => setNewCategoryName(e.target.value)}
                   placeholder="Nouvelle catégorie (ex: Drift & Rallye)..."
-                  className="flex-1 p-2.5 rounded-xl border border-sand-300 text-xs bg-sand-50/50 focus:outline-hidden focus:border-terracotta-500"
+                  className="flex-1 min-w-0 p-2.5 rounded-xl border border-sand-300 text-xs bg-sand-50/50 focus:outline-hidden focus:border-terracotta-500"
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-terracotta-600 hover:bg-terracotta-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  className="max-sm:min-h-11 max-sm:justify-center px-4 py-2 rounded-xl bg-terracotta-600 hover:bg-terracotta-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Ajouter</span>
@@ -992,7 +997,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             type="text"
                             value={editingCategoryValue}
                             onChange={(e) => setEditingCategoryValue(e.target.value)}
-                            className="flex-1 p-1.5 rounded-lg border border-terracotta-400 text-xs bg-white focus:outline-hidden"
+                            className="flex-1 min-w-0 p-1.5 rounded-lg border border-terracotta-400 text-xs bg-white focus:outline-hidden"
                             autoFocus
                           />
                           <button
@@ -1003,7 +1008,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               }
                               setEditingCategory(null);
                             }}
-                            className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                            className="max-sm:p-3 p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
                             title="Valider"
                           >
                             <Check className="w-3.5 h-3.5" />
@@ -1011,7 +1016,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => setEditingCategory(null)}
-                            className="p-1.5 rounded-lg border border-sand-300 text-stone-600 hover:bg-sand-100 cursor-pointer"
+                            className="max-sm:p-3 p-1.5 rounded-lg border border-sand-300 text-stone-600 hover:bg-sand-100 cursor-pointer"
                             title="Annuler"
                           >
                             <X className="w-3.5 h-3.5" />
@@ -1032,7 +1037,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 setEditingCategory(cat);
                                 setEditingCategoryValue(cat);
                               }}
-                              className="p-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 cursor-pointer"
+                              className="max-sm:p-3 p-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 cursor-pointer"
                               title="Renommer la catégorie"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -1047,7 +1052,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 const ok = window.confirm(`Supprimer la catégorie "${cat}" ?`);
                                 if (ok) onDeleteCategory(cat);
                               }}
-                              className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              className="max-sm:p-3 p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
                               title="Supprimer la catégorie"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1062,7 +1067,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* Collections Panel */}
-            <div className="bg-white rounded-2xl border border-sand-200 p-6 shadow-2xs space-y-4">
+            <div className="bg-white rounded-2xl border border-sand-200 p-4 sm:p-6 shadow-2xs space-y-4">
               <div className="flex items-center justify-between border-b border-sand-200 pb-3">
                 <div className="flex items-center gap-2">
                   <Layers className="w-5 h-5 text-terracotta-600" />
@@ -1092,7 +1097,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   value={newCollectionName}
                   onChange={(e) => setNewCollectionName(e.target.value)}
                   placeholder="Nouvelle collection (ex: Édition Vinewood)..."
-                  className="flex-1 p-2.5 rounded-xl border border-sand-300 text-xs bg-sand-50/50 focus:outline-hidden focus:border-terracotta-500"
+                  className="flex-1 min-w-0 p-2.5 rounded-xl border border-sand-300 text-xs bg-sand-50/50 focus:outline-hidden focus:border-terracotta-500"
                 />
                 <button
                   type="submit"
@@ -1117,7 +1122,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             type="text"
                             value={editingCollectionValue}
                             onChange={(e) => setEditingCollectionValue(e.target.value)}
-                            className="flex-1 p-1.5 rounded-lg border border-terracotta-400 text-xs bg-white focus:outline-hidden"
+                            className="flex-1 min-w-0 p-1.5 rounded-lg border border-terracotta-400 text-xs bg-white focus:outline-hidden"
                             autoFocus
                           />
                           <button
@@ -1128,7 +1133,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               }
                               setEditingCollection(null);
                             }}
-                            className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                            className="max-sm:p-3 p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
                             title="Valider"
                           >
                             <Check className="w-3.5 h-3.5" />
@@ -1136,7 +1141,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => setEditingCollection(null)}
-                            className="p-1.5 rounded-lg border border-sand-300 text-stone-600 hover:bg-sand-100 cursor-pointer"
+                            className="max-sm:p-3 p-1.5 rounded-lg border border-sand-300 text-stone-600 hover:bg-sand-100 cursor-pointer"
                             title="Annuler"
                           >
                             <X className="w-3.5 h-3.5" />
@@ -1157,7 +1162,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 setEditingCollection(col);
                                 setEditingCollectionValue(col);
                               }}
-                              className="p-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 cursor-pointer"
+                              className="max-sm:p-3 p-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 cursor-pointer"
                               title="Renommer la collection"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -1168,7 +1173,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 const ok = window.confirm(`Supprimer la collection "${col}" ?`);
                                 if (ok) onDeleteCollection(col);
                               }}
-                              className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              className="max-sm:p-3 p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
                               title="Supprimer la collection"
                             >
                               <Trash2 className="w-3.5 h-3.5" />

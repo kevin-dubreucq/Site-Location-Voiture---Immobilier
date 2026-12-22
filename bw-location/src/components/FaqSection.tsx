@@ -12,7 +12,7 @@ export const FaqSection: React.FC = () => {
   const filteredItems = activeCategory === 'Tous' ? FAQ_ITEMS : FAQ_ITEMS.filter((item) => item.category === activeCategory);
 
   return (
-    <section id="faq" className="relative py-24 bg-bone text-ink-950">
+    <section id="faq" className="relative py-14 sm:py-24 bg-bone text-ink-950">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10">
         <div className="lg:col-span-5">
           <SectionHeading light index="06" eyebrow="FAQ" title={<>Les questions<br />qu’on nous pose</>} />
@@ -25,7 +25,7 @@ export const FaqSection: React.FC = () => {
                   setOpenIndex(null);
                 }}
                 aria-pressed={activeCategory === cat}
-                className={`h-9 px-3.5 rounded-md text-[12px] font-semibold transition-colors cursor-pointer ${
+                className={`h-10 sm:h-9 px-3.5 rounded-md text-[12px] font-semibold transition-colors cursor-pointer ${
                   activeCategory === cat ? 'bg-ink-950 text-white' : 'border border-ink-950/15 text-ink-950/60 hover:text-ink-950 hover:border-ink-950/40'
                 }`}
               >
@@ -48,7 +48,7 @@ export const FaqSection: React.FC = () => {
                     <span className="block text-sm font-semibold">{c.name}</span>
                     <span className="block text-[12px] text-white/50">{c.role}</span>
                   </span>
-                  <span className="flex items-center gap-2 font-mono text-ember-400">
+                  <span className="flex items-center gap-2 whitespace-nowrap font-mono text-ember-400">
                     <Phone className="w-4 h-4" />
                     {c.phone}
                   </span>

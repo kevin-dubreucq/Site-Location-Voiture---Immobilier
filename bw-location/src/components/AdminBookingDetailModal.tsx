@@ -1,3 +1,4 @@
+import { useBackToClose } from '../utils/useBackToClose';
 import React from 'react';
 import { selectedOptionLabels } from '../data/rentalOptions';
 import { bookingDurationLabel } from '../utils/pricing';
@@ -39,6 +40,8 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
   onDeleteBooking,
   onPrintVoucher
 }) => {
+  useBackToClose(booking !== null, onClose);
+
   if (!booking) return null;
 
 
@@ -105,13 +108,13 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6">
+    <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto m-overlay">
+      <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6 m-panel">
         
         {/* Header */}
-        <div className="bg-petrol-950 text-white p-5 sm:p-6 flex items-start justify-between gap-4">
+        <div className="bg-petrol-950 text-white p-4 sm:p-6 flex items-start justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-2">
+            <div className="flex flex-wrap items-center gap-2 mb-2">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-terracotta-500 text-white">
                 DOSSIER CLIENT COMPLET
               </span>
@@ -130,14 +133,14 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
 
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+            className="m-close w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Content Body */}
-        <div className="p-5 sm:p-7 max-h-[70vh] overflow-y-auto space-y-6">
+        <div className="p-4 sm:p-7 max-h-[70vh] overflow-y-auto space-y-4 sm:space-y-6 m-body m-read">
           
           {/* Quick Status Bar */}
           <div className="bg-sand-100/70 p-3.5 rounded-2xl border border-sand-200 flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -147,7 +150,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 onClick={() => onUpdateStatus(booking.id, 'en_attente')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                className={`max-sm:min-h-11 max-sm:px-3 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                   booking.status === 'en_attente' ? 'bg-amber-600 text-white' : 'bg-white border border-sand-300 text-stone-700 hover:bg-sand-50'
                 }`}
               >
@@ -155,7 +158,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               </button>
               <button
                 onClick={() => onUpdateStatus(booking.id, 'confirmée')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                className={`max-sm:min-h-11 max-sm:px-3 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                   booking.status === 'confirmée' ? 'bg-sky-600 text-white' : 'bg-white border border-sand-300 text-stone-700 hover:bg-sand-50'
                 }`}
               >
@@ -163,7 +166,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               </button>
               <button
                 onClick={() => onUpdateStatus(booking.id, 'clés_remises')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                className={`max-sm:min-h-11 max-sm:px-3 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                   booking.status === 'clés_remises' ? 'bg-emerald-600 text-white' : 'bg-white border border-sand-300 text-stone-700 hover:bg-sand-50'
                 }`}
               >
@@ -171,7 +174,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               </button>
               <button
                 onClick={() => onUpdateStatus(booking.id, 'terminée')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                className={`max-sm:min-h-11 max-sm:px-3 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                   booking.status === 'terminée' ? 'bg-stone-700 text-white' : 'bg-white border border-sand-300 text-stone-700 hover:bg-sand-50'
                 }`}
               >
@@ -179,7 +182,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               </button>
               <button
                 onClick={() => onUpdateStatus(booking.id, 'annulée')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                className={`max-sm:min-h-11 max-sm:px-3 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                   booking.status === 'annulée' ? 'bg-rose-600 text-white' : 'bg-white border border-sand-300 text-stone-700 hover:bg-sand-50'
                 }`}
               >
@@ -335,7 +338,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
 
           {/* Section 4 : Montant In-Game & Mode de Paiement */}
           <div className="p-4 rounded-2xl bg-petrol-950 text-white space-y-3">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between gap-3 text-xs">
               <span className="text-sand-300">Mode de règlement choisi par le client pour le garage :</span>
               <span className="font-bold text-sand-50 bg-petrol-900 px-3 py-1 rounded-lg border border-petrol-700">
                 {getPaymentLabel(booking.paymentMethodAtCounter)}
@@ -365,11 +368,11 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
         </div>
 
         {/* Modal Actions Footer */}
-        <div className="p-4 sm:p-6 bg-sand-50 border-t border-sand-200 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+        <div className="p-4 sm:p-6 bg-sand-50 border-t border-sand-200 flex flex-wrap items-center justify-between gap-2 sm:gap-3 m-foot">
+          <div className="flex items-center gap-2 max-sm:w-full max-sm:*:flex-1">
             <button
               onClick={() => onPrintVoucher(booking)}
-              className="px-3.5 py-2 rounded-xl border border-sand-300 bg-white hover:bg-sand-100 text-stone-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="px-3.5 max-sm:px-2 py-2 rounded-xl border border-sand-300 bg-white hover:bg-sand-100 text-stone-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Printer className="w-3.5 h-3.5 text-petrol-800" />
               <span>Imprimer Bon officiel</span>
@@ -377,14 +380,14 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
 
             <button
               onClick={handleDelete}
-              className="px-3.5 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="px-3.5 max-sm:px-2 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Supprimer le dossier</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-sm:w-full max-sm:*:flex-1">
             {booking.status === 'en_attente' && (
               <button
                 onClick={() => onUpdateStatus(booking.id, 'clés_remises')}

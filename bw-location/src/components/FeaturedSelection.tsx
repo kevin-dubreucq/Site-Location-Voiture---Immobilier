@@ -17,7 +17,7 @@ export const FeaturedSelection: React.FC<FeaturedSelectionProps> = ({ cars, onDe
   const hasRatings = picks.some((c) => c.reviewsCount > 0);
 
   return (
-    <section className="relative py-24 bg-ink-900 text-bone border-b border-white/10">
+    <section className="relative py-14 sm:py-24 bg-ink-900 text-bone border-b border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <SectionHeading
           index="02"
