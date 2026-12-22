@@ -42,7 +42,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6 sm:py-10 bg-black/70 backdrop-blur-xs animate-fadeIn">
-      <div className="relative w-full max-w-3xl max-h-full flex flex-col bg-white rounded-2xl shadow-2xl border border-sand-300 overflow-hidden">
+      <div className="relative w-full max-w-2xl max-h-full flex flex-col bg-white rounded-2xl shadow-2xl border border-sand-300 overflow-hidden">
         
         {/* Barre d'en-tête */}
         <div className="shrink-0 flex items-center justify-between gap-4 px-5 py-3 bg-ink-950 border-b border-white/10">
@@ -62,7 +62,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
         {/* Zone défilante : photo et détails */}
         <div className="flex-1 min-h-0 overflow-y-auto">
         {/* Modal Header Media Section */}
-        <div className="relative h-52 sm:h-64 bg-stone-900">
+        <div className="relative aspect-[16/10] bg-stone-900">
           <img
             src={activeImage}
             alt={car.name}
@@ -71,7 +71,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
           <div className="absolute inset-0 bg-gradient-to-t from-petrol-950/90 via-transparent to-black/30"></div>
 
           {/* Overlay details */}
-          <div className="absolute bottom-4 left-5 right-5 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="absolute bottom-4 left-5 right-5 text-white flex items-end justify-between gap-3 sm:gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-terracotta-500 text-white">
@@ -90,7 +90,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
               </p>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md border border-white/20 p-3 rounded-xl sm:text-right">
+            <div className="bg-white/10 backdrop-blur-md border border-white/20 p-2 sm:p-3 rounded-xl text-right shrink-0">
               <div className="text-xl sm:text-2xl font-bold font-serif text-white">
                 {car.pricePerDay} €
                 <span className="text-xs font-normal text-sand-300 font-sans ml-1">/ jour</span>
