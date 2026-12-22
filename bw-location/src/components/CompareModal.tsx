@@ -1,3 +1,4 @@
+import { Logo } from './ui/Logo';
 import React from 'react';
 import { useBackToClose } from '../utils/useBackToClose';
 import { Car } from '../types';
@@ -10,8 +11,7 @@ import {
   Zap, 
   Fuel, 
   ShieldCheck, 
-  ArrowRight,
-  Scale
+  ArrowRight
 } from 'lucide-react';
 
 interface CompareModalProps {
@@ -38,11 +38,9 @@ export const CompareModal: React.FC<CompareModalProps> = ({
         {/* Header */}
         <div className="bg-petrol-950 text-white p-4 sm:p-6 gap-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="hidden sm:flex w-10 h-10 rounded-xl bg-terracotta-500/20 border border-terracotta-500/40 items-center justify-center text-terracotta-400">
-              <Scale className="w-5 h-5" />
-            </div>
+            <Logo className="shrink-0 max-sm:h-10!" />
             <div>
-              <h2 className="text-xl sm:text-2xl font-serif font-bold text-sand-50">
+              <h2 className="text-lg max-sm:leading-tight sm:text-2xl font-serif font-bold text-sand-50">
                 Comparateur de véhicules
               </h2>
               <p className="hidden sm:block text-xs text-sand-300">

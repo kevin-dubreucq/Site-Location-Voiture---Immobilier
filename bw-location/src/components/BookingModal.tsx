@@ -1,3 +1,4 @@
+import { Logo } from './ui/Logo';
 import React, { useEffect, useRef, useState } from 'react';
 import { useBackToClose } from '../utils/useBackToClose';
 import { 
@@ -227,11 +228,9 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
             <X className="w-4 h-4" />
           </button>
 
-          <div className="flex items-center gap-2 mb-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-terracotta-500 text-white">
-              B & W • LOS SANTOS
-            </span>
-            <span className="text-sand-400 text-xs">• Étape {step} sur 4</span>
+          <div className="flex items-center gap-3 mb-2">
+            <Logo className="h-10!" />
+            <span className="text-sand-400 text-xs">Étape {step} sur 4</span>
           </div>
 
           <h2 className="pr-12 sm:pr-0 text-xl sm:text-2xl font-serif font-bold text-sand-50">

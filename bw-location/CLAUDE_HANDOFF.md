@@ -122,4 +122,5 @@
 - Fenêtres : `m-overlay` (fond), `m-panel`, `m-body` (zone qui défile), `m-foot`, `m-close` dans `src/index.css` les passent en plein écran. À reprendre pour toute nouvelle fenêtre.
 - `src/utils/useBackToClose.ts` : le bouton Retour du téléphone ferme la fenêtre du dessus (dans la réservation, il revient à l'étape précédente). À appeler dans chaque fenêtre.
 - Admin : les tableaux portent `m-cards` et s'affichent en fiches ; chaque `td` a un `data-label`, ou `m-full` pour prendre toute la largeur, et `m-actions` pour les boutons. La barre d'onglets défile horizontalement.
+- Logo : composant `Logo` dans l’en-tête de chaque page et de chaque fenêtre (fond noir obligatoire, le logo est clair).
 - Champs à 16 px minimum sur téléphone (sinon l'iPhone zoome), zones à toucher d'environ 44 px.

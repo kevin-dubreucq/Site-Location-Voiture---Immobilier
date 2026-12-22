@@ -1,3 +1,4 @@
+import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
 import React, { useState, useEffect } from 'react';
 import { Car, CarCategory, FuelType, DEFAULT_COLLECTIONS, DEFAULT_CATEGORIES } from '../types';
@@ -233,22 +234,25 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
       <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6 m-panel">
         
         {/* Header */}
-        <div className="bg-petrol-950 text-white p-4 sm:p-6 gap-3 flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-terracotta-500 text-white">
-                ESPACE GESTION
-              </span>
-              <span className="text-sand-400 text-xs">• {isEditing ? 'Modification complète' : 'Formulaire d\'ajout'}</span>
+        <div className="bg-petrol-950 text-white p-4 sm:p-6 gap-3 flex max-sm:items-start items-center justify-between">
+          <div className="sm:flex sm:items-start sm:gap-5 min-w-0">
+            <Logo className="shrink-0 max-sm:h-10! max-sm:mb-2" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-terracotta-500 text-white">
+                  ESPACE GESTION
+                </span>
+                <span className="text-sand-400 text-xs">• {isEditing ? 'Modification complète' : 'Formulaire d\'ajout'}</span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-serif font-bold text-sand-50">
+                {isEditing ? `Modifier : ${carToEdit?.name}` : 'Ajouter un nouveau véhicule à la flotte'}
+              </h2>
+              <p className="hidden sm:block text-sand-300 text-xs mt-0.5">
+                {isEditing
+                  ? 'Modifiez librement toutes les informations, la catégorie, la collection, les tarifs et le tuning.'
+                  : 'Le véhicule sera immédiatement visible et réservable sur le site B & W.'}
+              </p>
             </div>
-            <h2 className="text-xl sm:text-2xl font-serif font-bold text-sand-50">
-              {isEditing ? `Modifier : ${carToEdit?.name}` : 'Ajouter un nouveau véhicule à la flotte'}
-            </h2>
-            <p className="hidden sm:block text-sand-300 text-xs mt-0.5">
-              {isEditing
-                ? 'Modifiez librement toutes les informations, la catégorie, la collection, les tarifs et le tuning.'
-                : 'Le véhicule sera immédiatement visible et réservable sur le site B & W.'}
-            </p>
           </div>
 
           <button

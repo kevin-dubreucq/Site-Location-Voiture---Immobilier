@@ -1,3 +1,4 @@
+import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
 import React, { useState, useEffect } from 'react';
 import { 
@@ -82,12 +83,11 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             <X className="w-4 h-4" />
           </button>
 
-          <div className="w-12 h-12 rounded-2xl bg-terracotta-500/20 border border-terracotta-500/30 flex items-center justify-center text-terracotta-400 mb-3">
-            <Lock className="w-6 h-6" />
-          </div>
+          <Logo className="mb-4" />
 
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-petrol-800 text-terracotta-400 text-[10px] font-bold uppercase tracking-wider mb-2">
-            B & W • Accès Sécurisé
+            <Lock className="w-3 h-3" />
+            Accès sécurisé
           </div>
 
           <h2 className="text-xl sm:text-2xl font-serif font-bold text-sand-50">

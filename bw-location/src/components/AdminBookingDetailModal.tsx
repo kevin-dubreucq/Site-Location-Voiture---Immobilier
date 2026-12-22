@@ -1,3 +1,4 @@
+import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
 import React from 'react';
 import { selectedOptionLabels } from '../data/rentalOptions';
@@ -113,21 +114,24 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
         
         {/* Header */}
         <div className="bg-petrol-950 text-white p-4 sm:p-6 flex items-start justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 mb-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-terracotta-500 text-white">
-                DOSSIER CLIENT COMPLET
-              </span>
-              <span className="text-sand-400 text-xs font-mono">
-                Reçu le {new Date(booking.createdAt).toLocaleDateString('fr-FR')} à {new Date(booking.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-              </span>
-            </div>
+          <div className="sm:flex sm:items-start sm:gap-5 min-w-0">
+            <Logo className="shrink-0 max-sm:h-10! max-sm:mb-2" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-terracotta-500 text-white">
+                  DOSSIER CLIENT COMPLET
+                </span>
+                <span className="text-sand-400 text-xs font-mono">
+                  Reçu le {new Date(booking.createdAt).toLocaleDateString('fr-FR')} à {new Date(booking.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              </div>
 
-            <h2 className="text-xl sm:text-2xl font-serif font-bold text-sand-50 flex items-center gap-2">
-              <span>Réservation {booking.id}</span>
-            </h2>
-            <div className="mt-2">
-              {getStatusBadge(booking.status)}
+              <h2 className="text-xl sm:text-2xl font-serif font-bold text-sand-50 flex items-center gap-2">
+                <span>Réservation {booking.id}</span>
+              </h2>
+              <div className="mt-2">
+                {getStatusBadge(booking.status)}
+              </div>
             </div>
           </div>
 

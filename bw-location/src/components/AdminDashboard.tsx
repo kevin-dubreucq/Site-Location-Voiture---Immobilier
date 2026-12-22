@@ -1,3 +1,4 @@
+import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
 import { locationLabel } from '../data/agencies';
 import { bookingDurationLabel } from '../utils/pricing';
@@ -273,12 +274,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           
           {/* Brand & Admin Badge */}
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 max-sm:hidden rounded-xl bg-terracotta-500 flex items-center justify-center text-white font-bold font-serif shadow-sm">
-              BW
-            </div>
+            <Logo className="shrink-0 max-sm:h-10!" />
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-serif font-bold text-lg whitespace-nowrap text-sand-50">B & W Backoffice</span>
+                <span className="max-[359px]:hidden font-serif font-bold text-lg whitespace-nowrap text-sand-50"><span className="hidden sm:inline">B & W </span>Backoffice</span>
                 <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                   Mode Administrateur
                 </span>

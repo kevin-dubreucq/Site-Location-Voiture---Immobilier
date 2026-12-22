@@ -1,3 +1,4 @@
+import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
 import React, { useEffect } from 'react';
 import { selectedOptionLabels } from '../data/rentalOptions';
@@ -81,11 +82,9 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
           {/* Header Brand & Voucher Status */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-sand-200">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="font-serif font-bold text-2xl text-petrol-950 tracking-tight">B & W</span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-terracotta-100 text-terracotta-700 uppercase tracking-wider">
-                  Los Santos
-                </span>
+              {/* Logo clair : il lui faut son fond noir, imprimé aussi */}
+              <div className="inline-block rounded-xl bg-ink-950 px-4 py-2 [print-color-adjust:exact]">
+                <Logo />
               </div>
               <p className="text-xs text-stone-500 mt-0.5">Bon de réservation officiel B & W</p>
             </div>

@@ -1,3 +1,4 @@
+import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
 import React, { useState } from 'react';
 import { Booking, ReviewInput, BOOKING_STATUS_LABELS } from '../types';
@@ -93,18 +94,23 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
             <X className="w-4 h-4" />
           </button>
 
-          <div className="flex items-center gap-2 mb-1">
-            <FileCheck className="w-4 h-4 text-terracotta-400" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-sand-300">
-              Espace Réservation Client
-            </span>
+          <div className="sm:flex sm:items-start sm:gap-5 sm:pr-12">
+            <Logo className="shrink-0 max-sm:h-10! max-sm:mb-3" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 mb-1">
+                <FileCheck className="w-4 h-4 text-terracotta-400" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-sand-300">
+                  Espace Réservation Client
+                </span>
+              </div>
+              <h2 className="pr-10 sm:pr-0 text-xl sm:text-2xl font-serif font-bold text-sand-50">
+                Retrouver ou gérer votre dossier
+              </h2>
+              <p className="text-sand-300 text-xs mt-0.5">
+                Consultez votre bon de prise en charge, annulez sans frais ou notez une location terminée.
+              </p>
+            </div>
           </div>
-          <h2 className="pr-10 sm:pr-0 text-xl sm:text-2xl font-serif font-bold text-sand-50">
-            Retrouver ou gérer votre dossier
-          </h2>
-          <p className="text-sand-300 text-xs mt-0.5">
-            Consultez votre bon de prise en charge, annulez sans frais ou notez une location terminée.
-          </p>
 
           {/* Quick Search Bar */}
           <form onSubmit={handleSearch} className="mt-4 flex flex-col sm:flex-row gap-2">
