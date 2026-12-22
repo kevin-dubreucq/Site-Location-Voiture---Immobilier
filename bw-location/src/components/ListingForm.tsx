@@ -75,6 +75,9 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
     </label>
   );
 
+  // Pas d'envoi possible sans accord sur le partage (le serveur le refuse aussi)
+  const needsAgreement = !listing && !accepted;
+
   const price = Math.round(Number(f.pricePerDay)) || 0;
   const share = splitPrice(price);
   // La catégorie et la collection enregistrées restent proposées même si le catalogue ne les utilise plus
@@ -244,12 +247,14 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
             J’accepte le partage de chaque location : 20 % de taxes, 40 % pour moi et 40 % pour B & W.
           </label>
         )}
+        {needsAgreement && <p id="accord-partage" className="text-xs text-stone-600">Cochez la case pour pouvoir envoyer votre demande.</p>}
         {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
         <div className="flex flex-wrap gap-3">
           <button
             type="submit"
-            disabled={sending}
-            className="h-12 px-6 rounded-lg bg-ember-500 hover:bg-ember-400 disabled:opacity-60 text-ink-950 text-sm font-bold cursor-pointer"
+            disabled={sending || needsAgreement}
+            aria-describedby={needsAgreement ? 'accord-partage' : undefined}
+            className="h-12 px-6 rounded-lg bg-ember-500 hover:bg-ember-400 disabled:bg-stone-300 disabled:text-stone-600 disabled:cursor-not-allowed text-ink-950 text-sm font-bold cursor-pointer"
           >
             {sending ? 'Envoi…' : listing ? 'Enregistrer' : 'Envoyer ma demande'}
           </button>
