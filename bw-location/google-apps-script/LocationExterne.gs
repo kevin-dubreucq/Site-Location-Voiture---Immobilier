@@ -7,6 +7,8 @@
  * - une ligne par véhicule, retrouvée grâce à sa référence ;
  * - les colonnes sont repérées par leur titre : tu peux en ajouter (notes…), elles ne sont jamais modifiées ;
  * - un véhicule supprimé du site garde sa ligne, avec le statut « Supprimé du site ».
+ *
+ * @OnlyCurrentDoc
  */
 var ONGLET = 'Location Externe';
 var CLE = 'Référence';
