@@ -37,7 +37,7 @@
 - Un avis par dossier **terminé** : note prestation + note véhicule (1 à 5, entiers) + commentaire facultatif (500 max). Accès par référence + email (`ManageBookingModal` → `ReviewForm`).
 - Stockage : `db.reviews`, **jamais dans `db.cars`** (la synchro Google Sheets remplace les véhicules). Lien par `carId` : changer le numéro d'un véhicule dans la feuille détache ses avis.
 - Logique dans `server/reviews.mjs`. Routes : `POST /api/public/bookings/:id/review`, `GET /api/admin/reviews`, `PATCH /api/admin/reviews/:id` (`{hidden}`), `DELETE /api/admin/reviews/:id`. Le catalogue public renvoie `reviews`, `carRatings`, `serviceRating` (avis masqués exclus, référence du dossier jamais publiée).
-- `App.tsx` remplace `rating` / `reviewsCount` de chaque véhicule par la moyenne des avis (0 = « Pas encore noté »). Les témoignages de `content.ts` ne s'affichent sur l'accueil que tant qu'aucun vrai avis commenté n'existe.
+- `App.tsx` remplace `rating` / `reviewsCount` de chaque véhicule par la moyenne des avis (0 = « Pas encore noté »). La section « Avis clients » de l'accueil reste masquée tant qu'aucun vrai avis commenté n'existe.
 - Modération : onglet admin « Avis clients » (`AdminReviewsPanel`).
 
 ## 2b. Front ↔ API

@@ -4,7 +4,7 @@ import { CONTACTS, CONTACT_NOTE } from '../data/contacts';
 import { Plus, Phone } from 'lucide-react';
 import { SectionHeading } from './ui/SectionHeading';
 
-export const FaqSection: React.FC = () => {
+export const FaqSection: React.FC<{ index: string }> = ({ index }) => {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
   const [activeCategory, setActiveCategory] = useState<string>('Tous');
 
@@ -15,7 +15,7 @@ export const FaqSection: React.FC = () => {
     <section id="faq" className="relative py-14 sm:py-24 bg-bone text-ink-950">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10">
         <div className="lg:col-span-5">
-          <SectionHeading light index="06" eyebrow="FAQ" title={<>Les questions<br />qu’on nous pose</>} />
+          <SectionHeading light index={index} eyebrow="FAQ" title={<>Les questions<br />qu’on nous pose</>} />
           <div className="flex flex-wrap gap-1.5 -mt-4">
             {categories.map((cat) => (
               <button

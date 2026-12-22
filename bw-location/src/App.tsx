@@ -527,7 +527,7 @@ export const App: React.FC = () => {
             <HowItWorks />
             <CustomerReviews data={publicReviews} onLeaveReview={() => setIsManageBookingOpen(true)} />
             <ListVehicleBanner onOpen={() => setView('proposer')} />
-            <FaqSection />
+            <FaqSection index={publicReviews.reviews.some((r) => r.comment) ? '06' : '05'} />
           </>
         )}
 
