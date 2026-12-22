@@ -165,11 +165,11 @@ export const CollectionsMenu: React.FC<CollectionsMenuProps> = ({
                   isActive ? 'border-ember-500 ring-1 ring-ember-500/50' : 'border-white/10 hover:border-white/30'
                 }`}
               >
-                <CarImage src={cover?.image} alt="" className="absolute inset-0" />
-                <div className={`absolute inset-0 ${isActive ? 'bg-gradient-to-t from-ink-950 via-ink-950/70 to-ember-500/20' : 'bg-gradient-to-t from-ink-950 via-ink-950/75 to-ink-950/10'}`} />
+                <CarImage src={cover?.image} alt="" className="absolute inset-0 brightness-105" />
+                <div className={`absolute inset-0 ${isActive ? 'bg-gradient-to-t from-ink-950 via-ink-950/50 to-ember-500/15' : 'bg-gradient-to-t from-ink-950 via-ink-950/50 to-transparent'}`} />
 
                 <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
-                  <span className="font-mono text-xs text-white/60">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="font-mono text-xs text-white/90 [text-shadow:0_1px_3px_rgb(0_0_0/0.8)]">{String(i + 1).padStart(2, '0')}</span>
                   <span className="w-9 h-9 rounded-md bg-ink-950/60 backdrop-blur-sm border border-white/15 flex items-center justify-center">
                     <Icon className={`w-4 h-4 ${isActive ? 'text-white' : meta.iconColor}`} />
                   </span>
