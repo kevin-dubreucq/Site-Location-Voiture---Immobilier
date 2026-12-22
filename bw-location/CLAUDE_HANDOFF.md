@@ -108,3 +108,11 @@
 - Flotte : bouton « Photo » (`CarPhotoModal`) → `PUT /api/admin/car-photos/:id` (`url` ou `null`), autorisé même quand la feuille Google fait foi. Les choix sont dans `db.carPhotos` (id → adresse), **à part de `db.cars`**, et appliqués à la lecture par `photoCars` / `withPhoto`. La photo choisie passe avant la colonne Photo de la feuille ; « Remettre la photo d'origine » la supprime.
 - Fichier de l'appareil : réduit à 1600 px dans le navigateur (`src/data/photo.ts`), `POST /api/admin/photos` (JPG, PNG, WebP, 1,5 Mo max), rangé dans le stockage sous `photo-<id>`, servi par `GET /photos/<id>`.
 - Véhicules de particuliers : même champ (`PhotoField`) dans « Modifier ». Le formulaire public n'accepte qu'un lien, pas d'envoi de fichier.
+
+## 9. Comptabilité par semaine (22/12/2026)
+- Admin : onglet « Comptabilité » (`AdminAccountingPanel`), route `GET /api/admin/accounting`. Tout le calcul est dans `server/accounting.mjs` ; les échéances ne sont pas stockées, elles se déduisent des dossiers.
+- Une location = un paiement le jour du départ, puis un tous les 7 jours. Chaque paiement compte dans la semaine calendaire (lundi → dimanche, heure de Paris) où il tombe. Tarif semaine : parts égales ; tarif jour ou mois : prorata des jours. Options au forfait : dans le premier paiement. Caution jamais comptée.
+- `en_attente` ne compte pas. `confirmée` = à encaisser. Encaissé = clés remises et échéance passée.
+- Tout changement de statut passe par `setBookingStatus` (enregistre `keysAt` et `endedAt`). Annulation ou restitution anticipée : les échéances après `endedAt` disparaissent, les précédentes restent. Annulée sans remise des clés : plus rien.
+- Véhicule de particulier : `split` est réparti sur les mêmes échéances ; la part B & W comprend les options.
+- Supprimer un dossier retire aussi ses paiements des semaines passées.

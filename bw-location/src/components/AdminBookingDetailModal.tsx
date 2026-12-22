@@ -97,7 +97,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
   };
 
   const handleDelete = () => {
-    const ok = window.confirm(`Supprimer définitivement la réservation ${booking.id} du registre ?`);
+    const ok = window.confirm(`Supprimer définitivement la réservation ${booking.id} du registre ? Ses paiements disparaîtront aussi de la comptabilité.`);
     if (ok) {
       onDeleteBooking(booking.id);
       onClose();

@@ -45,6 +45,7 @@ import {
 } from './externalListings.mjs';
 import { createPhotoStore, withPhoto, MAX_PHOTO_BYTES } from './photos.mjs';
 import { createExternalSheet } from './externalSheet.mjs';
+import { buildAccounting, setBookingStatus } from './accounting.mjs';
 
 // Vérifie les variables d'environnement avant tout (bloque le démarrage en production si invalide)
 validateEnv();
@@ -755,7 +756,7 @@ const server = http.createServer(async (req, res) => {
       if (!['en_attente', 'confirmée'].includes(db.bookings[idx].status)) {
         return sendJson(res, 409, { error: 'Cette réservation ne peut plus être annulée en ligne.' });
       }
-      db.bookings[idx].status = 'annulée';
+      setBookingStatus(db.bookings[idx], 'annulée');
       await saveDb(db);
       return sendJson(res, 200, { booking: withReview(db.bookings[idx], db.reviews) });
     }
@@ -965,6 +966,11 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { bookings: dbCache.bookings.map((b) => adminBooking(b, dbCache)) });
       }
 
+      // Chiffre d'affaires par semaine
+      if (method === 'GET' && pathname === '/api/admin/accounting') {
+        return sendJson(res, 200, buildAccounting(dbCache.bookings));
+      }
+
       const bookingMatch = pathname.match(/^\/api\/admin\/bookings\/([^/]+)$/);
       const carMatch = pathname.match(/^\/api\/admin\/cars\/([^/]+)$/);
 
@@ -977,7 +983,7 @@ const server = http.createServer(async (req, res) => {
         const db = loadDb();
         const idx = db.bookings.findIndex((b) => b.id === id);
         if (idx === -1) return sendJson(res, 404, { error: 'Dossier introuvable.' });
-        db.bookings[idx].status = body.status;
+        setBookingStatus(db.bookings[idx], body.status);
         await saveDb(db);
         return sendJson(res, 200, { booking: adminBooking(db.bookings[idx], db) });
       }

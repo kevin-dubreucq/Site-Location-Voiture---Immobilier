@@ -1,6 +1,6 @@
 // Petit client HTTP pour l'API B & W (server/index.mjs).
 // Toutes les écritures passent par ici : le serveur reste la source de vérité.
-import type { AdminReview, Booking, BookingRequest, Car, ExternalListing, ListingInput, PublicReviews, ReviewInput } from './types';
+import type { Accounting, AdminReview, Booking, BookingRequest, Car, ExternalListing, ListingInput, PublicReviews, ReviewInput } from './types';
 
 export class ApiError extends Error {
   status: number;
@@ -79,6 +79,8 @@ export const adminUpdateListing = (id: string, input: ListingInput) =>
 
 export const adminDeleteListing = (id: string) =>
   request<ListingsChanged>('DELETE', `/api/admin/listings/${encodeURIComponent(id)}`);
+
+export const adminAccounting = () => request<Accounting>('GET', '/api/admin/accounting');
 
 export const adminListReviews = () =>
   request<{ reviews: AdminReview[] }>('GET', '/api/admin/reviews').then((d) => d.reviews);

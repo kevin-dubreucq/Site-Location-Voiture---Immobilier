@@ -110,6 +110,39 @@ export interface Booking {
   externalOwner?: (ListingOwner & { listingId: string; plate: string }) | null;
 }
 
+// Comptabilité admin : semaines du lundi au dimanche, calculées par server/accounting.mjs
+export interface AccountingPayment {
+  bookingId: string;
+  client: string;
+  carName: string;
+  external: boolean;
+  status: Booking['status'];
+  number: number; // semaine de location payée (1, 2, 3…)
+  count: number;
+  dueDate: string;
+  amount: number;
+  taxes: number;
+  owner: number;
+  bw: number;
+  collected: boolean;
+}
+
+export interface AccountingWeek {
+  start: string; // lundi, AAAA-MM-JJ
+  total: number;
+  collected: number;
+  upcoming: number;
+  taxes: number;
+  owner: number;
+  bw: number;
+  payments: AccountingPayment[];
+}
+
+export interface Accounting {
+  currentWeek: string;
+  weeks: AccountingWeek[];
+}
+
 export interface ListingOwner {
   firstName: string;
   lastName: string;
