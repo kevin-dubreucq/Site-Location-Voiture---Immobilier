@@ -204,7 +204,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
-                <span className="text-stone-400 block text-[11px]">Identité Personnage RP</span>
+                <span className="text-stone-400 block text-[11px]">Nom et prénom</span>
                 <strong className="text-sm text-petrol-950 font-serif">
                   {booking.driver.civility} {booking.driver.firstName} {booking.driver.lastName}
                 </strong>

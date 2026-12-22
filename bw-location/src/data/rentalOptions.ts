@@ -23,7 +23,7 @@ export const RENTAL_OPTIONS: RentalOption[] = [
   {
     key: 'conducteur',
     label: 'Conducteur additionnel',
-    description: 'Un second citoyen peut prendre le volant. Donnez son nom et prénom RP lors de l’appel.',
+    description: 'Un second citoyen peut prendre le volant. Donnez son nom et prénom lors de l’appel.',
     price: 100,
     per: 'jour',
   },

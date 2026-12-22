@@ -479,19 +479,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-semibold text-stone-700 block mb-1">Prénom de votre personnage RP *</label>
-                  <input
-                    type="text"
-                    value={driver.firstName}
-                    onChange={(e) => setDriver({ ...driver, firstName: e.target.value })}
-                    placeholder="Ex: Franklin"
-                    className={`w-full p-2.5 rounded-xl border text-xs sm:text-sm ${errors.firstName ? 'border-rose-500' : 'border-sand-300'}`}
-                  />
-                  {errors.firstName && <span className="text-[10px] text-rose-500">{errors.firstName}</span>}
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold text-stone-700 block mb-1">Nom de famille RP *</label>
+                  <label className="text-[11px] font-semibold text-stone-700 block mb-1">Nom *</label>
                   <input
                     type="text"
                     value={driver.lastName}
@@ -500,6 +488,18 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                     className={`w-full p-2.5 rounded-xl border text-xs sm:text-sm ${errors.lastName ? 'border-rose-500' : 'border-sand-300'}`}
                   />
                   {errors.lastName && <span className="text-[10px] text-rose-500">{errors.lastName}</span>}
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-semibold text-stone-700 block mb-1">Prénom *</label>
+                  <input
+                    type="text"
+                    value={driver.firstName}
+                    onChange={(e) => setDriver({ ...driver, firstName: e.target.value })}
+                    placeholder="Ex: Franklin"
+                    className={`w-full p-2.5 rounded-xl border text-xs sm:text-sm ${errors.firstName ? 'border-rose-500' : 'border-sand-300'}`}
+                  />
+                  {errors.firstName && <span className="text-[10px] text-rose-500">{errors.firstName}</span>}
                 </div>
               </div>
 

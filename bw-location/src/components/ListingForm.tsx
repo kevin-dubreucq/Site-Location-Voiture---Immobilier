@@ -155,8 +155,8 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
       <fieldset>
         <legend className={legendCls}>Le propriétaire</legend>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {text('firstName', 'Prénom RP', { required: true, maxLength: 60, autoComplete: 'off' })}
-          {text('lastName', 'Nom RP', { required: true, maxLength: 60, autoComplete: 'off' })}
+          {text('lastName', 'Nom', { required: true, maxLength: 60, autoComplete: 'off' })}
+          {text('firstName', 'Prénom', { required: true, maxLength: 60, autoComplete: 'off' })}
           {text('phone', 'Téléphone en jeu', { required: true, maxLength: 30, type: 'tel', placeholder: '907-0000', autoComplete: 'off' })}
           {text('email', 'Email ou pseudo@discord', { required: true, maxLength: 120, autoComplete: 'off' })}
         </div>

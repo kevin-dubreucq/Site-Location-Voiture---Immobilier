@@ -787,7 +787,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <thead>
                     <tr className="bg-sand-50 border-b border-sand-200 text-stone-500 font-semibold uppercase tracking-wider text-[10px]">
                       <th className="p-3.5">Réf & Reçu le</th>
-                      <th className="p-3.5">Conducteur (Client RP)</th>
+                      <th className="p-3.5">Conducteur (client)</th>
                       <th className="p-3.5">Véhicule & Config GTA</th>
                       <th className="p-3.5">Prise en charge</th>
                       <th className="p-3.5">Paiement sur place</th>
