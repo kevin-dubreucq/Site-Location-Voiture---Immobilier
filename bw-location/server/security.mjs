@@ -259,6 +259,37 @@ export function safeHttpsUrl(value, max = 1000) {
 const FUEL_TYPES = ['Thermique', 'Électrique'];
 export const CAR_ID_RE = /^[a-z0-9][a-z0-9-]{0,79}$/i;
 
+// Collection attribuée selon la catégorie quand la colonne « Collection » est vide
+const COLLECTION_BY_CATEGORY = {
+  compacte: 'Citadines',
+  moto: 'Motos',
+  sportive: 'Sport & Drift',
+  coupe: 'Sport & Drift',
+  drift: 'Sport & Drift',
+  muscle: 'Sport & Drift',
+  rallye: 'Sport & Drift',
+  'grosse cylindree': 'Sport & Drift',
+  'super sportive': 'Prestige & Diamond',
+  collection: 'Prestige & Diamond',
+  'sportive classique': 'Classiques & Lowriders',
+  lowrider: 'Classiques & Lowriders',
+  berline: 'Exécutive & VIP',
+  suv: 'Off-Road & SUV',
+  'tout-terrain / 4x4': 'Off-Road & SUV',
+  'bus / transport': 'Transport & Utilitaires',
+  'camion / poids lourd': 'Transport & Utilitaires',
+  utilitaire: 'Transport & Utilitaires',
+  remorque: 'Transport & Utilitaires',
+  van: 'Transport & Utilitaires',
+};
+
+export function defaultCollection({ name, category, fuelType }) {
+  if (/f&f|fast\s*(&|and|et)\s*furious/i.test(name)) return 'Fast & Furious';
+  if (fuelType === 'Électrique') return 'Électrique Futur';
+  const key = category.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  return Object.hasOwn(COLLECTION_BY_CATEGORY, key) ? COLLECTION_BY_CATEGORY[key] : 'Autres véhicules';
+}
+
 // Renvoie { car } ou { error }
 export function validateCar(input, id) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'Véhicule invalide.' };
@@ -312,8 +343,8 @@ export function validateCar(input, id) {
   };
   if (!car.category) return { error: 'La catégorie est requise.' };
 
-  const collection = cleanStr(input.collection, 60);
-  if (collection) car.collection = collection;
+  // Collection obligatoire : si elle manque, elle est déduite du véhicule
+  car.collection = cleanStr(input.collection, 60) || defaultCollection(car);
   const originalPrice = input.originalPrice == null || input.originalPrice === '' ? null : num(input.originalPrice, 0, 1_000_000);
   if (originalPrice) car.originalPrice = originalPrice;
   const pricePerWeek = num(input.pricePerWeek, 0, 100_000_000);
