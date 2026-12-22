@@ -3,6 +3,7 @@ import { ExternalListing, FuelType, ListingInput } from '../types';
 import { GTA_BRAND_NAMES } from '../data/gtaBrands';
 import { DEPOSIT_AMOUNT } from '../data/deposit';
 import { SHARE_PARTS, splitPrice } from '../data/externalShare';
+import { PricingMode, ratesFromDay, ratesFromNewPrice } from '../data/pricing';
 
 interface ListingFormProps {
   categories: string[];
@@ -19,6 +20,14 @@ const LEVELS = [
   ['transmissionLevel', 'Transmission'],
   ['suspensionLevel', 'Suspension'],
 ] as const;
+
+const PRICING_CHOICES: { mode: PricingMode; title: string; text: string; recommended?: boolean }[] = [
+  { mode: 'manual', title: 'Je fixe les trois prix', text: 'Vous indiquez le jour, la semaine et le mois.' },
+  { mode: 'day', title: 'Je fixe le prix au jour', text: 'La semaine et le mois sont calculés pour vous.' },
+  { mode: 'new', title: 'Je donne le prix neuf', text: 'Tout est calculé, préparation comprise.', recommended: true },
+];
+
+const STOCK = { engineLevel: 1, brakesLevel: 1, transmissionLevel: 1, suspensionLevel: 1, turbo: false };
 
 const inputCls =
   'mt-1.5 w-full h-11 px-3 rounded-lg border border-sand-300 bg-white text-sm font-normal text-stone-800 focus:outline-hidden focus:border-terracotta-600 focus:ring-2 focus:ring-terracotta-500/30';
@@ -50,6 +59,9 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
     transmissionLevel: car?.tuning.transmissionLevel ?? 1,
     suspensionLevel: car?.tuning.suspensionLevel ?? 1,
     turbo: car?.tuning.turbo ?? false,
+    // Première demande sans mode enregistré : on garde ses prix, ou on complète ceux qui manquent
+    pricingMode: (listing ? listing.pricing?.mode ?? (car?.pricePerWeek && car.pricePerMonth ? 'manual' : 'day') : 'new') as PricingMode,
+    newPrice: listing?.pricing?.newPrice ? String(listing.pricing.newPrice) : '',
     pricePerDay: car ? String(car.pricePerDay) : '',
     pricePerWeek: car?.pricePerWeek ? String(car.pricePerWeek) : '',
     pricePerMonth: car?.pricePerMonth ? String(car.pricePerMonth) : '',
@@ -63,7 +75,7 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
   type Field = keyof typeof f;
   const set = <K extends Field>(key: K, value: (typeof f)[K]) => setF((prev) => ({ ...prev, [key]: value }));
 
-  const text = (key: Exclude<Field, 'turbo'>, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+  const text = (key: Exclude<Field, 'turbo' | 'pricingMode'>, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <label className={labelCls}>
       {label}
       <input
@@ -78,7 +90,24 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
   // Pas d'envoi possible sans accord sur le partage (le serveur le refuse aussi)
   const needsAgreement = !listing && !accepted;
 
-  const price = Math.round(Number(f.pricePerDay)) || 0;
+  const tuning = {
+    engineLevel: f.engineLevel,
+    brakesLevel: f.brakesLevel,
+    transmissionLevel: f.transmissionLevel,
+    suspensionLevel: f.suspensionLevel,
+    turbo: f.turbo,
+  };
+  const wholeNumber = (v: string) => Math.max(0, Math.round(Number(v)) || 0);
+  const day = wholeNumber(f.pricePerDay);
+  const newPrice = wholeNumber(f.newPrice);
+  // Aperçu seulement : le serveur refait le calcul à l'envoi
+  const computed =
+    f.pricingMode === 'day' && day > 0 ? ratesFromDay(day)
+    : f.pricingMode === 'new' && newPrice > 0 ? ratesFromNewPrice(newPrice, { ...f, tuning })
+    : null;
+  const tuningPerDay =
+    f.pricingMode === 'new' && computed ? computed.pricePerDay - ratesFromNewPrice(newPrice, { ...f, tuning: STOCK }).pricePerDay : 0;
+  const price = f.pricingMode === 'new' ? computed?.pricePerDay ?? 0 : day;
   const share = splitPrice(price);
   // La catégorie et la collection enregistrées restent proposées même si le catalogue ne les utilise plus
   const categoryChoices = car && !categories.includes(car.category) ? [car.category, ...categories] : categories;
@@ -102,16 +131,12 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
           seats: Number(f.seats),
           doors: Number(f.doors),
           luggage: Number(f.luggage),
-          tuning: {
-            engineLevel: f.engineLevel,
-            brakesLevel: f.brakesLevel,
-            transmissionLevel: f.transmissionLevel,
-            suspensionLevel: f.suspensionLevel,
-            turbo: f.turbo,
-          },
-          pricePerDay: Number(f.pricePerDay),
-          pricePerWeek: optionalNumber(f.pricePerWeek),
-          pricePerMonth: optionalNumber(f.pricePerMonth),
+          tuning,
+          pricingMode: f.pricingMode,
+          newPrice: f.pricingMode === 'new' ? optionalNumber(f.newPrice) : null,
+          pricePerDay: f.pricingMode === 'new' ? null : optionalNumber(f.pricePerDay),
+          pricePerWeek: f.pricingMode === 'manual' ? optionalNumber(f.pricePerWeek) : null,
+          pricePerMonth: f.pricingMode === 'manual' ? optionalNumber(f.pricePerMonth) : null,
           image: f.image.trim(),
           description: f.description,
         },
@@ -200,15 +225,66 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
 
       <fieldset>
         <legend className={legendCls}>Le tarif de location</legend>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {text('pricePerDay', 'Par jour (€)', { required: true, type: 'number', min: 1, max: 1000000, step: 1 })}
-          {text('pricePerWeek', 'Par semaine (€)', { type: 'number', min: 1, step: 1, placeholder: 'Facultatif' })}
-          {text('pricePerMonth', 'Par mois (€)', { type: 'number', min: 1, step: 1, placeholder: 'Facultatif' })}
+        <div role="radiogroup" aria-label="Comment fixer le tarif" className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+          {PRICING_CHOICES.map((c) => (
+            <label
+              key={c.mode}
+              className={`flex items-start gap-2.5 rounded-xl border p-3.5 cursor-pointer focus-within:ring-2 focus-within:ring-terracotta-500/30 ${
+                f.pricingMode === c.mode ? 'border-terracotta-600 bg-sand-50' : 'border-sand-300 hover:bg-sand-50'
+              }`}
+            >
+              <input
+                type="radio"
+                name="pricingMode"
+                checked={f.pricingMode === c.mode}
+                onChange={() => set('pricingMode', c.mode)}
+                className="mt-0.5 w-4 h-4 accent-terracotta-600 shrink-0"
+              />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-petrol-950">{c.title}</span>
+                <span className="block mt-0.5 text-xs text-stone-600">{c.text}</span>
+                {c.recommended && (
+                  <span className="inline-block mt-2 px-2 py-0.5 rounded-full bg-ember-500 text-ink-950 text-[11px] font-bold">Recommandé</span>
+                )}
+              </span>
+            </label>
+          ))}
         </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {f.pricingMode === 'new'
+            ? text('newPrice', 'Prix neuf, sans la préparation (€)', { required: true, type: 'number', min: 1, step: 1 })
+            : text('pricePerDay', 'Par jour (€)', { required: true, type: 'number', min: 1, step: 1 })}
+          {f.pricingMode === 'manual' && (
+            <>
+              {text('pricePerWeek', 'Par semaine (€)', { required: true, type: 'number', min: 1, step: 1 })}
+              {text('pricePerMonth', 'Par mois (€)', { required: true, type: 'number', min: 1, step: 1 })}
+            </>
+          )}
+        </div>
+        {computed && (
+          <div className="mt-4" aria-live="polite">
+            <dl className="grid grid-cols-3 gap-3 rounded-xl border border-sand-200 bg-sand-50 p-4">
+              {([['Jour', computed.pricePerDay], ['Semaine', computed.pricePerWeek], ['Mois', computed.pricePerMonth]] as const).map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-xs text-stone-600">{label}</dt>
+                  <dd className="font-mono text-base sm:text-lg text-petrol-950">{euros(value)}</dd>
+                </div>
+              ))}
+            </dl>
+            {f.pricingMode === 'new' && (
+              <p className="mt-2 text-xs text-stone-600">
+                {tuningPerDay > 0
+                  ? `Dont ${euros(tuningPerDay)} par jour pour la préparation.`
+                  : 'Moteur, freins, transmission, suspension et turbo font monter le tarif.'}
+                {!f.category && ' Choisissez la catégorie plus haut : elle peut changer le tarif.'}
+              </p>
+            )}
+          </div>
+        )}
         <p className="mt-3 text-xs text-stone-600">Caution demandée au client : {euros(DEPOSIT_AMOUNT)}, la même pour tous les véhicules.</p>
         <div className="mt-4 rounded-xl bg-petrol-950 text-white p-4 sm:p-5" aria-live="polite">
           <div className="text-xs text-white/65 mb-3">
-            {price > 0 ? `Pour une journée louée ${euros(price)}` : 'Indiquez un tarif par jour pour voir votre part'}
+            {price > 0 ? `Pour une journée louée ${euros(price)}` : f.pricingMode === 'new' ? 'Indiquez le prix neuf pour voir votre part' : 'Indiquez un tarif par jour pour voir votre part'}
           </div>
           <dl className="grid grid-cols-3 gap-3">
             {SHARE_PARTS.map((p) => (

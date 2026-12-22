@@ -2,7 +2,8 @@
 // Rangés dans db.externalListings, à part de db.cars : la synchro Google Sheets remplace db.cars en entier.
 // Le nom, le téléphone et la plaque du propriétaire ne sortent jamais des routes admin.
 import crypto from 'crypto';
-import { cleanStr, safeHttpsUrl, validateCar, DEPOSIT_AMOUNT, EMAIL_RE } from './security.mjs';
+import { PRICING_MODES, ratesFromDay, ratesFromNewPrice } from './pricing.mjs';
+import { cleanStr, safeHttpsUrl, validateCar, DEPOSIT_AMOUNT, EMAIL_RE, MAX_AMOUNT } from './security.mjs';
 
 // Partage du prix de location. Mêmes taux que src/data/externalShare.ts : garder les deux identiques.
 export const SHARE = { taxes: 0.2, owner: 0.4, bw: 0.4 };
@@ -11,7 +12,6 @@ export const MAX_PENDING_LISTINGS = 200;
 
 const FALLBACK_PHOTO = 'https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=1200&q=80';
 const PHONE_RE = /^[0-9+ .()-]{6,30}$/;
-const MAX_PRICE = 1_000_000;
 const ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 // B & W reçoit le reste, pour que la somme des trois parts tombe toujours juste
@@ -22,13 +22,31 @@ export function splitPrice(base) {
 }
 
 // Montant entier positif, null si la case est vide, undefined si la valeur est invalide
-function amount(value, max = MAX_PRICE) {
+function amount(value) {
   if (value === undefined || value === null || value === '') return null;
   const n = Number(value);
-  return Number.isFinite(n) && n >= 1 && n <= max ? Math.round(n) : undefined;
+  return Number.isFinite(n) && n >= 1 && n <= MAX_AMOUNT ? Math.round(n) : undefined;
 }
 
-// Renvoie { data: { owner, plate, car } } ou { error }
+// Trois façons de fixer le tarif : les trois prix, le jour seul, ou le prix neuf.
+// Les prix calculés le sont ici : ceux envoyés par le navigateur ne comptent pas.
+function resolveRates(v, vehicle) {
+  if (!PRICING_MODES.includes(v.pricingMode)) return { error: 'Choisissez comment fixer le tarif.' };
+  if (v.pricingMode === 'new') {
+    const newPrice = amount(v.newPrice);
+    if (!newPrice) return { error: 'Prix neuf du véhicule invalide.' };
+    return { pricing: { mode: 'new', newPrice }, rates: ratesFromNewPrice(newPrice, vehicle) };
+  }
+  const pricePerDay = amount(v.pricePerDay);
+  if (!pricePerDay) return { error: 'Tarif par jour invalide.' };
+  if (v.pricingMode === 'day') return { pricing: { mode: 'day' }, rates: ratesFromDay(pricePerDay) };
+  const pricePerWeek = amount(v.pricePerWeek);
+  const pricePerMonth = amount(v.pricePerMonth);
+  if (!pricePerWeek || !pricePerMonth) return { error: 'Indiquez aussi un tarif par semaine et par mois valides.' };
+  return { pricing: { mode: 'manual' }, rates: { pricePerDay, pricePerWeek, pricePerMonth } };
+}
+
+// Renvoie { data: { owner, plate, pricing, car } } ou { error }
 export function validateListing(body, { carId, categories, collections }) {
   const o = body.owner && typeof body.owner === 'object' ? body.owner : {};
   const owner = {
@@ -50,14 +68,6 @@ export function validateListing(body, { carId, categories, collections }) {
   const collection = cleanStr(v.collection, 60);
   if (!collections.includes(collection)) return { error: 'Choisissez une collection de la liste.' };
 
-  const pricePerDay = amount(v.pricePerDay);
-  if (!pricePerDay) return { error: 'Tarif par jour invalide.' };
-  const pricePerWeek = amount(v.pricePerWeek, MAX_PRICE * 7);
-  const pricePerMonth = amount(v.pricePerMonth, MAX_PRICE * 30);
-  if (pricePerWeek === undefined || pricePerMonth === undefined) {
-    return { error: 'Tarif par semaine ou par mois invalide.' };
-  }
-
   const rawImage = cleanStr(v.image, 1001);
   const image = rawImage ? safeHttpsUrl(rawImage) : FALLBACK_PHOTO;
   if (!image) return { error: 'La photo doit être un lien https:// valide.' };
@@ -70,9 +80,7 @@ export function validateListing(body, { carId, categories, collections }) {
       brand: v.brand,
       category,
       collection,
-      pricePerDay,
-      pricePerWeek,
-      pricePerMonth,
+      pricePerDay: 1, // remplacé plus bas, une fois la préparation vérifiée
       depositAmount: DEPOSIT_AMOUNT,
       tuning: v.tuning,
       seats: v.seats,
@@ -92,7 +100,9 @@ export function validateListing(body, { carId, categories, collections }) {
     carId
   );
   if (error) return { error };
-  return { data: { owner, plate, car } };
+  const { pricing, rates, error: rateError } = resolveRates(v, car);
+  if (rateError) return { error: rateError };
+  return { data: { owner, plate, pricing, car: { ...car, ...rates } } };
 }
 
 export function newListingIds(listings) {

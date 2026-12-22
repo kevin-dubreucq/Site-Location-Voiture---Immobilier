@@ -237,6 +237,9 @@ export function cleanStr(value, max = 120) {
   return String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 }
 
+// Pas de plafond sur les prix : seulement la limite des nombres entiers exacts
+export const MAX_AMOUNT = Number.MAX_SAFE_INTEGER;
+
 function num(value, min, max, { integer = false } = {}) {
   const n = Number(value);
   if (!Number.isFinite(n) || n < min || n > max) return null;
@@ -298,7 +301,7 @@ export function validateCar(input, id) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'Véhicule invalide.' };
   const name = cleanStr(input.name, 80);
   if (!name) return { error: 'Le nom du véhicule est requis.' };
-  const pricePerDay = num(input.pricePerDay, 0, 1_000_000);
+  const pricePerDay = num(input.pricePerDay, 0, MAX_AMOUNT);
   if (pricePerDay === null) return { error: 'Prix par jour invalide.' };
   const image = safeHttpsUrl(input.image);
   if (!image) return { error: 'La photo doit être un lien https:// valide.' };
@@ -348,11 +351,11 @@ export function validateCar(input, id) {
 
   // Collection obligatoire : si elle manque, elle est déduite du véhicule
   car.collection = cleanStr(input.collection, 60) || defaultCollection(car);
-  const originalPrice = input.originalPrice == null || input.originalPrice === '' ? null : num(input.originalPrice, 0, 1_000_000);
+  const originalPrice = input.originalPrice == null || input.originalPrice === '' ? null : num(input.originalPrice, 0, MAX_AMOUNT);
   if (originalPrice) car.originalPrice = originalPrice;
-  const pricePerWeek = num(input.pricePerWeek, 0, 100_000_000);
+  const pricePerWeek = num(input.pricePerWeek, 0, MAX_AMOUNT);
   if (pricePerWeek) car.pricePerWeek = pricePerWeek;
-  const pricePerMonth = num(input.pricePerMonth, 0, 100_000_000);
+  const pricePerMonth = num(input.pricePerMonth, 0, MAX_AMOUNT);
   if (pricePerMonth) car.pricePerMonth = pricePerMonth;
   for (const k of ['tag', 'transmission', 'autonomyOrConsumption', 'power']) {
     const v = cleanStr(input[k], 60);

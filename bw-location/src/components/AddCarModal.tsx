@@ -421,8 +421,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
                 <label className="text-[11px] font-semibold text-stone-700 block mb-1">Prix par jour (€) *</label>
                 <input
                   type="number"
-                  min="20"
-                  max="2000"
+                  min="1"
                   value={pricePerDay}
                   onChange={(e) => setPricePerDay(Number(e.target.value))}
                   className="w-full p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-sand-50/50 font-bold text-petrol-950"

@@ -130,7 +130,9 @@ export interface ListingInput {
     doors: number;
     luggage: number;
     tuning: TuningSpecs;
-    pricePerDay: number;
+    pricingMode: 'manual' | 'day' | 'new';
+    newPrice: number | null; // prix neuf, seulement pour le mode « new »
+    pricePerDay: number | null;
     pricePerWeek: number | null;
     pricePerMonth: number | null;
     image: string;
@@ -144,6 +146,7 @@ export interface ExternalListing {
   status: 'en_attente' | 'validée' | 'refusée' | 'retirée';
   owner: ListingOwner;
   plate: string;
+  pricing?: { mode: 'manual' | 'day' | 'new'; newPrice?: number }; // absent des premières demandes
   car: Car;
   createdAt: string;
   validatedAt: string | null;

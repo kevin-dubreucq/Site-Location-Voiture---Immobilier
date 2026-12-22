@@ -113,6 +113,7 @@ export const AdminListingsPanel: React.FC<AdminListingsPanelProps> = ({ data, ca
                 {car.pricePerWeek ? ` · semaine ${euros(car.pricePerWeek)}` : ''}
                 {car.pricePerMonth ? ` · mois ${euros(car.pricePerMonth)}` : ''}
                 {` · caution ${euros(car.depositAmount)}`}
+                {l.pricing?.newPrice ? ` · calculé sur un prix neuf de ${euros(l.pricing.newPrice)}` : ''}
               </p>
               <p>
                 Moteur {level(car.tuning.engineLevel)}, freins {level(car.tuning.brakesLevel)}, transmission {level(car.tuning.transmissionLevel)}, suspension {level(car.tuning.suspensionLevel)}, {car.tuning.turbo ? 'turbo' : 'sans turbo'}
