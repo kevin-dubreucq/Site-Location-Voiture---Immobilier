@@ -1,6 +1,6 @@
 import React from 'react';
 import { Car as CarType } from '../types';
-import { Sparkles, Crown, Flame, Shield, Mountain, Zap, ArrowRight } from 'lucide-react';
+import { Sparkles, Crown, Flame, Shield, Mountain, Zap, ArrowRight, Gauge, Trophy, Car, Bike, Building2, Truck } from 'lucide-react';
 import { SectionHeading } from './ui/SectionHeading';
 import { CarImage } from './ui/CarImage';
 
@@ -46,6 +46,48 @@ const getCollectionMeta = (name: string) => {
         icon: Zap,
         desc: 'Accélérations silencieuses et motorisations 100% électriques',
         accent: 'from-cyan-500/20 to-emerald-500/20 border-cyan-400/30',
+        iconColor: 'text-cyan-400',
+      };
+    case 'Fast & Furious':
+      return {
+        icon: Gauge,
+        desc: 'Les préparations street racing inspirées de la saga',
+        accent: 'from-rose-500/20 to-petrol-700/30 border-rose-400/30',
+        iconColor: 'text-rose-400',
+      };
+    case 'Cars':
+      return {
+        icon: Trophy,
+        desc: 'Flash McQueen, Martin, Sally et toute la bande de Radiator Springs',
+        accent: 'from-amber-500/20 to-petrol-700/30 border-amber-400/30',
+        iconColor: 'text-amber-400',
+      };
+    case 'Classiques & Lowriders':
+      return {
+        icon: Car,
+        desc: 'Anciennes de caractère et lowriders pour parader sur Vinewood',
+        accent: 'from-terracotta-500/20 to-petrol-700/30 border-terracotta-400/30',
+        iconColor: 'text-terracotta-400',
+      };
+    case 'Motos':
+      return {
+        icon: Bike,
+        desc: 'Choppers, tout-terrain et sportives sur deux roues',
+        accent: 'from-sky-500/20 to-petrol-700/30 border-sky-400/30',
+        iconColor: 'text-sky-400',
+      };
+    case 'Citadines':
+      return {
+        icon: Building2,
+        desc: 'Petites, maniables et économiques pour la ville',
+        accent: 'from-emerald-500/20 to-petrol-700/30 border-emerald-400/30',
+        iconColor: 'text-emerald-400',
+      };
+    case 'Transport & Utilitaires':
+      return {
+        icon: Truck,
+        desc: 'Camions, vans, dépanneuse et remorques pour vos chantiers',
+        accent: 'from-cyan-500/20 to-petrol-700/30 border-cyan-400/30',
         iconColor: 'text-cyan-400',
       };
     default:
@@ -105,7 +147,7 @@ export const CollectionsMenu: React.FC<CollectionsMenuProps> = ({
           }
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           {availableCollections.map((colName, i) => {
             const inCollection = cars.filter((c) => c.collection === colName);
             const count = inCollection.length;
