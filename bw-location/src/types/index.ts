@@ -263,6 +263,32 @@ export interface ExternalListing {
   validatedAt: string | null;
 }
 
+// Bien immobilier tel que saisi dans l'admin
+export interface PropertyInput {
+  title: string;
+  type: string;
+  deal: 'location' | 'vente';
+  status: 'brouillon' | 'disponible' | 'réservé' | 'conclu';
+  district: string;
+  price: number; // loyer par semaine, ou prix de vente
+  deposit: number; // location seulement, 0 = pas de caution affichée
+  rooms: number; // 0 = non précisé
+  parking: number;
+  furnished: boolean;
+  photos: string[];
+  description: string;
+  privateNote: string; // admin seulement
+}
+
+export interface AdminProperty extends PropertyInput {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Bien visible sur le site (disponible ou réservé)
+export type Property = Omit<AdminProperty, 'privateNote' | 'updatedAt'>;
+
 export interface ReviewInput {
   serviceRating: number; // Prestation B & W, 1 à 5
   vehicleRating: number; // Véhicule loué, 1 à 5
