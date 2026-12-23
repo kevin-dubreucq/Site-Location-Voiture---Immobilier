@@ -298,7 +298,10 @@ export function defaultCollection({ name, category, fuelType }) {
 
 // Photo d'un véhicule : lien https:// ou photo envoyée sur le site (server/photos.mjs)
 export const PHOTO_PATH_RE = /^\/photos\/([a-f0-9]{32})$/;
+// Pictogramme de voiture grise (public/), affiché pour tout véhicule sans photo
+export const DEFAULT_PHOTO = '/vehicule-sans-photo.svg';
 export function photoUrl(value) {
+  if (value === DEFAULT_PHOTO) return value;
   return typeof value === 'string' && PHOTO_PATH_RE.test(value) ? value : safeHttpsUrl(value);
 }
 
