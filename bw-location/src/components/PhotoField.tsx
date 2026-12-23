@@ -15,6 +15,7 @@ export const PhotoField: React.FC<PhotoFieldProps> = ({ value, onChange, onBusyC
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const uploaded = value.startsWith('/photos/');
+  const link = value.startsWith('https:') || !value.startsWith('/') ? value : '';
 
   const pick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -49,7 +50,7 @@ export const PhotoField: React.FC<PhotoFieldProps> = ({ value, onChange, onBusyC
         Ou un lien https
         <input
           type="url"
-          value={uploaded ? '' : value}
+          value={link}
           onChange={(e) => onChange(e.target.value)}
           pattern="https://.*"
           maxLength={1000}
