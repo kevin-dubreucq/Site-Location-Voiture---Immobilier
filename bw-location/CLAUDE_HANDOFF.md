@@ -109,13 +109,15 @@
 - Fichier de l'appareil : réduit à 1600 px dans le navigateur (`src/data/photo.ts`), `POST /api/admin/photos` (JPG, PNG, WebP, 1,5 Mo max), rangé dans le stockage sous `photo-<id>`, servi par `GET /photos/<id>`.
 - Véhicules de particuliers : même champ (`PhotoField`) dans « Modifier ». Le formulaire public n'accepte qu'un lien, pas d'envoi de fichier.
 
-## 9. Comptabilité par semaine (22/12/2026)
-- Admin : onglet « Comptabilité » (`AdminAccountingPanel`), route `GET /api/admin/accounting`. Tout le calcul est dans `server/accounting.mjs` ; les échéances ne sont pas stockées, elles se déduisent des dossiers.
-- Une location = un paiement le jour du départ, puis un tous les 7 jours. Chaque paiement compte dans la semaine calendaire (lundi → dimanche, heure de Paris) où il tombe. Tarif semaine : parts égales ; tarif jour ou mois : prorata des jours. Options au forfait : dans le premier paiement. Caution jamais comptée.
-- `en_attente` ne compte pas. `confirmée` = à encaisser. Encaissé = clés remises et échéance passée.
-- Tout changement de statut passe par `setBookingStatus` (enregistre `keysAt` et `endedAt`). Annulation ou restitution anticipée : les échéances après `endedAt` disparaissent, les précédentes restent. Annulée sans remise des clés : plus rien.
-- Véhicule de particulier : `split` est réparti sur les mêmes échéances ; la part B & W comprend les options.
-- Supprimer un dossier retire aussi ses paiements des semaines passées.
+## 9. Comptabilité (23/12/2026)
+- Admin : onglet « Comptabilité » (`AdminAccountingPanel` + `src/components/accounting/`), textes, dates et export CSV dans `src/utils/accounting.ts`. Tout le calcul et toutes les règles sont dans `server/accounting.mjs`. Les données sont chargées par `AdminDashboard`, qui affiche aussi le CA de la semaine en haut.
+- **Dû** : recalculé depuis les dossiers. Un paiement le jour du départ, puis tous les 7 jours. Tarif semaine : parts égales ; tarif jour ou mois : prorata des jours ; options au forfait dans le premier paiement. `en_attente` ne compte pas. États : `late` (clés remises et date passée), `due`, `keys` (clés non remises). Annulation ou restitution anticipée : les échéances après `endedAt` disparaissent.
+- **Payé** : écrit dans `db.accounting` (`payments`, `entries`, `deposits`, `payouts`, `closedWeeks`) avec une copie du client et du véhicule. Supprimer un dossier ou changer son statut ne modifie donc jamais ce qui est encaissé.
+- **CA d'une semaine** = argent reçu cette semaine-là (date du paiement, lundi → dimanche, heure de Paris) + amendes + dégâts + cautions retenues − remises − remboursements. **Bénéfice** = CA − taxes − part des propriétaires − dépenses. Les ajustements sont entièrement pour B & W, même sur un véhicule de particulier.
+- Clôture : semaines terminées seulement ; aucune écriture ne peut plus y être datée ni annulée. Réouverture possible, tracée dans le journal de sécurité.
+- Routes : `GET /api/admin/accounting` ; `POST|DELETE …/payments`, `…/entries`, `…/payouts` ; `POST|PATCH|DELETE …/deposits` ; `PUT …/weeks/:lundi`. Chaque écriture renvoie toute la comptabilité.
+- Le nom de l'employé est déclaratif (un seul compte admin). Pas de paiement partiel. Les retards de restitution et les prolongations ne sont pas facturés (choix de Kevin).
+- Tout changement de statut passe par `setBookingStatus` (enregistre `keysAt` et `endedAt`).
 
 ## 10. Téléphones (22/12/2026)
 - Tout est réglé sous 640 px (`max-sm:` ou valeurs de base suivies de `sm:`). Au-dessus, l'affichage ordinateur ne doit pas bouger.
