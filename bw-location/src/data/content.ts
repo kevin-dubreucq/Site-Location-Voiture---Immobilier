@@ -18,7 +18,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     category: 'Réservation & Annulation',
     question: 'Que se passe-t-il si je dois annuler ou modifier mon trajet ?',
-    answer: 'L’annulation et la modification sont gratuites et sans pénalité jusqu’à 2 heures avant l’heure de départ prévue. Vous pouvez annuler en 1 clic depuis le portail « Gérer ma réservation » avec votre référence de bon.'
+    answer: 'L’annulation est gratuite jusqu’à 2 heures avant le départ, depuis « Mes réservations », avec votre référence et votre email. Pour changer les dates ou les options, appelez-nous : la modification est gratuite aussi.'
   },
   {
     category: 'Prise en charge',
@@ -41,7 +41,7 @@ export const WHY_POINTS = [
   {
     number: '03',
     title: 'Annulation libre jusqu’à H-2',
-    desc: 'Un imprévu ? Annulez ou modifiez votre réservation gratuitement sans justificatif jusqu’à 2 heures avant le départ.'
+    desc: 'Un imprévu ? Annulez gratuitement en ligne, sans justificatif, jusqu’à 2 heures avant le départ. Pour modifier, un appel suffit.'
   },
   {
     number: '04',

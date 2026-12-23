@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { selectedOptionLabels } from '../data/rentalOptions';
 import { bookingDurationLabel } from '../utils/pricing';
 import confetti from 'canvas-confetti';
+import { QRCodeSVG } from 'qrcode.react';
 import { Booking } from '../types';
 import { locationLabel } from '../data/agencies';
 import { CONTACTS } from '../data/contacts';
@@ -19,8 +20,7 @@ import {
   AlertCircle,
   FileText,
   Clock,
-  Sparkles,
-  QrCode
+  Sparkles
 } from 'lucide-react';
 
 interface BookingConfirmationModalProps {
@@ -28,6 +28,40 @@ interface BookingConfirmationModalProps {
   onClose: () => void;
   onCopySuccess: () => void;
 }
+
+// Le bon dit où en est vraiment le dossier : une demande n'est confirmée qu'après l'appel de l'équipe
+const STATES: Record<Booking['status'], { badge: string; tone: string; title: (name: string) => string; text: string }> = {
+  en_attente: {
+    badge: 'DEMANDE ENVOYÉE',
+    tone: 'bg-amber-100 text-amber-800',
+    title: (name) => `Merci ${name} !`,
+    text: 'Votre demande est bien reçue, elle reste à valider. Nous vous gardons ces dates 24 heures, le temps de vous appeler pour confirmer et fixer le lieu de retrait.',
+  },
+  'confirmée': {
+    badge: 'RÉSERVATION CONFIRMÉE',
+    tone: 'bg-emerald-100 text-emerald-800',
+    title: (name) => `C’est confirmé, ${name} !`,
+    text: 'Le véhicule est réservé à votre nom. Présentez ce bon pour récupérer les clés et régler sur place.',
+  },
+  'clés_remises': {
+    badge: 'LOCATION EN COURS',
+    tone: 'bg-sky-100 text-sky-800',
+    title: (name) => `Bonne route, ${name} !`,
+    text: 'Les clés vous ont été remises. Pensez à la date et à l’heure de restitution ci-dessous.',
+  },
+  'terminée': {
+    badge: 'LOCATION TERMINÉE',
+    tone: 'bg-stone-100 text-stone-700',
+    title: (name) => `Merci ${name} !`,
+    text: 'Le véhicule a été restitué. Vous pouvez laisser un avis depuis « Mes réservations ».',
+  },
+  'annulée': {
+    badge: 'RÉSERVATION ANNULÉE',
+    tone: 'bg-rose-100 text-rose-800',
+    title: () => 'Réservation annulée',
+    text: 'Ce bon n’est plus valable. Aucun montant n’est dû.',
+  },
+};
 
 export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> = ({
   booking,
@@ -37,7 +71,7 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
   useBackToClose(booking !== null, onClose);
 
   useEffect(() => {
-    if (booking) {
+    if (booking && (booking.status === 'en_attente' || booking.status === 'confirmée')) {
       // Launch celebratory confetti!
       try {
         confetti({
@@ -53,6 +87,9 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
   }, [booking]);
 
   if (!booking) return null;
+
+  const state = STATES[booking.status];
+  const isOpen = booking.status === 'en_attente' || booking.status === 'confirmée';
 
 
   const handlePrint = () => {
@@ -90,9 +127,9 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
             </div>
 
             <div className="text-left sm:text-right">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-                <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-                RÉSERVATION CONFIRMÉE
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${state.tone}`}>
+                {booking.status === 'en_attente' ? <Clock className="w-3.5 h-3.5" /> : booking.status === 'annulée' ? <AlertCircle className="w-3.5 h-3.5" /> : <CheckCircle className="w-3.5 h-3.5" />}
+                {state.badge}
               </span>
               <div className="mt-1 flex items-center sm:justify-end gap-1.5">
                 <span className="text-xs text-stone-500">Réf :</span>
@@ -110,10 +147,10 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
             </div>
             <div>
               <h3 className="font-serif font-bold text-base text-sand-50">
-                Félicitations {booking.driver.civility} {booking.driver.lastName} !
+                {state.title(`${booking.driver.civility} ${booking.driver.lastName}`)}
               </h3>
               <p className="text-xs text-sand-200 mt-1 leading-relaxed">
-                Votre véhicule est officiellement réservé. Nous vous appellerons pour fixer le lieu de retrait. Présentez ce bon pour récupérer les clés et régler sur place.
+                {state.text}
               </p>
             </div>
           </div>
@@ -182,23 +219,22 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
             </div>
           </div>
 
-          {/* Simulated QR Code for fast counter scan */}
-          <div className="p-4 rounded-2xl bg-sand-100/70 border border-sand-200 flex items-center justify-between gap-4">
+          {/* QR code : ouvre le dossier dans l'admin, une fois connecté */}
+          {isOpen && <div className="p-4 rounded-2xl bg-sand-100/70 border border-sand-200 flex items-center justify-between gap-4">
             <div className="text-xs space-y-1">
               <span className="font-bold text-petrol-950 block">Pass de retrait express</span>
               <p className="text-stone-500 text-[11px]">
-                Présentez ce QR Code lors du retrait pour récupérer vos clés en quelques minutes.
+                Montrez ce QR code lors du retrait : il ouvre votre dossier chez notre équipe.
               </p>
               <span className="text-[10px] text-terracotta-700 font-mono">
                 CODE: {booking.id}
               </span>
             </div>
 
-            {/* SVG QR Code Simulation */}
-            <div className="w-16 h-16 bg-white p-1.5 rounded-xl border border-sand-300 flex items-center justify-center shrink-0">
-              <QrCode className="w-full h-full text-petrol-950" />
+            <div className="bg-white p-2 rounded-xl border border-sand-300 shrink-0">
+              <QRCodeSVG value={`${window.location.origin}/#dossier=${booking.id}`} size={104} title={`QR code du dossier ${booking.id}`} />
             </div>
-          </div>
+          </div>}
 
           {/* Documents required checklist */}
           <div className="bg-sand-50 p-4 rounded-2xl border border-sand-200 text-xs">
@@ -213,10 +249,6 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
               <li className="flex items-center gap-1.5">
                 <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 <span>Pièce d'identité (CNI ou Passeport)</span>
-              </li>
-              <li className="flex items-center gap-1.5">
-                <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>Justificatif de domicile &lt; 3 mois</span>
               </li>
               <li className="flex items-center gap-1.5">
                 <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />

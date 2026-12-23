@@ -112,7 +112,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onFleetCarsChanged
 }) => {
   const [photoCar, setPhotoCar] = useState<Car | null>(null);
-  const [activeTab, setActiveTab] = useState<'fleet' | 'bookings' | 'categories' | 'reviews' | 'listings' | 'accounting'>('fleet');
+  const [activeTab, setActiveTab] = useState<'fleet' | 'bookings' | 'categories' | 'reviews' | 'listings' | 'accounting'>(initialBookingId ? 'bookings' : 'fleet');
 
   // Véhicules proposés par des particuliers (chargés dès l'ouverture pour afficher le nombre à valider)
   const [listings, setListings] = useState<api.AdminListings | null>(null);
