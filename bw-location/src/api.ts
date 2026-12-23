@@ -1,6 +1,6 @@
 // Petit client HTTP pour l'API B & W (server/index.mjs).
 // Toutes les écritures passent par ici : le serveur reste la source de vérité.
-import type { Accounting, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ExternalListing, ListingInput, PublicReviews, ReviewInput } from './types';
+import type { Accounting, AdminProperty, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ExternalListing, ListingInput, Property, PropertyInput, PublicReviews, ReviewInput } from './types';
 
 export class ApiError extends Error {
   status: number;
@@ -82,6 +82,23 @@ export const adminUpdateListing = (id: string, input: ListingInput) =>
 
 export const adminDeleteListing = (id: string) =>
   request<ListingsChanged>('DELETE', `/api/admin/listings/${encodeURIComponent(id)}`);
+
+// Immobilier
+export interface PropertiesChanged {
+  properties: AdminProperty[];
+  published: Property[];
+}
+
+export const adminListProperties = () =>
+  request<{ properties: AdminProperty[] }>('GET', '/api/admin/properties').then((d) => d.properties);
+
+export const adminCreateProperty = (input: PropertyInput) => request<PropertiesChanged>('POST', '/api/admin/properties', input);
+
+export const adminUpdateProperty = (id: string, input: PropertyInput) =>
+  request<PropertiesChanged>('PUT', `/api/admin/properties/${encodeURIComponent(id)}`, input);
+
+export const adminDeleteProperty = (id: string) =>
+  request<PropertiesChanged>('DELETE', `/api/admin/properties/${encodeURIComponent(id)}`);
 
 export const adminAccounting = () => request<Accounting>('GET', '/api/admin/accounting');
 
