@@ -43,6 +43,7 @@ import {
   splitPrice,
   withOwner,
 } from './externalListings.mjs';
+import { busyConflict, busyPeriods, overlappingBookings, parisNow, wallMs } from './availability.mjs';
 import { createPhotoStore, withPhoto, MAX_PHOTO_BYTES } from './photos.mjs';
 import { createExternalSheet } from './externalSheet.mjs';
 import { applyAccounting, buildAccounting, emptyLedger, setBookingStatus } from './accounting.mjs';
@@ -297,6 +298,8 @@ function hasValidCsrf(req, session) {
 
 // --- Booking helpers (server is the source of truth for IDs, prices & status) ---
 const BOOKING_STATUSES = ['en_attente', 'confirmée', 'clés_remises', 'terminée', 'annulée'];
+const CANCEL_NOTICE_MS = 2 * 60 * 60 * 1000; // annulation en ligne jusqu'à 2 h avant le départ
+const frenchWall = (wall) => `${wall.slice(8, 10)}/${wall.slice(5, 7)}/${wall.slice(0, 4)} à ${wall.slice(11, 16)}`;
 const PAYMENT_METHODS = ['cash_los_santos', 'maze_bank', 'facture_entreprise'];
 const ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BOOKING_ID_RE = /^BW-\d{4}-[A-Z0-9]{5,8}$/i;
@@ -388,7 +391,11 @@ function buildBookingFromRequest(body, db) {
 
 // Dossier complet pour l'admin (avis + propriétaire du véhicule de particulier)
 function adminBooking(booking, db) {
-  return withOwner(withReview(booking, db.reviews), db.externalListings);
+  const open = ['en_attente', 'confirmée', 'clés_remises'].includes(booking.status);
+  return {
+    ...withOwner(withReview(booking, db.reviews), db.externalListings),
+    overlaps: open ? overlappingBookings(db.bookings, booking) : [],
+  };
 }
 
 // A client can only see / cancel a booking if they know both its reference and the driver's email
@@ -407,6 +414,8 @@ const staticLimiter = new RateLimiter(1200, 5 * 60 * 1000); // fichiers du site
 const loginIpLimiter = new RateLimiter(5, 15 * 60 * 1000); // 5 essais / 15 min / IP (remis à zéro si connexion réussie)
 const loginAccountLimiter = new RateLimiter(20, 15 * 60 * 1000); // 20 essais / 15 min, toutes IP inconnues confondues
 const createBookingLimiter = new RateLimiter(20, 60 * 60 * 1000);
+// Une demande bloque les dates 24 h : on limite combien une même personne peut en bloquer
+const holdDatesLimiter = new RateLimiter(6, 60 * 60 * 1000);
 const lookupLimiter = new RateLimiter(30, 15 * 60 * 1000);
 const createListingLimiter = new RateLimiter(5, 60 * 60 * 1000); // véhicules proposés par des particuliers
 const adminWriteLimiter = new RateLimiter(120, 5 * 60 * 1000);
@@ -682,6 +691,11 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // Dates déjà prises, sans nom ni référence de dossier
+    if (method === 'GET' && pathname === '/api/public/availability') {
+      return sendJson(res, 200, { busy: busyPeriods(dbCache.bookings) });
+    }
+
     if (method === 'POST' && pathname === '/api/public/bookings') {
       const rl = createBookingLimiter.hit(clientIp);
       if (!rl.allowed) {
@@ -692,6 +706,13 @@ const server = http.createServer(async (req, res) => {
       const db = loadDb();
       const result = buildBookingFromRequest(body, db);
       if (result.error) return sendJson(res, 400, { error: result.error });
+      const taken = busyConflict(db.bookings, result.booking);
+      if (taken) return sendJson(res, 409, { error: `Ce véhicule est déjà réservé du ${frenchWall(taken.from)} au ${frenchWall(taken.to)}. Choisissez d’autres dates.` });
+      const hold = holdDatesLimiter.hit(clientIp);
+      if (!hold.allowed) {
+        logSecurity('rate_limit_booking', { ip: clientIp });
+        return tooMany(res, hold.retryAfterSec, 'Trop de réservations depuis cet appareil. Réessayez plus tard.');
+      }
       db.bookings.unshift(result.booking);
       await saveDb(db);
       return sendJson(res, 201, { booking: result.booking });
@@ -756,6 +777,10 @@ const server = http.createServer(async (req, res) => {
       }
       if (!['en_attente', 'confirmée'].includes(db.bookings[idx].status)) {
         return sendJson(res, 409, { error: 'Cette réservation ne peut plus être annulée en ligne.' });
+      }
+      const { status, pickupDate, pickupTime } = db.bookings[idx];
+      if (status === 'confirmée' && wallMs(`${pickupDate}T${pickupTime}`) - wallMs(parisNow()) < CANCEL_NOTICE_MS) {
+        return sendJson(res, 409, { error: 'Le départ est dans moins de 2 heures : appelez-nous pour annuler.' });
       }
       setBookingStatus(db.bookings[idx], 'annulée');
       await saveDb(db);
@@ -997,7 +1022,17 @@ const server = http.createServer(async (req, res) => {
         const db = loadDb();
         const idx = db.bookings.findIndex((b) => b.id === id);
         if (idx === -1) return sendJson(res, 404, { error: 'Dossier introuvable.' });
-        setBookingStatus(db.bookings[idx], body.status);
+        // Prévenir l'admin avant de promettre un véhicule déjà pris ; il peut confirmer quand même (force)
+        const promised = ['confirmée', 'clés_remises'];
+        const current = db.bookings[idx];
+        if (promised.includes(body.status) && !promised.includes(current.status) && body.force !== true) {
+          const overlaps = overlappingBookings(db.bookings, { ...current, status: body.status });
+          if (overlaps.length) {
+            const list = overlaps.map((o) => `${o.id} (${o.client}, du ${frenchWall(o.from)} au ${frenchWall(o.to)})`).join(', ');
+            return sendJson(res, 409, { error: `Ce véhicule est déjà pris sur ces dates : ${list}.`, overlaps });
+          }
+        }
+        setBookingStatus(current, body.status);
         await saveDb(db);
         return sendJson(res, 200, { booking: adminBooking(db.bookings[idx], db) });
       }
