@@ -110,37 +110,114 @@ export interface Booking {
   externalOwner?: (ListingOwner & { listingId: string; plate: string }) | null;
 }
 
-// Comptabilité admin : semaines du lundi au dimanche, calculées par server/accounting.mjs
-export interface AccountingPayment {
+// Comptabilité admin, calculée par server/accounting.mjs. Semaines du lundi au dimanche.
+export type AdjustmentKind = 'remise' | 'remboursement' | 'amende' | 'degats';
+export type ExpenseKind = 'salaire' | 'reparation' | 'achat' | 'autre';
+
+export interface AccountingTotals {
+  ca: number; // argent reçu : paiements + ajustements
+  payments: number;
+  adjustments: number;
+  expenses: number;
+  taxes: number;
+  owner: number;
+  profit: number; // CA − taxes − part des propriétaires − dépenses
+}
+
+export interface AccountingWeek extends AccountingTotals {
+  start: string; // lundi, AAAA-MM-JJ
+  remaining: number; // échéances de la semaine pas encore payées
+  closed: { by: string; at: string } | null;
+}
+
+export interface VehicleRevenue {
+  carId: string;
+  carName: string;
+  amount: number;
+  payments: number;
+}
+
+export interface JournalRow {
+  id: string;
+  type: 'paiement' | 'caution_retenue' | AdjustmentKind | ExpenseKind;
+  expense?: boolean;
+  date: string;
+  week: string;
+  amount: number; // négatif pour une dépense, une remise ou un remboursement
+  taxes: number;
+  owner: number;
+  bw: number;
   bookingId: string;
   client: string;
   carName: string;
-  external: boolean;
-  status: Booking['status'];
-  number: number; // semaine de location payée (1, 2, 3…)
-  count: number;
-  dueDate: string;
-  amount: number;
-  taxes: number;
-  owner: number;
-  bw: number;
-  collected: boolean;
+  by: string;
+  label: string;
 }
 
-export interface AccountingWeek {
-  start: string; // lundi, AAAA-MM-JJ
-  total: number;
-  collected: number;
-  upcoming: number;
-  taxes: number;
-  owner: number;
+export interface UnpaidInstallment {
+  bookingId: string;
+  number: number; // semaine de location à payer (1, 2, 3…)
+  count: number;
+  dueDate: string;
+  week: string;
+  amount: number;
   bw: number;
-  payments: AccountingPayment[];
+  client: string;
+  clientKey: string;
+  phone: string;
+  carName: string;
+  external: boolean;
+  state: 'late' | 'due' | 'keys'; // en retard, à encaisser, clés non remises
+}
+
+export interface ExpectedDeposit {
+  bookingId: string;
+  client: string;
+  phone: string;
+  carName: string;
+  amount: number;
+}
+
+export interface Deposit extends ExpectedDeposit {
+  id: string;
+  receivedOn: string;
+  receivedBy: string;
+  returnedOn: string | null;
+  returnedBy: string;
+  retained: number;
+  reason: string;
+}
+
+export interface OutstandingShare {
+  key: string;
+  kind: 'owner' | 'taxes';
+  name: string;
+  phone: string;
+  amount: number;
+  paymentIds: string[];
+}
+
+export interface Payout {
+  id: string;
+  kind: 'owner' | 'taxes';
+  name: string;
+  amount: number;
+  date: string;
+  by: string;
 }
 
 export interface Accounting {
+  today: string;
   currentWeek: string;
   weeks: AccountingWeek[];
+  months: (AccountingTotals & { month: string; vehicles: VehicleRevenue[] })[];
+  vehicles: VehicleRevenue[];
+  journal: JournalRow[];
+  unpaid: UnpaidInstallment[];
+  expectedDeposits: ExpectedDeposit[];
+  deposits: Deposit[];
+  outstanding: OutstandingShare[];
+  payouts: Payout[];
 }
 
 export interface ListingOwner {
