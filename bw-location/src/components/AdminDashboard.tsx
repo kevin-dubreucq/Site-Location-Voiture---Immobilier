@@ -3,7 +3,8 @@ import { useBackToClose } from '../utils/useBackToClose';
 import { locationLabel } from '../data/agencies';
 import { bookingDurationLabel } from '../utils/pricing';
 import React, { useEffect, useState } from 'react';
-import { Car, Booking, PublicReviews } from '../types';
+import { Accounting, Car, Booking, PublicReviews } from '../types';
+import { euros } from '../utils/accounting';
 import { AdminReviewsPanel } from './AdminReviewsPanel';
 import { CarPhotoModal } from './CarPhotoModal';
 import { AdminListingsPanel } from './AdminListingsPanel';
@@ -119,6 +120,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   useEffect(loadListings, []);
   const pendingListings = listings?.listings.filter((l) => l.status === 'en_attente').length ?? 0;
 
+  // Comptabilité, rechargée à chaque changement de dossier
+  const [accounting, setAccounting] = useState<Accounting | null>(null);
+  const [accountingFailed, setAccountingFailed] = useState(false);
+  useEffect(() => {
+    let current = true;
+    api
+      .adminAccounting()
+      .then((d) => {
+        if (current) setAccounting(d);
+      })
+      .catch((e) => {
+        if (!current) return;
+        setAccountingFailed(true);
+        onAdminError?.(e);
+      });
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookings]);
+
   // Synchro Google Sheets (quand la feuille fait foi pour le catalogue)
   const [sheetStatus, setSheetStatus] = useState<api.SheetSyncStatus | null>(null);
   const [sheetSyncing, setSheetSyncing] = useState(false);
@@ -202,9 +224,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const pendingBookings = bookings.filter(b => b.status === 'en_attente');
   const activeBookings = bookings.filter(b => b.status === 'confirmée' || b.status === 'clés_remises');
-  const estimatedCounterRevenue = bookings
-    .filter(b => b.status !== 'annulée')
-    .reduce((acc, b) => acc + b.totalEstimatedPrice, 0);
+  const currentWeek = accounting?.weeks.find((w) => w.start === accounting.currentWeek);
 
   const handleDeleteWithPrompt = (car: Car) => {
     const ok = window.confirm(
@@ -358,14 +378,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-sand-200 shadow-2xs min-w-0">
             <div className="flex items-start sm:items-center justify-between gap-2 mb-2">
-              <span className="text-xs font-semibold text-stone-500 sm:uppercase sm:tracking-wider">C.A. Prévisionnel In-Game</span>
+              <span className="text-xs font-semibold text-stone-500 sm:uppercase sm:tracking-wider">CA de la semaine</span>
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
             </div>
             <div className="text-2xl sm:text-3xl font-bold font-serif text-petrol-950">
-              {estimatedCounterRevenue} $
+              {accounting ? euros(currentWeek?.ca ?? 0) : '…'}
             </div>
             <span className="text-[11px] text-terracotta-700 font-medium">
-              À encaisser sur place
+              {accounting ? `${euros(currentWeek?.remaining ?? 0)} encore à encaisser` : 'Chargement…'}
             </span>
           </div>
         </div>
@@ -897,7 +917,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                               <button
                                 onClick={() => {
-                                  const ok = window.confirm(`Supprimer le dossier ${booking.id} ? Ses paiements disparaîtront aussi de la comptabilité.`);
+                                  const ok = window.confirm(`Supprimer le dossier ${booking.id} ? Les paiements déjà confirmés restent dans la comptabilité, ceux à venir disparaissent.`);
                                   if (ok) onDeleteBooking(booking.id);
                                 }}
                                 className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
@@ -931,7 +951,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         )}
 
         {activeTab === 'accounting' && (
-          <AdminAccountingPanel bookings={bookings} onOpenBooking={setSelectedBookingForModal} onError={onAdminError} />
+          <AdminAccountingPanel
+            data={accounting}
+            failed={accountingFailed}
+            bookings={bookings}
+            onChange={setAccounting}
+            onOpenBooking={setSelectedBookingForModal}
+            onError={onAdminError}
+          />
         )}
 
         {activeTab === 'reviews' && <AdminReviewsPanel onChanged={onReviewsChanged} onError={onAdminError} />}
