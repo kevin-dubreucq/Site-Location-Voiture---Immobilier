@@ -107,7 +107,20 @@ export interface Booking {
   review?: BookingReview | null; // avis laissé par le client après la location
   // Véhicule de particulier : partage calculé par le serveur, propriétaire visible par l'admin seulement
   split?: { base: number; taxes: number; owner: number; bw: number };
+  overlaps?: BookingOverlap[]; // dossiers du même véhicule aux mêmes dates (admin seulement)
   externalOwner?: (ListingOwner & { listingId: string; plate: string }) | null;
+}
+
+// Dates déjà prises d'un véhicule, en heure de Paris : AAAA-MM-JJTHH:MM
+export interface BusyPeriod {
+  from: string;
+  to: string;
+}
+
+export interface BookingOverlap extends BusyPeriod {
+  id: string;
+  status: Booking['status'];
+  client: string;
 }
 
 // Comptabilité admin, calculée par server/accounting.mjs. Semaines du lundi au dimanche.

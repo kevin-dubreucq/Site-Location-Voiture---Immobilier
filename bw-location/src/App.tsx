@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { CARS } from './data/cars';
-import { Car, CarCategory, Booking, BookingRequest, PublicReviews, ReviewInput, DEFAULT_CATEGORIES, DEFAULT_COLLECTIONS } from './types';
+import { Car, CarCategory, Booking, BookingRequest, BusyPeriod, PublicReviews, ReviewInput, DEFAULT_CATEGORIES, DEFAULT_COLLECTIONS } from './types';
 import * as api from './api';
+import { findConflict } from './utils/availability';
 
 // Réservations créées / retrouvées sur cet appareil : la référence ET l'email
 // sont nécessaires pour relire un dossier côté serveur.
@@ -87,6 +88,12 @@ export const App: React.FC = () => {
   // Bookings state: all bookings for authenticated admin, or only user's own created bookings
   const [bookings, setBookings] = useState<Booking[]>([]);
 
+  // Dates déjà prises par véhicule (relues à chaque ouverture d'une réservation)
+  const [busyByCar, setBusyByCar] = useState<Record<string, BusyPeriod[]>>({});
+  const loadAvailability = () => {
+    api.getAvailability().then(setBusyByCar).catch((e) => console.error('Failed to load availability', e));
+  };
+
   // Admin authentication state (verified via HttpOnly cookie on server)
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(false);
   const [isAdminLoginModalOpen, setIsAdminLoginModalOpen] = useState(false);
@@ -118,6 +125,8 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
+    loadAvailability();
+
     // 1. Load public catalog (cars, categories, collections)
     fetch('/api/public/catalog')
       .then((res) => (res.ok ? res.json() : null))
@@ -157,6 +166,11 @@ export const App: React.FC = () => {
   const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
   const [comparedCarIds, setComparedCarIds] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const openBooking = (car: Car) => {
+    loadAvailability();
+    setCarToBook(car);
+  };
 
   // Search parameters from Hero
   const [searchParams, setSearchParams] = useState<{
@@ -271,7 +285,8 @@ export const App: React.FC = () => {
 
   // Client booking: the server generates the ID, price and status
   const handleConfirmBooking = async (request: BookingRequest) => {
-    const booking = await api.createBooking(request);
+    // Refusée ou acceptée, les dates prises ont pu changer
+    const booking = await api.createBooking(request).finally(loadAvailability);
     rememberMyBooking(booking);
     setBookings((prev) => upsertBooking(prev, booking));
     setCarToBook(null);
@@ -289,6 +304,7 @@ export const App: React.FC = () => {
   const handleClientCancelBooking = async (booking: Booking) => {
     const updated = await api.cancelBookingAsClient(booking.id, booking.driver.email);
     setBookings((prev) => upsertBooking(prev, updated));
+    loadAvailability();
     setToastMessage(`Réservation ${updated.id} annulée sans aucun frais.`);
     return updated;
   };
@@ -302,12 +318,19 @@ export const App: React.FC = () => {
   };
 
   // Admin booking management
-  const handleUpdateBookingStatus = async (bookingId: string, newStatus: Booking['status']) => {
+  const handleUpdateBookingStatus = async (bookingId: string, newStatus: Booking['status'], force = false): Promise<void> => {
     try {
-      const updated = await api.adminUpdateBookingStatus(bookingId, newStatus);
+      const updated = await api.adminUpdateBookingStatus(bookingId, newStatus, force);
       setBookings((prev) => upsertBooking(prev, updated));
       setToastMessage(`Statut du dossier ${bookingId} mis à jour : ${newStatus}`);
+      loadAdminBookings(); // les autres dossiers du véhicule ne sont peut-être plus en chevauchement
+      loadAvailability();
     } catch (e) {
+      // 409 : le véhicule est déjà pris à ces dates, l'admin peut passer outre
+      if (e instanceof api.ApiError && e.status === 409 && !force) {
+        if (window.confirm(`${e.message}\n\nConfirmer quand même ce dossier ?`)) await handleUpdateBookingStatus(bookingId, newStatus, true);
+        return;
+      }
       handleAdminError(e);
     }
   };
@@ -318,6 +341,8 @@ export const App: React.FC = () => {
     try {
       await api.adminDeleteBooking(bookingId);
       setBookings((prev) => prev.filter((b) => b.id !== bookingId));
+      loadAdminBookings();
+      loadAvailability();
       setToastMessage(`Dossier de réservation ${bookingId} supprimé.`);
     } catch (e) {
       handleAdminError(e);
@@ -490,6 +515,13 @@ export const App: React.FC = () => {
     }
   };
 
+  // Résultats d'une recherche : un véhicule déjà pris aux dates demandées y est indisponible
+  const tripCars = useMemo(() => {
+    if (!lastSearch) return cars;
+    const wanted = { from: `${lastSearch.pickupDate}T${lastSearch.pickupTime}`, to: `${lastSearch.returnDate}T${lastSearch.returnTime}` };
+    return cars.map((car) => (findConflict(busyByCar[car.id] ?? [], wanted) ? { ...car, available: false } : car));
+  }, [cars, busyByCar, lastSearch]);
+
   const comparedCars = cars.filter(c => comparedCarIds.includes(c.id));
 
   return (
@@ -533,12 +565,12 @@ export const App: React.FC = () => {
 
         {effectiveView === 'resultats' && lastSearch && (
           <SearchResults
-            cars={cars}
+            cars={tripCars}
             categories={publicCategories}
             search={lastSearch}
             onSearch={handleHeroSearch}
-            onBook={(car) => setCarToBook(car)}
-            onDetails={(car) => setCarForDetails(car)}
+            onBook={openBooking}
+            onDetails={(car) => setCarForDetails(cars.find((c) => c.id === car.id) ?? car)}
             onBrowseCatalog={openCatalog}
             onBackHome={() => setView('accueil')}
           />
@@ -553,7 +585,7 @@ export const App: React.FC = () => {
             onSelectCategory={setSelectedCategory}
             selectedCollection={selectedCollection}
             onSelectCollection={setSelectedCollection}
-            onSelectCarToBook={(car) => setCarToBook(car)}
+            onSelectCarToBook={openBooking}
             onSelectCarDetails={(car) => setCarForDetails(car)}
             comparedCarIds={comparedCarIds}
             onToggleCompare={handleToggleCompare}
@@ -578,13 +610,14 @@ export const App: React.FC = () => {
         onClose={() => setCarForDetails(null)}
         onBook={(car) => {
           setCarForDetails(null);
-          setCarToBook(car);
+          openBooking(car);
         }}
       />
 
       {/* Booking Stepper Modal (0€ en ligne) */}
       <BookingModal
         car={carToBook}
+        busy={busyByCar[carToBook?.id ?? ''] ?? []}
         initialParams={searchParams}
         onClose={() => setCarToBook(null)}
         onConfirmBooking={handleConfirmBooking}
@@ -619,7 +652,7 @@ export const App: React.FC = () => {
           onClose={() => setIsCompareModalOpen(false)}
           onBookCar={(car) => {
             setIsCompareModalOpen(false);
-            setCarToBook(car);
+            openBooking(car);
           }}
           onRemoveFromCompare={(carId) => {
             setComparedCarIds(comparedCarIds.filter(id => id !== carId));

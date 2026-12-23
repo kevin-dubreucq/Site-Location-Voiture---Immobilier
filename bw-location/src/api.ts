@@ -1,6 +1,6 @@
 // Petit client HTTP pour l'API B & W (server/index.mjs).
 // Toutes les écritures passent par ici : le serveur reste la source de vérité.
-import type { Accounting, AdminReview, Booking, BookingRequest, Car, ExternalListing, ListingInput, PublicReviews, ReviewInput } from './types';
+import type { Accounting, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ExternalListing, ListingInput, PublicReviews, ReviewInput } from './types';
 
 export class ApiError extends Error {
   status: number;
@@ -41,6 +41,9 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
 // --- Public ---
 export const createBooking = (payload: BookingRequest) =>
   request<{ booking: Booking }>('POST', '/api/public/bookings', payload).then((d) => d.booking);
+
+export const getAvailability = () =>
+  request<{ busy: Record<string, BusyPeriod[]> }>('GET', '/api/public/availability').then((d) => d.busy);
 
 export const lookupBooking = (id: string, email: string) =>
   request<{ booking: Booking }>('POST', '/api/public/bookings/lookup', { id, email }).then((d) => d.booking);
@@ -116,8 +119,8 @@ export const adminDeleteReview = (id: string) =>
 
 export const adminLogout = () => request<{ authenticated: false }>('POST', '/api/admin/logout');
 
-export const adminUpdateBookingStatus = (id: string, status: Booking['status']) =>
-  request<{ booking: Booking }>('PATCH', `/api/admin/bookings/${encodeURIComponent(id)}`, { status }).then(
+export const adminUpdateBookingStatus = (id: string, status: Booking['status'], force = false) =>
+  request<{ booking: Booking }>('PATCH', `/api/admin/bookings/${encodeURIComponent(id)}`, { status, force }).then(
     (d) => d.booking
   );
 

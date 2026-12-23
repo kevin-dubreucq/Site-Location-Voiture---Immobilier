@@ -71,6 +71,7 @@ interface AdminDashboardProps {
   onRenameCollection: (oldName: string, newName: string) => void;
   onDeleteCollection: (name: string) => void;
   managedBySheet?: boolean;
+  initialBookingId?: string; // dossier à ouvrir tout de suite (QR code du bon)
   onSheetSynced?: (data: { cars: Car[]; categories: string[]; collections: string[] }) => void;
   onAdminError?: (e: unknown) => void;
   onReviewsChanged?: (data: PublicReviews) => void;
@@ -102,6 +103,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onRenameCollection,
   onDeleteCollection,
   managedBySheet = false,
+  initialBookingId,
   onSheetSynced,
   onAdminError,
   onReviewsChanged,
@@ -182,7 +184,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Bookings search & filters
   const [searchBookingQuery, setSearchBookingQuery] = useState('');
   const [bookingStatusFilter, setBookingStatusFilter] = useState<string>('toutes');
-  const [selectedBookingForModal, setSelectedBookingForModal] = useState<Booking | null>(null);
+  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(initialBookingId ?? null);
+  const selectedBookingForModal = bookings.find((b) => b.id === selectedBookingId) ?? null;
 
   // Filtered cars
   const filteredCars = cars.filter(car => {
@@ -894,12 +897,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                           <td className="m-full p-3.5">
                             {getStatusBadge(booking.status)}
+                            {Boolean(booking.overlaps?.length) && (
+                              <span className="block mt-1 text-[10px] font-bold text-rose-700">Dates en double avec {booking.overlaps?.map((o) => o.id).join(', ')}</span>
+                            )}
                           </td>
 
                           <td className="p-3.5 text-right m-full m-actions">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
-                                onClick={() => setSelectedBookingForModal(booking)}
+                                onClick={() => setSelectedBookingId(booking.id)}
                                 className="px-2.5 py-1.5 rounded-lg bg-petrol-900 hover:bg-petrol-800 text-white text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                                 title="Voir le formulaire client complet"
                               >
@@ -956,7 +962,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             failed={accountingFailed}
             bookings={bookings}
             onChange={setAccounting}
-            onOpenBooking={setSelectedBookingForModal}
+            onOpenBooking={(b) => setSelectedBookingId(b.id)}
             onError={onAdminError}
           />
         )}
@@ -1222,17 +1228,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {selectedBookingForModal && (
         <AdminBookingDetailModal
           booking={selectedBookingForModal}
-          onClose={() => setSelectedBookingForModal(null)}
-          onUpdateStatus={(id, newStatus) => {
-            onUpdateBookingStatus(id, newStatus);
-            setSelectedBookingForModal(prev => prev ? { ...prev, status: newStatus } : null);
-          }}
+          onClose={() => setSelectedBookingId(null)}
+          onUpdateStatus={onUpdateBookingStatus}
           onDeleteBooking={(id) => {
             onDeleteBooking(id);
-            setSelectedBookingForModal(null);
+            setSelectedBookingId(null);
           }}
           onPrintVoucher={(b) => {
-            setSelectedBookingForModal(null);
+            setSelectedBookingId(null);
             onViewBookingVoucher(b);
           }}
         />
