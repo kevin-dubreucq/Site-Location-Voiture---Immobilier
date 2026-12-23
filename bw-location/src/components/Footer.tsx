@@ -48,6 +48,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateToSection, onOpenManag
             <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35 mb-4">Navigation</div>
             {[
               ['flotte', 'Catalogue'],
+              ['immobilier', 'Immobilier'],
               ['collections', 'Collections'],
               ['sans-prepaiement', 'Engagements'],
               ['comment-ca-marche', 'Comment ça marche'],
