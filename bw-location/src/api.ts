@@ -82,6 +82,29 @@ export const adminDeleteListing = (id: string) =>
 
 export const adminAccounting = () => request<Accounting>('GET', '/api/admin/accounting');
 
+// Chaque écriture renvoie toute la comptabilité recalculée
+const accountingWrite = (method: string, path: string, body?: unknown) =>
+  request<Accounting>(method, `/api/admin/accounting/${path}`, body);
+interface Signed {
+  by: string;
+  date: string;
+}
+
+export const adminPayInstallments = (items: { bookingId: string; number: number }[], signed: Signed) =>
+  accountingWrite('POST', 'payments', { items, ...signed });
+export const adminAddEntry = (entry: { kind: string; amount: number; label: string; bookingId?: string } & Signed) =>
+  accountingWrite('POST', 'entries', entry);
+export const adminReceiveDeposit = (bookingId: string, signed: Signed) =>
+  accountingWrite('POST', 'deposits', { bookingId, ...signed });
+export const adminReturnDeposit = (id: string, data: { retained: number; reason: string } & Signed) =>
+  accountingWrite('PATCH', `deposits/${id}`, data);
+export const adminAddPayout = (key: string, paymentIds: string[], signed: Signed) =>
+  accountingWrite('POST', 'payouts', { key, paymentIds, ...signed });
+export const adminSetWeekClosed = (start: string, closed: boolean, by: string) =>
+  accountingWrite('PUT', `weeks/${start}`, { closed, by });
+export const adminUndoAccounting = (kind: 'payments' | 'entries' | 'deposits' | 'payouts', id: string) =>
+  accountingWrite('DELETE', `${kind}/${id}`);
+
 export const adminListReviews = () =>
   request<{ reviews: AdminReview[] }>('GET', '/api/admin/reviews').then((d) => d.reviews);
 

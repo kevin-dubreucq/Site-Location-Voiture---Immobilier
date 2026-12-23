@@ -1,6 +1,6 @@
-# B & W — Fiche de Suivi & Architecture (Handoff Claude Code)
+# B & W — Fiche de Suivi & Architecture
 
-> **Objectif :** Permettre à Claude Code de comprendre l'ensemble du projet sans lire tous les fichiers.
+> **Objectif :** Comprendre l'ensemble du projet sans lire tous les fichiers.
 
 ## 1. Vue d'ensemble
 - **Nom :** B & W (Location de véhicules GTA 5 / Los Santos)
