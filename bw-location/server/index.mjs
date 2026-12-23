@@ -45,7 +45,7 @@ import {
 } from './externalListings.mjs';
 import { createPhotoStore, withPhoto, MAX_PHOTO_BYTES } from './photos.mjs';
 import { createExternalSheet } from './externalSheet.mjs';
-import { buildAccounting, setBookingStatus } from './accounting.mjs';
+import { applyAccounting, buildAccounting, emptyLedger, setBookingStatus } from './accounting.mjs';
 
 // Vérifie les variables d'environnement avant tout (bloque le démarrage en production si invalide)
 validateEnv();
@@ -196,6 +196,7 @@ async function initDb() {
   }
   if (!Array.isArray(db.reviews)) db.reviews = []; // bases créées avant les avis clients
   if (!db.carPhotos) db.carPhotos = {}; // photos choisies dans l'admin pour la flotte
+  db.accounting = { ...emptyLedger(), ...db.accounting }; // paiements, dépenses, cautions, versements
   if (!Array.isArray(db.externalListings)) db.externalListings = []; // véhicules de particuliers
   for (const l of db.externalListings) l.car.depositAmount = DEPOSIT_AMOUNT; // demandes reçues avant la caution unique
   dbCache = db;
@@ -966,9 +967,22 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { bookings: dbCache.bookings.map((b) => adminBooking(b, dbCache)) });
       }
 
-      // Chiffre d'affaires par semaine
+      // Comptabilité : lecture, puis écritures (voir server/accounting.mjs)
       if (method === 'GET' && pathname === '/api/admin/accounting') {
-        return sendJson(res, 200, buildAccounting(dbCache.bookings));
+        return sendJson(res, 200, buildAccounting(dbCache));
+      }
+      if (isWrite && pathname.startsWith('/api/admin/accounting/')) {
+        const body = method === 'DELETE' ? null : await readJsonBody(req, 32 * 1024);
+        const db = loadDb();
+        const path = pathname.slice('/api/admin/accounting/'.length).split('/');
+        const { error, status } = applyAccounting(db, method, path, body);
+        if (error) return sendJson(res, status, { error });
+        await saveDb(db);
+        // Les annulations et réouvertures laissent une trace dans le journal de sécurité
+        if (method === 'DELETE' || (path[0] === 'weeks' && body.closed === false)) {
+          logSecurity('admin_accounting_undo', { ip: clientIp, path: pathname.slice(0, 200), severity: 'info' });
+        }
+        return sendJson(res, 200, buildAccounting(db));
       }
 
       const bookingMatch = pathname.match(/^\/api\/admin\/bookings\/([^/]+)$/);
