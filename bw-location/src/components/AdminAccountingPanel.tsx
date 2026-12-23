@@ -1,176 +1,403 @@
-import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Accounting, AccountingWeek, Booking, BOOKING_STATUS_LABELS } from '../types';
+import React, { useState } from 'react';
+import { ChevronLeft, ChevronRight, Download, Lock, LockOpen, Plus } from 'lucide-react';
+import { Accounting, AccountingWeek, Booking, JournalRow, UnpaidInstallment } from '../types';
 import * as api from '../api';
+import { JOURNAL_LABELS, addDays, downloadJournal, euros, formatDay, weekLabel } from '../utils/accounting';
+import { ActionDialog, DialogConfig, DialogField } from './accounting/ActionDialog';
+import { StatsView } from './accounting/StatsView';
+import { Button, Card, Row, Rows, Section } from './accounting/ui';
 
 interface AdminAccountingPanelProps {
-  bookings: Booking[]; // recharge les comptes à chaque changement de dossier
+  data: Accounting | null;
+  failed: boolean;
+  bookings: Booking[];
+  onChange: (data: Accounting) => void;
   onOpenBooking: (booking: Booking) => void;
   onError?: (e: unknown) => void;
 }
 
-const euros = (n: number) => `${n.toLocaleString('fr-FR')} €`;
-const parseDay = (day: string) => new Date(`${day}T00:00:00Z`);
-const addDays = (day: string, n: number) => {
-  const d = parseDay(day);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-};
-const formatDay = (day: string, options: Intl.DateTimeFormatOptions) =>
-  parseDay(day).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...options });
-const weekLabel = (start: string) =>
-  `Du ${formatDay(start, { day: 'numeric', month: 'long' })} au ${formatDay(addDays(start, 6), { day: 'numeric', month: 'long', year: 'numeric' })}`;
+type View = 'week' | 'late' | 'deposits' | 'payouts' | 'stats';
 
+const STATE_LABELS: Record<UnpaidInstallment['state'], { text: string; className: string }> = {
+  late: { text: 'En retard', className: 'text-rose-700' },
+  due: { text: 'À encaisser', className: 'text-amber-700' },
+  keys: { text: 'Clés non remises', className: 'text-stone-600' },
+};
+
+const sumOf = (list: { amount: number }[]) => list.reduce((t, x) => t + x.amount, 0);
 const emptyWeek = (start: string): AccountingWeek => ({
-  start, total: 0, collected: 0, upcoming: 0, taxes: 0, owner: 0, bw: 0, payments: [],
+  start, ca: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, profit: 0, remaining: 0, closed: null,
 });
 
-/** Chiffre d'affaires par semaine : une location longue est payée chaque semaine. */
-export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ bookings, onOpenBooking, onError }) => {
-  const [data, setData] = useState<Accounting | null>(null);
-  const [failed, setFailed] = useState(false);
+/** Comptabilité : le CA d'une semaine est l'argent reçu cette semaine-là, confirmé par un employé. */
+export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data, failed, bookings, onChange, onOpenBooking, onError }) => {
+  const [view, setView] = useState<View>('week');
   const [selected, setSelected] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<DialogConfig | null>(null);
 
-  useEffect(() => {
-    let current = true;
-    api
-      .adminAccounting()
-      .then((d) => {
-        if (!current) return;
-        setData(d);
-        setFailed(false);
-      })
-      .catch((e) => {
-        if (!current) return;
-        setFailed(true);
-        onError?.(e);
-      });
-    return () => {
-      current = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bookings]);
-
-  if (failed || !data) {
+  if (!data) {
     return <p className="text-sm text-stone-500">{failed ? 'Impossible de charger la comptabilité.' : 'Chargement de la comptabilité…'}</p>;
   }
 
   const start = selected ?? data.currentWeek;
   const week = data.weeks.find((w) => w.start === start) ?? emptyWeek(start);
-  const navButton = 'w-11 h-11 shrink-0 rounded-xl border border-sand-300 bg-white hover:bg-sand-50 text-stone-700 flex items-center justify-center cursor-pointer';
-  const cards = [
-    { label: 'CA de la semaine', value: week.total, note: `${week.payments.length} paiement${week.payments.length > 1 ? 's' : ''}` },
-    { label: 'Déjà encaissé', value: week.collected, note: 'Clés remises et échéance passée' },
-    { label: 'À encaisser', value: week.upcoming, note: 'Échéance à venir ou clés non remises' },
-    {
-      label: 'Part B & W',
-      value: week.bw,
-      note: week.owner + week.taxes > 0
-        ? `Hors ${euros(week.owner)} aux propriétaires et ${euros(week.taxes)} de taxes`
-        : 'Aucun véhicule de particulier',
-    },
+  const late = data.unpaid.filter((p) => p.state === 'late');
+  const held = data.deposits.filter((d) => !d.returnedOn);
+  const returned = data.deposits.filter((d) => d.returnedOn);
+
+  const dateField = (label: string): DialogField => ({ name: 'date', label, type: 'date', value: data.today, max: data.today });
+
+  const undo = async (question: string, kind: Parameters<typeof api.adminUndoAccounting>[0], id: string) => {
+    if (!window.confirm(question)) return;
+    try {
+      onChange(await api.adminUndoAccounting(kind, id));
+    } catch (e) {
+      onError?.(e);
+    }
+  };
+
+  const openPay = (items: UnpaidInstallment[]) =>
+    setDialog({
+      title: 'Confirmer le paiement',
+      description: `${items[0].client} a payé ${euros(sumOf(items))}${items.length > 1 ? ` (${items.length} semaines)` : ''}.`,
+      submitLabel: 'Marquer comme payé',
+      fields: [dateField('Date du paiement')],
+      onSubmit: async (v) =>
+        onChange(await api.adminPayInstallments(items.map(({ bookingId, number }) => ({ bookingId, number })), { by: v.by, date: v.date })),
+    });
+
+  const openEntry = (expense: boolean) => {
+    const kinds: JournalRow['type'][] = expense ? ['salaire', 'reparation', 'achat', 'autre'] : ['remise', 'remboursement', 'amende', 'degats'];
+    setDialog({
+      title: expense ? 'Ajouter une dépense' : 'Ajouter un ajustement',
+      description: expense ? undefined : 'Une remise ou un remboursement baisse le CA. Une amende ou des dégâts facturés l’augmentent.',
+      submitLabel: 'Ajouter',
+      fields: [
+        { name: 'kind', label: 'Type', type: 'select', value: kinds[0], options: kinds.map((k) => ({ value: k, label: JOURNAL_LABELS[k] })) },
+        { name: 'amount', label: 'Montant en €', type: 'number', min: 1 },
+        { name: 'label', label: 'Motif', type: 'text' },
+        {
+          name: 'bookingId', label: 'Dossier (facultatif)', type: 'select', optional: true,
+          options: [{ value: '', label: 'Aucun' }, ...bookings.map((b) => ({ value: b.id, label: `${b.driver.firstName} ${b.driver.lastName} · ${b.car.name} · ${b.id}` }))],
+        },
+        dateField('Date'),
+      ],
+      onSubmit: async (v) =>
+        onChange(await api.adminAddEntry({ kind: v.kind, amount: Number(v.amount), label: v.label, bookingId: v.bookingId || undefined, by: v.by, date: v.date })),
+    });
+  };
+
+  const setClosed = (closed: boolean) =>
+    setDialog({
+      title: closed ? 'Clôturer la semaine' : 'Rouvrir la semaine',
+      description: closed
+        ? `${weekLabel(start)} : plus rien ne pourra être ajouté ni annulé à ces dates. Un client en retard pourra toujours payer, son paiement ira dans la semaine où il paie.`
+        : `${weekLabel(start)} : les chiffres de cette semaine pourront de nouveau changer.`,
+      submitLabel: closed ? 'Clôturer' : 'Rouvrir',
+      fields: [],
+      onSubmit: async (v) => onChange(await api.adminSetWeekClosed(start, closed, v.by)),
+    });
+
+  const unpaidRow = (p: UnpaidInstallment) => {
+    const booking = bookings.find((b) => b.id === p.bookingId);
+    const state = STATE_LABELS[p.state];
+    return (
+      <Row
+        key={`${p.bookingId}-${p.number}`}
+        title={`${p.client} · ${p.carName}`}
+        details={[
+          <>
+            Prévu le {formatDay(p.dueDate)}
+            {p.count > 1 && ` · semaine ${p.number} sur ${p.count}`} · <span className={`font-semibold ${state.className}`}>{state.text}</span>
+          </>,
+          booking && (
+            <button type="button" onClick={() => onOpenBooking(booking)} className="underline cursor-pointer py-1">
+              Voir le dossier {p.bookingId}
+            </button>
+          ),
+          p.external && `Véhicule de particulier : ${euros(p.bw)} pour B & W`,
+        ]}
+        amount={euros(p.amount)}
+        actions={<Button tone="gold" onClick={() => openPay([p])}>Payé</Button>}
+      />
+    );
+  };
+
+  const journalRow = (r: JournalRow) => (
+    <Row
+      key={r.id}
+      title={[JOURNAL_LABELS[r.type], r.client || r.label].join(' · ')}
+      details={[
+        [formatDay(r.date), r.client && r.label, r.carName].filter(Boolean).join(' · '),
+        `Saisi par ${r.by}${r.bookingId ? ` · ${r.bookingId}` : ''}`,
+      ]}
+      amount={euros(r.amount)}
+      actions={
+        week.closed ? null : (
+          <Button
+            onClick={() =>
+              r.type === 'caution_retenue'
+                ? undo('Annuler la restitution de cette caution ? Elle repassera « en main ».', 'deposits', r.id)
+                : undo(`Annuler « ${JOURNAL_LABELS[r.type]} » de ${euros(Math.abs(r.amount))} ?`, r.type === 'paiement' ? 'payments' : 'entries', r.id)
+            }
+          >
+            Annuler
+          </Button>
+        )
+      }
+    />
+  );
+
+  const tabs: { id: View; label: string }[] = [
+    { id: 'week', label: 'Semaine' },
+    { id: 'late', label: `Impayés (${late.length})` },
+    { id: 'deposits', label: `Cautions (${data.expectedDeposits.length + held.length})` },
+    { id: 'payouts', label: `À reverser (${data.outstanding.length})` },
+    { id: 'stats', label: 'Analyse' },
   ];
 
-  return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-2">
-        <button type="button" aria-label="Semaine précédente" className={navButton} onClick={() => setSelected(addDays(start, -7))}>
-          <ChevronLeft className="w-5 h-5" />
-        </button>
-        <div className="text-center min-w-0">
-          <h2 className="text-base sm:text-lg font-bold font-serif text-petrol-950">{weekLabel(start)}</h2>
-          {start === data.currentWeek ? (
-            <span className="text-xs text-stone-500">Semaine en cours</span>
-          ) : (
-            <button type="button" className="text-xs font-semibold text-terracotta-700 underline cursor-pointer" onClick={() => setSelected(null)}>
-              Revenir à cette semaine
-            </button>
-          )}
-        </div>
-        <button type="button" aria-label="Semaine suivante" className={navButton} onClick={() => setSelected(addDays(start, 7))}>
-          <ChevronRight className="w-5 h-5" />
-        </button>
-      </div>
+  const weekUnpaid = data.unpaid.filter((p) => p.week === start);
+  const weekJournal = data.journal.filter((r) => r.week === start);
+  const lateByClient = [...new Set(late.map((p) => p.clientKey))].map((key) => late.filter((p) => p.clientKey === key));
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {cards.map((c) => (
-          <div key={c.label} className="bg-white p-4 sm:p-5 rounded-2xl border border-sand-200 min-w-0">
-            <div className="text-xs font-semibold text-stone-500">{c.label}</div>
-            <div className="mt-1 text-xl sm:text-3xl font-bold font-serif text-petrol-950 break-words">{euros(c.value)}</div>
-            <div className="mt-1 text-[11px] text-stone-500">{c.note}</div>
-          </div>
+  return (
+    <div className="space-y-5 m-read">
+      <div className="flex items-center gap-2 max-sm:-mx-4 max-sm:px-4 overflow-x-auto no-scrollbar">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            aria-pressed={view === t.id}
+            onClick={() => setView(t.id)}
+            className={`shrink-0 h-11 sm:h-9 px-4 rounded-full text-xs font-semibold cursor-pointer ${view === t.id ? 'bg-ember-500 text-ink-950' : 'bg-sand-200 text-stone-700 hover:bg-sand-300'}`}
+          >
+            {t.label}
+          </button>
         ))}
       </div>
 
-      <section className="bg-white rounded-2xl border border-sand-200 overflow-hidden">
-        <h3 className="px-4 sm:px-5 py-3 text-sm font-bold text-petrol-950 border-b border-sand-200">Paiements de la semaine</h3>
-        {week.payments.length === 0 ? (
-          <p className="p-6 text-center text-sm text-stone-600">Aucun paiement prévu cette semaine.</p>
-        ) : (
-          <ul className="divide-y divide-sand-200">
-            {week.payments.map((p) => {
-              const booking = bookings.find((b) => b.id === p.bookingId);
-              return (
-                <li key={`${p.bookingId}-${p.number}`}>
-                  <button
-                    type="button"
-                    disabled={!booking}
-                    onClick={() => booking && onOpenBooking(booking)}
-                    className="w-full px-4 sm:px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-sand-50 cursor-pointer"
-                  >
-                    <span className="min-w-0 text-xs text-stone-600 space-y-0.5">
-                      <span className="block text-sm font-bold text-petrol-950 break-words">{p.client} · {p.carName}</span>
-                      <span className="block">
-                        {formatDay(p.dueDate, { weekday: 'long', day: 'numeric', month: 'long' })}
-                        {p.count > 1 && ` · semaine ${p.number} sur ${p.count}`}
-                      </span>
-                      <span className="block text-stone-500">
-                        {p.bookingId} · {p.status === 'annulée' ? 'Annulée en cours de location' : BOOKING_STATUS_LABELS[p.status]}
-                        {p.external && ` · Particulier : ${euros(p.bw)} pour B & W`}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-right">
-                      <span className="block text-sm font-bold text-petrol-950">{euros(p.amount)}</span>
-                      <span className={`text-[11px] font-semibold ${p.collected ? 'text-emerald-700' : 'text-amber-700'}`}>
-                        {p.collected ? 'Encaissé' : 'À encaisser'}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      {data.weeks.length > 0 && (
-        <section className="bg-white rounded-2xl border border-sand-200 overflow-hidden">
-          <h3 className="px-4 sm:px-5 py-3 text-sm font-bold text-petrol-950 border-b border-sand-200">Toutes les semaines</h3>
-          <ul className="divide-y divide-sand-200 max-h-96 overflow-y-auto">
-            {[...data.weeks].reverse().map((w) => (
-              <li key={w.start}>
-                <button
-                  type="button"
-                  aria-current={w.start === start}
-                  onClick={() => setSelected(w.start)}
-                  className={`w-full px-4 sm:px-5 py-3 flex items-center justify-between gap-3 text-left text-xs sm:text-sm hover:bg-sand-50 cursor-pointer ${w.start === start ? 'bg-sand-100' : ''}`}
-                >
-                  <span className="text-stone-700">
-                    {weekLabel(w.start)}
-                    {w.start === data.currentWeek && <strong className="text-petrol-950"> · en cours</strong>}
-                  </span>
-                  <strong className="shrink-0 text-petrol-950">{euros(w.total)}</strong>
+      {view === 'week' && (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <Button aria-label="Semaine précédente" className="sm:h-11" onClick={() => setSelected(addDays(start, -7))}><ChevronLeft className="w-5 h-5" /></Button>
+            <div className="text-center min-w-0">
+              <h2 className="text-base sm:text-lg font-bold font-serif text-petrol-950">{weekLabel(start)}</h2>
+              {start === data.currentWeek ? (
+                <span className="text-xs text-stone-500">Semaine en cours</span>
+              ) : (
+                <button type="button" className="text-xs font-semibold text-terracotta-700 underline cursor-pointer py-1" onClick={() => setSelected(null)}>
+                  Revenir à cette semaine
                 </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+              )}
+              {week.closed && (
+                <p className="text-xs font-semibold text-stone-700 flex items-center justify-center gap-1">
+                  <Lock className="w-3.5 h-3.5" /> Clôturée par {week.closed.by}
+                </p>
+              )}
+            </div>
+            <Button aria-label="Semaine suivante" className="sm:h-11" onClick={() => setSelected(addDays(start, 7))}><ChevronRight className="w-5 h-5" /></Button>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <Card label="CA encaissé" value={euros(week.ca)} note={week.adjustments ? `Dont ${euros(week.adjustments)} d’ajustements` : 'Paiements confirmés'} />
+            <Card label="Reste à encaisser" value={euros(week.remaining)} note={`${weekUnpaid.length} paiement${weekUnpaid.length > 1 ? 's' : ''} prévu${weekUnpaid.length > 1 ? 's' : ''}`} />
+            <Card label="Dépenses" value={euros(week.expenses)} />
+            <Card
+              label="Bénéfice"
+              value={euros(week.profit)}
+              note={week.owner + week.taxes > 0 ? `Après ${euros(week.owner)} aux propriétaires et ${euros(week.taxes)} de taxes` : 'CA moins dépenses'}
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => openEntry(true)}><Plus className="w-4 h-4" /> Dépense</Button>
+            <Button onClick={() => openEntry(false)}><Plus className="w-4 h-4" /> Remise, amende, dégâts…</Button>
+            <Button onClick={() => downloadJournal(data, start)} disabled={weekJournal.length === 0}><Download className="w-4 h-4" /> Exporter la semaine</Button>
+            <Button onClick={() => downloadJournal(data)} disabled={data.journal.length === 0}><Download className="w-4 h-4" /> Tout exporter</Button>
+            {start < data.currentWeek && (
+              <Button onClick={() => setClosed(!week.closed)}>
+                {week.closed ? <LockOpen className="w-4 h-4" /> : <Lock className="w-4 h-4" />} {week.closed ? 'Rouvrir la semaine' : 'Clôturer la semaine'}
+              </Button>
+            )}
+          </div>
+
+          <Section title="Paiements attendus" empty={weekUnpaid.length === 0 ? 'Rien à encaisser sur cette semaine.' : undefined}>
+            <Rows>{weekUnpaid.map(unpaidRow)}</Rows>
+          </Section>
+          <Section title="Écritures de la semaine" empty={weekJournal.length === 0 ? 'Aucun paiement ni dépense enregistré.' : undefined}>
+            <Rows>{weekJournal.map(journalRow)}</Rows>
+          </Section>
+          <p className="text-xs text-stone-500">
+            Un paiement compte dans la semaine où il est reçu. Si la location est annulée ou rendue plus tôt, les paiements à venir disparaissent.
+            La caution n’est comptée que si une partie est retenue.
+          </p>
+        </>
       )}
 
-      <p className="text-xs text-stone-500">
-        Le premier paiement tombe le jour du départ, les suivants tous les 7 jours. Si la location est annulée ou rendue plus tôt,
-        les paiements à venir disparaissent et ceux déjà encaissés restent. La caution n’est pas comptée.
-      </p>
+      {view === 'late' && (
+        <>
+          <Card label="Total dû par les clients en retard" value={euros(sumOf(late))} note={`${lateByClient.length} client${lateByClient.length > 1 ? 's' : ''}`} />
+          {lateByClient.length === 0 && <Section title="Impayés" empty="Aucun client en retard." />}
+          {lateByClient.map((items) => (
+            <Section
+              key={items[0].clientKey}
+              title={`${items[0].client} doit ${euros(sumOf(items))}${items[0].phone ? ` · ${items[0].phone}` : ''}`}
+              action={items.length > 1 && <Button tone="gold" onClick={() => openPay(items)}>Tout est payé</Button>}
+            >
+              <Rows>{items.map(unpaidRow)}</Rows>
+            </Section>
+          ))}
+        </>
+      )}
+
+      {view === 'deposits' && (
+        <>
+          <Card label="Cautions en main" value={euros(sumOf(held))} note={`${held.length} caution${held.length > 1 ? 's' : ''} à rendre`} />
+          <Section title="À recevoir" empty={data.expectedDeposits.length === 0 ? 'Aucune caution attendue.' : undefined}>
+            <Rows>
+              {data.expectedDeposits.map((d) => (
+                <Row
+                  key={d.bookingId}
+                  title={`${d.client} · ${d.carName}`}
+                  details={[[d.phone, d.bookingId].filter(Boolean).join(' · ')]}
+                  amount={euros(d.amount)}
+                  actions={
+                    <Button
+                      tone="gold"
+                      onClick={() =>
+                        setDialog({
+                          title: 'Caution reçue',
+                          description: `${d.client} a remis ${euros(d.amount)} de caution.`,
+                          submitLabel: 'Enregistrer',
+                          fields: [dateField('Date de réception')],
+                          onSubmit: async (v) => onChange(await api.adminReceiveDeposit(d.bookingId, { by: v.by, date: v.date })),
+                        })
+                      }
+                    >
+                      Reçue
+                    </Button>
+                  }
+                />
+              ))}
+            </Rows>
+          </Section>
+          <Section title="En main" empty={held.length === 0 ? 'Aucune caution en main.' : undefined}>
+            <Rows>
+              {held.map((d) => (
+                <Row
+                  key={d.id}
+                  title={`${d.client} · ${d.carName}`}
+                  details={[`Reçue le ${formatDay(d.receivedOn)} par ${d.receivedBy} · ${d.bookingId}`]}
+                  amount={euros(d.amount)}
+                  actions={
+                    <>
+                      <Button onClick={() => undo('Annuler la réception de cette caution ?', 'deposits', d.id)}>Annuler</Button>
+                      <Button
+                        tone="gold"
+                        onClick={() =>
+                          setDialog({
+                            title: 'Rendre la caution',
+                            description: `Caution de ${euros(d.amount)}. La somme retenue s’ajoute au CA : ne pas la saisir aussi en « Dégâts facturés ».`,
+                            submitLabel: 'Enregistrer',
+                            fields: [
+                              { name: 'retained', label: 'Montant retenu en €', type: 'number', value: '0', min: 0, max: d.amount },
+                              { name: 'reason', label: 'Motif de la retenue', type: 'text', optional: true },
+                              dateField('Date de restitution'),
+                            ],
+                            onSubmit: async (v) =>
+                              onChange(await api.adminReturnDeposit(d.id, { retained: Number(v.retained), reason: v.reason, by: v.by, date: v.date })),
+                          })
+                        }
+                      >
+                        Rendre
+                      </Button>
+                    </>
+                  }
+                />
+              ))}
+            </Rows>
+          </Section>
+          {returned.length > 0 && (
+            <Section title="Rendues">
+              <Rows>
+                {[...returned].reverse().map((d) => (
+                  <Row
+                    key={d.id}
+                    title={`${d.client} · ${d.carName}`}
+                    details={[
+                      `Rendue le ${formatDay(d.returnedOn!)} par ${d.returnedBy} · ${d.bookingId}`,
+                      d.retained > 0 && `${euros(d.retained)} retenus : ${d.reason}`,
+                    ]}
+                    amount={euros(d.amount - d.retained)}
+                    actions={<Button onClick={() => undo('Annuler cette restitution ? La caution repassera « en main ».', 'deposits', d.id)}>Annuler</Button>}
+                  />
+                ))}
+              </Rows>
+            </Section>
+          )}
+        </>
+      )}
+
+      {view === 'payouts' && (
+        <>
+          <Card label="Total à reverser" value={euros(sumOf(data.outstanding))} note="Sur les locations de véhicules de particuliers déjà payées" />
+          <Section title="À verser" empty={data.outstanding.length === 0 ? 'Rien à reverser pour l’instant.' : undefined}>
+            <Rows>
+              {data.outstanding.map((g) => (
+                <Row
+                  key={g.key}
+                  title={g.name}
+                  details={[[g.phone, `${g.paymentIds.length} paiement${g.paymentIds.length > 1 ? 's' : ''} reçu${g.paymentIds.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')]}
+                  amount={euros(g.amount)}
+                  actions={
+                    <Button
+                      tone="gold"
+                      onClick={() =>
+                        setDialog({
+                          title: 'Confirmer le versement',
+                          description: `${g.name} : ${euros(g.amount)}.`,
+                          submitLabel: 'Marquer comme versé',
+                          fields: [dateField('Date du versement')],
+                          onSubmit: async (v) => onChange(await api.adminAddPayout(g.key, g.paymentIds, { by: v.by, date: v.date })),
+                        })
+                      }
+                    >
+                      Versé
+                    </Button>
+                  }
+                />
+              ))}
+            </Rows>
+          </Section>
+          {data.payouts.length > 0 && (
+            <Section title="Versements effectués">
+              <Rows>
+                {[...data.payouts].reverse().map((p) => (
+                  <Row
+                    key={p.id}
+                    title={p.name}
+                    details={[`Versé le ${formatDay(p.date)} par ${p.by}`]}
+                    amount={euros(p.amount)}
+                    actions={<Button onClick={() => undo('Annuler ce versement ?', 'payouts', p.id)}>Annuler</Button>}
+                  />
+                ))}
+              </Rows>
+            </Section>
+          )}
+        </>
+      )}
+
+      {view === 'stats' && (
+        <StatsView
+          data={data}
+          onSelectWeek={(s) => {
+            setSelected(s);
+            setView('week');
+          }}
+        />
+      )}
+
+      {dialog && <ActionDialog config={dialog} onClose={() => setDialog(null)} />}
     </div>
   );
 };
