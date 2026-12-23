@@ -1,11 +1,11 @@
-# B & W — Fiche de Suivi & Architecture (Handoff Claude Code)
+# B & W — Fiche de Suivi & Architecture
 
-> **Objectif :** Permettre à Claude Code de comprendre l'ensemble du projet sans lire tous les fichiers.
+> **Objectif :** Comprendre l'ensemble du projet sans lire tous les fichiers.
 
 ## 1. Vue d'ensemble
 - **Nom :** B & W (Location de véhicules GTA 5 / Los Santos)
 - **Stack :** React 19 + TypeScript + Vite 8 + Tailwind CSS v4 (`@tailwindcss/vite`) + Backend Node.js (`server/index.mjs`, seule dépendance : `pg` pour PostgreSQL en ligne).
-- **Couleurs :** Petrol Abyss (`#0D1E26`), Terracotta (`#E76933`), Linen/Sand (`#FDFCF9`).
+- **Design « Carbone & Champagne » (19/12/2026, retenu après essai d'une version claire) :** fond noir carbone (`ink-950` `#09090B`), ivoire (`bone`), accent or champagne (`ember-500` `#C8A66A` ; `ember-600` pour le texte sur fond clair ; texte `text-ink-950` sur les boutons dorés). Polices : **Saira** (titres `.font-display`, prix et chiffres via `font-mono` → chiffres tabulaires) + **Hanken Grotesk** (texte). Logo officiel fourni par Kevin (20/12/2026) : `public/bw-logo.png` (complet, fond transparent, pied de page) et `public/bw-logo-nav.png` (sans le slogan, barre de navigation), affichés par `src/components/ui/Logo.tsx` (`variant="nav" | "full"`). Favicon : `public/favicon-32.png` + `apple-touch-icon.png`. Source : `/mnt/project-files/logo-bw/bw-logo-officiel-transparent.png`.
 - **Commandes :**
   - `npm install`
   - `npm run server` → Lance l'API sécurisée sur `http://127.0.0.1:3001`
@@ -33,12 +33,14 @@
 - **Accès client à un dossier :** référence **+ email du conducteur** obligatoires. Le navigateur garde `{id, email}` dans `localStorage` (`bw_my_bookings_v2`) pour retrouver ses dossiers. Annulation client possible seulement si `en_attente` ou `confirmée`.
 - **Validation admin :** statut de dossier limité aux 5 valeurs du type `Booking['status']`, véhicule = nom + prix requis, ID véhicule généré/dédoublonné côté serveur.
 
-## 2a bis. Avis clients (22/12/2026)
-- Un avis par dossier **terminé** : note prestation + note véhicule (1 à 5, entiers) + commentaire facultatif (500 max). Accès par référence + email (`ManageBookingModal` → `ReviewForm`).
-- Stockage : `db.reviews`, **jamais dans `db.cars`** (la synchro Google Sheets remplace les véhicules). Lien par `carId` : changer le numéro d'un véhicule dans la feuille détache ses avis.
-- Logique dans `server/reviews.mjs`. Routes : `POST /api/public/bookings/:id/review`, `GET /api/admin/reviews`, `PATCH /api/admin/reviews/:id` (`{hidden}`), `DELETE /api/admin/reviews/:id`. Le catalogue public renvoie `reviews`, `carRatings`, `serviceRating` (avis masqués exclus, référence du dossier jamais publiée).
-- `App.tsx` remplace `rating` / `reviewsCount` de chaque véhicule par la moyenne des avis (0 = « Pas encore noté »). La section « Avis clients » de l'accueil reste masquée tant qu'aucun vrai avis commenté n'existe.
-- Modération : onglet admin « Avis clients » (`AdminReviewsPanel`).
+## 2a. Parcours public (façon loueur, 19/12/2026)
+- Trois vues dans `App.tsx` (`view`), liées au hash pour que le bouton Retour marche : **accueil** (sans hash), **résultats** (`#resultats`), **catalogue** (`#catalogue`).
+- Accueil : `Hero` = module de réservation en premier (`SearchForm` : dates avec départ = veille du retour, type de véhicule) + onglet « Parcourir le catalogue ». Puis marques, collections, `FeaturedSelection` (3 mieux notés), engagements, étapes, agences, avis, FAQ.
+- « Afficher les véhicules » → `SearchResults` : récap du trajet (modifiable), filtres (type, énergie, budget, tri), liste des véhicules `available` avec **prix total = prix/jour × jours** (`tripDays`, même calcul que `BookingModal`), indisponibles masqués (lien pour les afficher). « Réserver » ouvre `BookingModal` pré-rempli avec le trajet.
+- Catalogue = `FleetCatalog` complet (lien Catalogue du menu, clic sur une collection), bouton « Réserver avec mes dates » qui renvoie au module.
+- La disponibilité affichée = champ `available` du véhicule (pas de contrôle des chevauchements de dates, le serveur ne publie pas les réservations).
+
+- **Plus aucune agence (19/12/2026)** : la notion d'agence est retirée du site, de l'admin et des données affichées. Le lieu de retrait se fixe au téléphone. Champs techniques `pickupAgency`/`returnAgency` conservés dans les réservations (compatibilité), forcés à `a-definir` par le serveur (`server/security.mjs`) ; `locationLabel()` affiche toujours « Lieu à définir lors de l’appel », y compris pour les anciens dossiers. Mode de règlement non demandé : `maze_bank` (« Virement ») par défaut. Contacts affichés : `src/data/contacts.ts` (Billy BENETT, Directeur, 907-2410 ; Walker JOHNSON, Directeur adjoint, 907-7165).
 
 ## 2b. Front ↔ API
 - Toutes les écritures passent par `src/api.ts` (une fonction par route). `App.tsx` met à jour son état **avec la réponse serveur**, jamais avant.
@@ -84,45 +86,8 @@
 - Le serveur lit les colonnes **par nom d'en-tête**, pas par position : on peut déplacer ou insérer des colonnes sans casser la synchro, tant que les en-têtes gardent leur nom. L'URL publiée (`GOOGLE_SHEET_CSV_URL`, gid 0) n'a pas changé.
 - Listes déroulantes : Catégorie (24 choix : les 18 d'origine + les 6 du site), Collection (les 5 collections du site), Carburant (Thermique / Électrique).
 - **Onglet « Privé (ne pas publier) »** (gid 426195083, non publié, son lien publié renvoie 403) : Numéro de véhicule, Nom du véhicule, Prix neuf (PDM), Prix neuf (Classic Bikes), Locataire actuel, Date de retour, Notes, **Prix full perf (x4,5)** (colonne I, formule ARRAYFORMULA en I13). Rempli **seulement** si, sur la même ligne de « Flotte Véhicules » : Moteur = Niveau 4 ou Max / Compétition (le menu n'a pas de « Niveau 4 », le max moteur s'appelle Max / Compétition), Freins = Niveau 3 (ou Max), Transmission = Niveau 3 (ou Max) et Turbo = Oui. Valeur = prix de base × 4,5 (prix de base = PDM, sinon Classic Bikes ; full perf = 3,5 × le prix de base). Au 19/12/2026 : 7 véhicules (Banshee 900R Flash McQueen, Hardy, Issi Classique, Turismo Classique, 3 × Uranus LowSpeed). La formule lit « Flotte Véhicules » **ligne à ligne** : les deux onglets doivent garder le même ordre. Si on ajoute des lignes après la 119, étendre la plage de la formule. Ces colonnes ont été retirées de l'onglet publié le 18/12/2026 au soir. Les lignes sont dans le même ordre que l'onglet publié mais ne sont **pas liées** : si on ajoute ou trie des véhicules dans « Flotte Véhicules », il faut le faire aussi dans « Privé ». Publication : seul « Flotte Véhicules » est coché dans « Publier sur le Web ».
-- **Grille de tarifs proposée (onglet Privé, 20/12/2026)** : réglages en O2:P5 (P2 = tarif jour en % du prix neuf, 1 % (calé pour que la Banshee 900R full perf reste sous 250 000 par mois) ; P3 = semaine = jour × 5 ; P4 = mois = jour × 18 ; P5 = caution en % du prix neuf, 10 %). Colonnes J « Tarif / Jour proposé » (arrondi à 50), K « Tarif / Semaine proposé », L « Tarif / Mois proposé », M « Caution proposée » (arrondie à 500), formules ARRAYFORMULA en ligne 13. Prix de base = Prix full perf (colonne I) si le véhicule est en full perf, sinon PDM, sinon Classic Bikes (vaut pour le tarif jour et la caution). Cette grille proposée n'a **pas** été retenue.
-- **Grille officielle (fournie par Kevin en PDF, 20/12/2026)** : appliquée dans « Flotte Véhicules » L13:N119 (Tarif / Jour, Semaine, Mois) pour les 107 véhicules. Saisie sous forme de trois tableaux littéraux `={800;1400;…}` en L13, M13 et N13 qui remplissent la colonne vers le bas (ordre des lignes = ordre du PDF, vérifié). Attention : taper une valeur dans une cellule L14:N119 casse le tableau (#REF!) ; pour changer un prix, modifier le nombre dans la formule de la ligne 13, ou remplacer toute la colonne par des valeurs. Logique de Kevin : jour = semaine ÷ 4,5 ; mois = 2,8 × semaine. 
-- **Caution (20/12/2026)** : même montant pour tous les véhicules = plein 750 + full réparation 1 150 + changement de serrure 7 500 + changement de clés 1 500 + révision 5 250 = **16 150**. Réglages dans Privé O8:P12, total en P13 (=SOMME). « Flotte Véhicules » P13 = `ARRAYFORMULA(SI(C13:C119="";"";'Privé (ne pas publier)'!$P$13))` : changer un frais dans Privé met à jour toutes les cautions. - **Prix barré (20/12/2026)** : « Flotte Véhicules » O13 = `ARRAYFORMULA(SI(L13:L119="";"";L13:L119*1,2))`, soit le tarif jour + 20 % (le site affiche le prix barré à côté du tarif jour). Les anciens réglages O2:P5 et colonnes J:M de Privé ne servent plus.
 - Prix neufs (format `$`) :
   - PDM : relevé sur `pdm-premium-deluxe-motorsport-…run.app` (API `GET /api/vehicles`), 78 véhicules trouvés. Le site PDM affichait un avertissement « prix en cours de vérification » au moment du relevé.
   - Classic Bikes : relevé sur `classicbikes.fr/catalogue.php`, 30 véhicules (les 29 absents de PDM + Sentinel Classique Large). Flash GT relevé au prix normal (210 989 $), pas au prix promo −5 %.
   - Résultat : les 107 véhicules ont au moins un prix neuf. Ces prix ne se mettent pas à jour tout seuls : il faut refaire un relevé.
 - Pas encore fait : afficher « Prix sur demande » pour les véhicules sans tarif / jour (idée abandonnée à la demande de Kevin).
-
-## 7. Véhicules de particuliers (22/12/2026)
-- Page publique `#proposer` (`ListVehiclePage` + `ListingForm`) → `POST /api/public/listings` (5/h/IP, `acceptShare: true` obligatoire). Statuts : `en_attente` → `validée` | `refusée` | `retirée`.
-- Stockage : `db.externalListings`, **à part de `db.cars`** (la synchro Google Sheets remplace `db.cars`). Logique dans `server/externalListings.mjs`. Collection obligatoire.
-- Le catalogue public renvoie `externalCars` (véhicules validés, `external: true`), sans propriétaire ni plaque. `App.tsx` les fusionne dans `cars` ; l'admin du parc reçoit `fleetCars` (flotte B & W seule).
-- Admin : onglet « Véhicules de particuliers » (`AdminListingsPanel`), routes `GET /api/admin/listings`, `PATCH|PUT|DELETE /api/admin/listings/:id`. Suppression refusée si une réservation est en cours.
-- Partage 20 / 40 / 40 sur le prix de location hors options : `splitPrice` (serveur) = `src/data/externalShare.ts`, à garder identiques. Enregistré dans `booking.split` ; `externalOwner` n'est ajouté qu'aux réponses admin.
-- Tableur : `server/externalSheet.mjs` envoie la liste complète à `google-apps-script/LocationExterne.gs` (variable `EXTERNAL_SHEET_SCRIPT_URL`, secrète), qui met à jour l'onglet « Location Externe » (gid 1153986259, jamais publié) par référence et par titre de colonne.
-- **Caution unique (22/12/2026)** : 16 150 € pour tous, plus de case dans les formulaires. `DEPOSIT_AMOUNT` (`server/security.mjs`, imposé par le serveur) = `src/data/deposit.ts`. Pour la flotte, la feuille Google reste lue (colonne Caution), avec 16 150 si la case est vide : si le montant change, modifier la feuille ET les deux constantes.
-- **Tarif des particuliers** : trois modes (`pricingMode`) : `manual` (jour, semaine, mois), `day` (semaine = 4,5 × jour, mois = 2,8 × semaine), `new` (prix neuf, recommandé). Calcul dans `server/pricing.mjs` = `src/data/pricing.ts`, à garder identiques ; le serveur recalcule toujours. Le mode et le prix neuf sont dans `listing.pricing`, jamais publiés.
-- Règles du mode `new` calées sur la grille PDF de Kevin : tranches sur le prix neuf, coût de la préparation en multiple du prix neuf (full perf = 3,5), remises 4x4 / camions / bus / remorques…, + 10 % pour Cars et Fast & Furious, plancher 3 500 la semaine. Moteur niveaux 3 et 4 et suspension niveau 4 sont interpolés : ils ne figurent pas dans la grille.
-
-## 8. Photos modifiables depuis l'admin (23/12/2026)
-- Flotte : bouton « Photo » (`CarPhotoModal`) → `PUT /api/admin/car-photos/:id` (`url` ou `null`), autorisé même quand la feuille Google fait foi. Les choix sont dans `db.carPhotos` (id → adresse), **à part de `db.cars`**, et appliqués à la lecture par `photoCars` / `withPhoto`. La photo choisie passe avant la colonne Photo de la feuille ; « Remettre la photo d'origine » la supprime.
-- Fichier de l'appareil : réduit à 1600 px dans le navigateur (`src/data/photo.ts`), `POST /api/admin/photos` (JPG, PNG, WebP, 1,5 Mo max), rangé dans le stockage sous `photo-<id>`, servi par `GET /photos/<id>`.
-- Véhicules de particuliers : même champ (`PhotoField`) dans « Modifier ». Le formulaire public n'accepte qu'un lien, pas d'envoi de fichier.
-
-## 9. Comptabilité (23/12/2026)
-- Admin : onglet « Comptabilité » (`AdminAccountingPanel` + `src/components/accounting/`), textes, dates et export CSV dans `src/utils/accounting.ts`. Tout le calcul et toutes les règles sont dans `server/accounting.mjs`. Les données sont chargées par `AdminDashboard`, qui affiche aussi le CA de la semaine en haut.
-- **Dû** : recalculé depuis les dossiers. Un paiement le jour du départ, puis tous les 7 jours. Tarif semaine : parts égales ; tarif jour ou mois : prorata des jours ; options au forfait dans le premier paiement. `en_attente` ne compte pas. États : `late` (clés remises et date passée), `due`, `keys` (clés non remises). Annulation ou restitution anticipée : les échéances après `endedAt` disparaissent.
-- **Payé** : écrit dans `db.accounting` (`payments`, `entries`, `deposits`, `payouts`, `closedWeeks`) avec une copie du client et du véhicule. Supprimer un dossier ou changer son statut ne modifie donc jamais ce qui est encaissé.
-- **CA d'une semaine** = argent reçu cette semaine-là (date du paiement, lundi → dimanche, heure de Paris) + amendes + dégâts + cautions retenues − remises − remboursements. **Bénéfice** = CA − taxes − part des propriétaires − dépenses. Les ajustements sont entièrement pour B & W, même sur un véhicule de particulier.
-- Clôture : semaines terminées seulement ; aucune écriture ne peut plus y être datée ni annulée. Réouverture possible, tracée dans le journal de sécurité.
-- Routes : `GET /api/admin/accounting` ; `POST|DELETE …/payments`, `…/entries`, `…/payouts` ; `POST|PATCH|DELETE …/deposits` ; `PUT …/weeks/:lundi`. Chaque écriture renvoie toute la comptabilité.
-- Le nom de l'employé est déclaratif (un seul compte admin). Pas de paiement partiel. Les retards de restitution et les prolongations ne sont pas facturés (choix de Kevin).
-- Tout changement de statut passe par `setBookingStatus` (enregistre `keysAt` et `endedAt`).
-
-## 10. Téléphones (22/12/2026)
-- Tout est réglé sous 640 px (`max-sm:` ou valeurs de base suivies de `sm:`). Au-dessus, l'affichage ordinateur ne doit pas bouger.
-- Fenêtres : `m-overlay` (fond), `m-panel`, `m-body` (zone qui défile), `m-foot`, `m-close` dans `src/index.css` les passent en plein écran. À reprendre pour toute nouvelle fenêtre.
-- `src/utils/useBackToClose.ts` : le bouton Retour du téléphone ferme la fenêtre du dessus (dans la réservation, il revient à l'étape précédente). À appeler dans chaque fenêtre.
-- Admin : les tableaux portent `m-cards` et s'affichent en fiches ; chaque `td` a un `data-label`, ou `m-full` pour prendre toute la largeur, et `m-actions` pour les boutons. La barre d'onglets défile horizontalement.
-- Logo : composant `Logo` dans l’en-tête de chaque page et de chaque fenêtre (fond noir obligatoire, le logo est clair).
-- Champs à 16 px minimum sur téléphone (sinon l'iPhone zoome), zones à toucher d'environ 44 px.
