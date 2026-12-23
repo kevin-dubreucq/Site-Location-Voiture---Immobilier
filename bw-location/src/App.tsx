@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { CARS } from './data/cars';
-import { Car, CarCategory, Booking, BookingRequest, PublicReviews, ReviewInput, DEFAULT_CATEGORIES, DEFAULT_COLLECTIONS } from './types';
+import { Car, CarCategory, Booking, BookingRequest, Property, PublicReviews, ReviewInput, DEFAULT_CATEGORIES, DEFAULT_COLLECTIONS } from './types';
 import * as api from './api';
 
 // Réservations créées / retrouvées sur cet appareil : la référence ET l'email
@@ -44,6 +44,8 @@ import { HowItWorks } from './components/HowItWorks';
 import { CustomerReviews } from './components/CustomerReviews';
 import { ListVehicleBanner } from './components/ListVehicleBanner';
 import { ListVehiclePage } from './components/ListVehiclePage';
+import { PropertyBanner } from './components/PropertyBanner';
+import { PropertiesPage } from './components/PropertiesPage';
 import { FaqSection } from './components/FaqSection';
 import { Footer } from './components/Footer';
 import { VehicleDetailModal } from './components/VehicleDetailModal';
@@ -65,6 +67,8 @@ export const App: React.FC = () => {
   const [publicReviews, setPublicReviews] = useState<PublicReviews>({ reviews: [], carRatings: {}, serviceRating: null });
   // Véhicules de particuliers validés : à part de la flotte B & W, que la feuille Google remplace en entier
   const [externalCars, setExternalCars] = useState<Car[]>([]);
+  // Biens immobiliers visibles ; null tant que le serveur n'a pas répondu
+  const [properties, setProperties] = useState<Property[] | null>(null);
   const cars = useMemo(
     () =>
       [...catalogCars, ...externalCars].map((car) => {
@@ -125,6 +129,7 @@ export const App: React.FC = () => {
         if (data) {
           if (Array.isArray(data.cars)) setCars(data.cars);
           if (Array.isArray(data.externalCars)) setExternalCars(data.externalCars);
+          if (Array.isArray(data.properties)) setProperties(data.properties);
           if (Array.isArray(data.categories)) setCategories(data.categories);
           if (Array.isArray(data.collections)) setCollections(data.collections);
           setManagedBySheet(data.managedBySheet === true);
@@ -169,11 +174,11 @@ export const App: React.FC = () => {
   } | undefined>(undefined);
 
   // Pages du site public : accueil (réservation directe), résultats d'une recherche, catalogue complet.
-  // Le hash (#resultats, #catalogue, #proposer) permet d'utiliser le bouton Retour du navigateur.
-  type View = 'accueil' | 'resultats' | 'catalogue' | 'proposer';
+  // Le hash (#resultats, #catalogue, #immobilier, #proposer) permet d'utiliser le bouton Retour du navigateur.
+  type View = 'accueil' | 'resultats' | 'catalogue' | 'immobilier' | 'proposer';
   const viewFromHash = (): View => {
     const hash = window.location.hash.slice(1);
-    return hash === 'catalogue' || hash === 'resultats' || hash === 'proposer' ? hash : 'accueil';
+    return hash === 'catalogue' || hash === 'resultats' || hash === 'immobilier' || hash === 'proposer' ? hash : 'accueil';
   };
   const [view, setViewState] = useState<View>(viewFromHash);
   const [lastSearch, setLastSearch] = useState<TripSearch | undefined>(undefined);
@@ -209,8 +214,8 @@ export const App: React.FC = () => {
       setView('catalogue');
       return;
     }
-    if (sectionId === 'proposer') {
-      setView('proposer');
+    if (sectionId === 'proposer' || sectionId === 'immobilier') {
+      setView(sectionId);
       return;
     }
     if (effectiveView !== 'accueil') {
@@ -526,6 +531,7 @@ export const App: React.FC = () => {
             <WhyNoPayment />
             <HowItWorks />
             <CustomerReviews data={publicReviews} onLeaveReview={() => setIsManageBookingOpen(true)} />
+            {properties && properties.length > 0 && <PropertyBanner onOpen={() => setView('immobilier')} />}
             <ListVehicleBanner onOpen={() => setView('proposer')} />
             <FaqSection index={publicReviews.reviews.some((r) => r.comment) ? '06' : '05'} />
           </>
@@ -561,6 +567,8 @@ export const App: React.FC = () => {
             onSearchDates={() => setView('accueil')}
           />
         )}
+
+        {effectiveView === 'immobilier' && <PropertiesPage properties={properties} />}
 
         {effectiveView === 'proposer' && <ListVehiclePage categories={categories} collections={collections} onBrowseCatalog={openCatalog} />}
       </main>

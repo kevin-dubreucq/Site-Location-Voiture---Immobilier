@@ -13,6 +13,7 @@ interface NavbarProps {
 
 const LINKS = [
   { id: 'flotte', label: 'Catalogue' },
+  { id: 'immobilier', label: 'Immobilier' },
   { id: 'collections', label: 'Collections' },
   { id: 'sans-prepaiement', label: 'Engagements' },
   { id: 'comment-ca-marche', label: 'Comment ça marche' },
@@ -62,7 +63,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               key={l.id}
               onClick={() => handleNavClick(l.id)}
               className={`px-3 py-2 rounded-md text-[13px] font-medium whitespace-nowrap text-white/65 hover:text-white hover:bg-white/5 transition-colors cursor-pointer ${
-                l.id === 'sans-prepaiement' ? 'hidden xl:block' : '' // pas la place sous 1280 px
+                ['sans-prepaiement', 'comment-ca-marche'].includes(l.id) ? 'hidden xl:block' : '' // pas la place sous 1280 px
               }`}
             >
               {l.label}
