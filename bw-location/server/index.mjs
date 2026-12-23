@@ -45,6 +45,7 @@ import {
 } from './externalListings.mjs';
 import { busyConflict, busyPeriods, overlappingBookings, parisNow, wallMs } from './availability.mjs';
 import { createPhotoStore, withPhoto, MAX_PHOTO_BYTES } from './photos.mjs';
+import { createDiscord, bookingAlert, cancelAlert, listingAlert, testAlert } from './discord.mjs';
 import { createExternalSheet } from './externalSheet.mjs';
 import { applyAccounting, buildAccounting, emptyLedger, setBookingStatus } from './accounting.mjs';
 
@@ -605,6 +606,7 @@ await initDb();
 // Catalogue piloté par Google Sheets si GOOGLE_SHEET_CSV_URL est définie (voir server/sheetSync.mjs)
 const sheetSync = createSheetSync({ getDb: loadDb, saveDb });
 const externalSheet = createExternalSheet({ getListings: () => dbCache.externalListings });
+const discord = createDiscord();
 const SHEET_LOCKED_MSG = 'Le catalogue est géré depuis Google Sheets : modifie la feuille, le site se met à jour tout seul.';
 
 const server = http.createServer(async (req, res) => {
@@ -715,6 +717,7 @@ const server = http.createServer(async (req, res) => {
       }
       db.bookings.unshift(result.booking);
       await saveDb(db);
+      discord.notify(bookingAlert(result.booking)); // en arrière-plan : la réponse n'attend pas Discord
       return sendJson(res, 201, { booking: result.booking });
     }
 
@@ -734,8 +737,10 @@ const server = http.createServer(async (req, res) => {
       const { id, carId } = newListingIds(db.externalListings);
       const { data, error } = validateListing(body, { carId, categories: db.categories, collections: db.collections });
       if (error) return sendJson(res, 400, { error });
-      db.externalListings.unshift(buildListing(id, data));
+      const listing = buildListing(id, data);
+      db.externalListings.unshift(listing);
       await saveDb(db);
+      discord.notify(listingAlert(listing));
       return sendJson(res, 201, { id });
     }
 
@@ -784,6 +789,7 @@ const server = http.createServer(async (req, res) => {
       }
       setBookingStatus(db.bookings[idx], 'annulée');
       await saveDb(db);
+      discord.notify(cancelAlert(db.bookings[idx]));
       return sendJson(res, 200, { booking: withReview(db.bookings[idx], db.reviews) });
     }
 
@@ -985,6 +991,13 @@ const server = http.createServer(async (req, res) => {
           method !== 'GET')
       ) {
         return sendJson(res, 409, { error: SHEET_LOCKED_MSG });
+      }
+
+      // Alertes Discord : état, puis message d'essai
+      if (method === 'GET' && pathname === '/api/admin/alerts') return sendJson(res, 200, discord.status());
+      if (method === 'POST' && pathname === '/api/admin/alerts/test') {
+        await discord.notify(testAlert());
+        return sendJson(res, 200, discord.status());
       }
 
       // Bookings management

@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { Accounting, Car, Booking, PublicReviews } from '../types';
 import { euros } from '../utils/accounting';
 import { AdminReviewsPanel } from './AdminReviewsPanel';
+import { AdminAlertsBar } from './AdminAlertsBar';
 import { CarPhotoModal } from './CarPhotoModal';
 import { AdminListingsPanel } from './AdminListingsPanel';
 import { AdminAccountingPanel } from './AdminAccountingPanel';
@@ -765,7 +766,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {/* TAB 2: BOOKINGS MANAGEMENT (FORMULAIRES REMPLIS PAR LES CLIENTS) */}
         {activeTab === 'bookings' && (
           <div className="space-y-4">
-            
+            <AdminAlertsBar onError={onAdminError} />
+
             {/* Filter toolbar for bookings */}
             <div className="bg-white p-4 rounded-2xl border border-sand-200 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
               <div className="relative w-full sm:w-80">

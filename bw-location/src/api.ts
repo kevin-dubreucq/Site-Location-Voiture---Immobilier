@@ -117,6 +117,15 @@ export const adminSetReviewHidden = (id: string, hidden: boolean) =>
 export const adminDeleteReview = (id: string) =>
   request<{ adminReviews: AdminReview[] } & PublicReviews>('DELETE', `/api/admin/reviews/${encodeURIComponent(id)}`);
 
+export interface AlertStatus {
+  enabled: boolean;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+}
+
+export const adminAlertStatus = () => request<AlertStatus>('GET', '/api/admin/alerts');
+export const adminTestAlert = () => request<AlertStatus>('POST', '/api/admin/alerts/test');
+
 export const adminLogout = () => request<{ authenticated: false }>('POST', '/api/admin/logout');
 
 export const adminUpdateBookingStatus = (id: string, status: Booking['status'], force = false) =>
