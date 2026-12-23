@@ -5,78 +5,22 @@
       <stop offset="0" stop-color="#3a414c"/>
       <stop offset="1" stop-color="#14161a"/>
     </radialGradient>
-    <linearGradient id="linear-gradient-1" x1="600" y1="178" x2="600" y2="482" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#e3e6ea"/>
-      <stop offset="0.42" stop-color="#b9bfc7"/>
-      <stop offset="0.7" stop-color="#959ca6"/>
-      <stop offset="1" stop-color="#747b86"/>
-    </linearGradient>
-    <linearGradient id="linear-gradient-2" x1="600" y1="206" x2="600" y2="306" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#8fa3b5"/>
-      <stop offset="1" stop-color="#3c4753"/>
-    </linearGradient>
-    <linearGradient id="linear-gradient-3" x1="900" y1="335" x2="950" y2="370" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fffbe8"/>
-      <stop offset="1" stop-color="#f1dfa0"/>
-    </linearGradient>
-    <linearGradient id="linear-gradient-4" x1="285" y1="338" x2="255" y2="380" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#e06a6a"/>
-      <stop offset="1" stop-color="#a33d44"/>
-    </linearGradient>
-    <linearGradient id="linear-gradient-5" x1="400" y1="420" x2="400" y2="545" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#343942"/>
-      <stop offset="1" stop-color="#17191d"/>
-    </linearGradient>
-    <linearGradient id="linear-gradient-6" x1="400" y1="441" x2="400" y2="523" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#e6e9ed"/>
-      <stop offset="1" stop-color="#9299a4"/>
-    </linearGradient>
-    <linearGradient id="linear-gradient-7" x1="800" y1="420" x2="800" y2="545" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#343942"/>
-      <stop offset="1" stop-color="#17191d"/>
-    </linearGradient>
-    <linearGradient id="linear-gradient-8" x1="800" y1="441" x2="800" y2="523" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#e6e9ed"/>
-      <stop offset="1" stop-color="#9299a4"/>
-    </linearGradient>
   </defs>
-  <title>voiture-grise</title>
+  <title>voiture-grise-simple</title>
   <g id="Layer_1" data-name="Layer 1">
     <rect id="Fond" x="0" y="0" width="1200" height="750" fill="url(#radial-gradient-1)"/>
-    <ellipse id="Ombre" cx="600" cy="538" rx="372" ry="20" fill="#0b0c0f" opacity="0.55"/>
-    <path id="Dessous" d="M328 398 L874 398 C879.523 398 884 402.477 884 408 L884 478 C884 483.523 879.523 488 874 488 L328 488 C322.477 488 318 483.523 318 478 L318 408 C318 402.477 322.477 398 328 398 Z" fill="#1b1e23"/>
-    <path id="Carrosserie" d="M292 482 C266 482 252 468 252 442 L252 392 C252 350 276 326 318 317 L402 301 L468 226 C498 193 532 178 576 178 L664 178 C708 178 740 192 768 221 L844 299 L902 313 C938 323 954 350 954 390 L954 442 C954 468 940 482 914 482 L878 482 C878 438.922 843.078 404 800 404 C756.922 404 722 438.922 722 482 L478 482 C478 438.922 443.078 404 400 404 C356.922 404 322 438.922 322 482 Z" fill="url(#linear-gradient-1)"/>
-    <path id="Reflet_du_toit" data-name="Reflet du toit" d="M486 236 C512 208 540 196 578 196 L662 196 C700 196 728 206 752 230" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-miterlimit="10" opacity="0.45"/>
-    <polygon id="Bas_de_caisse" data-name="Bas de caisse" points="480,456 720,456 722,482 478,482" fill="#5b626c"/>
-    <path id="Pare-chocs_arriere" data-name="Pare-chocs arriere" d="M252 430 L336 430 C327 445 322 463 322 482 L292 482 C266 482 252 468 252 442 Z" fill="#646b76"/>
-    <path id="Pare-chocs_avant" data-name="Pare-chocs avant" d="M954 430 L864 430 C873 445 878 463 878 482 L914 482 C940 482 954 468 954 442 Z" fill="#646b76"/>
-    <path id="Vitre_arriere" data-name="Vitre arriere" d="M440 304 L494 243 C514 220 538 209 572 209 L594 209 L594 304 Z" fill="url(#linear-gradient-2)"/>
-    <path id="Vitre_avant" data-name="Vitre avant" d="M618 209 L662 209 C694 209 720 219 742 242 L802 304 L618 304 Z" fill="url(#linear-gradient-2)"/>
-    <polygon id="Reflet_vitre_arriere" data-name="Reflet vitre arriere" points="500,304 556,212 578,209 522,304" fill="#ffffff" opacity="0.2"/>
-    <polygon id="Reflet_vitre_avant" data-name="Reflet vitre avant" points="662,304 712,220 730,231 686,304" fill="#ffffff" opacity="0.2"/>
-    <path id="Ligne_de_caisse" data-name="Ligne de caisse" d="M268 356 C420 342 780 342 940 356" fill="none" stroke="#f2f4f6" stroke-width="4" stroke-linecap="round" stroke-miterlimit="10" opacity="0.55"/>
-    <path id="Porte_avant" data-name="Porte avant" d="M606 312 L606 456 L712 456 C716 430 734 410 760 398 L790 384 L812 312" fill="none" stroke="#68707b" stroke-width="4" stroke-linecap="round" stroke-miterlimit="10" opacity="0.8"/>
-    <path id="Porte_arriere" data-name="Porte arriere" d="M428 312 L430 394 C462 406 482 430 486 456 L606 456" fill="none" stroke="#68707b" stroke-width="4" stroke-linecap="round" stroke-miterlimit="10" opacity="0.8"/>
-    <path id="Poignee_arriere" data-name="Poignee arriere" d="M545 364 L579 364 C581.761 364 584 366.239 584 369 L584 369 C584 371.761 581.761 374 579 374 L545 374 C542.239 374 540 371.761 540 369 L540 369 C540 366.239 542.239 364 545 364 Z" fill="#5a616c"/>
-    <path id="Poignee_avant" data-name="Poignee avant" d="M639 364 L673 364 C675.761 364 678 366.239 678 369 L678 369 C678 371.761 675.761 374 673 374 L639 374 C636.239 374 634 371.761 634 369 L634 369 C634 366.239 636.239 364 639 364 Z" fill="#5a616c"/>
-    <path id="Retroviseur" d="M744 306 C740 286 750 276 768 276 L780 276 C787 276 790 280 790 287 L790 306 Z" fill="#c9ced5" stroke="#68707b" stroke-width="3" stroke-linejoin="round"/>
-    <path id="Phare" d="M952 372 C930 370 908 362 896 346 C890 336 896 330 908 332 C932 336 946 350 952 372 Z" fill="url(#linear-gradient-3)"/>
-    <path id="Feu_arriere" data-name="Feu arriere" d="M253 380 C253 360 262 346 280 338 C290 335 296 340 292 350 C286 366 272 377 253 380 Z" fill="url(#linear-gradient-4)"/>
-    <circle id="Pneu_arriere" data-name="Pneu arriere" cx="400" cy="482" r="63" fill="url(#linear-gradient-5)"/>
-    <circle id="Jante_arriere" data-name="Jante arriere" cx="400" cy="482" r="41" fill="url(#linear-gradient-6)"/>
-    <polygon id="Ajour_arriere_1" data-name="Ajour arriere 1" points="394.5,467 388.7,448.9 411.3,448.9 405.5,467" fill="#3b414a" stroke="#3b414a" stroke-width="3" stroke-linejoin="round"/>
-    <polygon id="Ajour_arriere_2" data-name="Ajour arriere 2" points="412.6,472.1 428,461 435,482.6 416,482.6" fill="#3b414a" stroke="#3b414a" stroke-width="3" stroke-linejoin="round"/>
-    <polygon id="Ajour_arriere_3" data-name="Ajour arriere 3" points="413.3,490.9 428.6,502.1 410.3,515.5 404.4,497.4" fill="#3b414a" stroke="#3b414a" stroke-width="3" stroke-linejoin="round"/>
-    <polygon id="Ajour_arriere_4" data-name="Ajour arriere 4" points="395.6,497.4 389.7,515.5 371.4,502.1 386.7,490.9" fill="#3b414a" stroke="#3b414a" stroke-width="3" stroke-linejoin="round"/>
-    <polygon id="Ajour_arriere_5" data-name="Ajour arriere 5" points="384,482.6 365,482.6 372,461 387.4,472.1" fill="#3b414a" stroke="#3b414a" stroke-width="3" stroke-linejoin="round"/>
-    <circle id="Moyeu_arriere" data-name="Moyeu arriere" cx="400" cy="482" r="9" fill="#5a616c"/>
-    <circle id="Pneu_avant" data-name="Pneu avant" cx="800" cy="482" r="63" fill="url(#linear-gradient-7)"/>
-    <circle id="Jante_avant" data-name="Jante avant" cx="800" cy="482" r="41" fill="url(#linear-gradient-8)"/>
-    <polygon id="Ajour_avant_1" data-name="Ajour avant 1" points="794.5,467 788.7,448.9 811.3,448.9 805.5,467" fill="#3b414a" stroke="#3b414a" stroke-width="3" stroke-linejoin="round"/>
-    <polygon id="Ajour_avant_2" data-name="Ajour avant 2" points="812.6,472.1 828,461 835,482.6 816,482.6" fill="#3b414a" stroke="#3b414a" stroke-width="3" stroke-linejoin="round"/>
-    <polygon id="Ajour_avant_3" data-name="Ajour avant 3" points="813.3,490.9 828.6,502.1 810.3,515.5 804.4,497.4" fill="#3b414a" stroke="#3b414a" stroke-width="3" stroke-linejoin="round"/>
-    <polygon id="Ajour_avant_4" data-name="Ajour avant 4" points="795.6,497.4 789.7,515.5 771.4,502.1 786.7,490.9" fill="#3b414a" stroke="#3b414a" stroke-width="3" stroke-linejoin="round"/>
-    <polygon id="Ajour_avant_5" data-name="Ajour avant 5" points="784,482.6 765,482.6 772,461 787.4,472.1" fill="#3b414a" stroke="#3b414a" stroke-width="3" stroke-linejoin="round"/>
-    <circle id="Moyeu_avant" data-name="Moyeu avant" cx="800" cy="482" r="9" fill="#5a616c"/>
+    <ellipse id="Ombre" cx="600" cy="520" rx="300" ry="16" fill="#0b0c0f" opacity="0.5"/>
+    <path id="Toit" d="M400 332 C410 222 452 156 560 156 L640 156 C742 156 786 228 806 332 Z" fill="#a9b0ba"/>
+    <path id="Vitre_arriere" data-name="Vitre arriere" d="M440 316 C450 236 484 194 556 194 L584 194 L584 316 Z" fill="#56626f"/>
+    <path id="Vitre_avant" data-name="Vitre avant" d="M616 194 L638 194 C708 194 744 244 760 316 L616 316 Z" fill="#56626f"/>
+    <path id="Carrosserie" d="M392 306 L812 306 C882 310 926 348 926 404 L926 432 C926 460 908 476 882 476 L318 476 C292 476 274 460 274 432 L274 392 C274 336 318 306 392 306 Z" fill="#c6cbd2"/>
+    <path id="Bas_de_caisse" data-name="Bas de caisse" d="M274 422 L926 422 L926 432 C926 460 908 476 882 476 L318 476 C292 476 274 460 274 432 Z" fill="#a9b0ba"/>
+    <path id="Poignee" d="M629 348 L665 348 C668.866 348 672 351.134 672 355 L672 355 C672 358.866 668.866 362 665 362 L629 362 C625.134 362 622 358.866 622 355 L622 355 C622 351.134 625.134 348 629 348 Z" fill="#8b929d"/>
+    <circle id="Phare" cx="888" cy="384" r="22" fill="#ffeeb0"/>
+    <path id="Feu_arriere" data-name="Feu arriere" d="M286 364 L288 364 C294.627 364 300 369.373 300 376 L300 394 C300 400.627 294.627 406 288 406 L286 406 C279.373 406 274 400.627 274 394 L274 376 C274 369.373 279.373 364 286 364 Z" fill="#d9626a"/>
+    <circle id="Pneu_arriere" data-name="Pneu arriere" cx="412" cy="468" r="68" fill="#23272e"/>
+    <circle id="Jante_arriere" data-name="Jante arriere" cx="412" cy="468" r="32" fill="#d5d9de"/>
+    <circle id="Pneu_avant" data-name="Pneu avant" cx="778" cy="468" r="68" fill="#23272e"/>
+    <circle id="Jante_avant" data-name="Jante avant" cx="778" cy="468" r="32" fill="#d5d9de"/>
   </g>
 </svg>
