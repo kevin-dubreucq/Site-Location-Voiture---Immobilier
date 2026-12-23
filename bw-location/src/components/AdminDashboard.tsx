@@ -3,11 +3,12 @@ import { useBackToClose } from '../utils/useBackToClose';
 import { locationLabel } from '../data/agencies';
 import { bookingDurationLabel } from '../utils/pricing';
 import React, { useEffect, useState } from 'react';
-import { Accounting, Car, Booking, PublicReviews } from '../types';
+import { Accounting, Car, Booking, Property, PublicReviews } from '../types';
 import { euros } from '../utils/accounting';
 import { AdminReviewsPanel } from './AdminReviewsPanel';
 import { CarPhotoModal } from './CarPhotoModal';
 import { AdminListingsPanel } from './AdminListingsPanel';
+import { AdminPropertiesPanel } from './AdminPropertiesPanel';
 import { AdminAccountingPanel } from './AdminAccountingPanel';
 import * as api from '../api';
 import { AdminBookingDetailModal } from './AdminBookingDetailModal';
@@ -44,6 +45,7 @@ import {
   Star,
   Wallet,
   KeyRound,
+  Building2,
   X
 } from 'lucide-react';
 
@@ -76,6 +78,7 @@ interface AdminDashboardProps {
   onReviewsChanged?: (data: PublicReviews) => void;
   onExternalCarsChanged?: (cars: Car[]) => void;
   onFleetCarsChanged?: (cars: Car[]) => void;
+  onPropertiesChanged?: (properties: Property[]) => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -106,10 +109,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onAdminError,
   onReviewsChanged,
   onExternalCarsChanged,
-  onFleetCarsChanged
+  onFleetCarsChanged,
+  onPropertiesChanged
 }) => {
   const [photoCar, setPhotoCar] = useState<Car | null>(null);
-  const [activeTab, setActiveTab] = useState<'fleet' | 'bookings' | 'categories' | 'reviews' | 'listings' | 'accounting'>('fleet');
+  const [activeTab, setActiveTab] = useState<'fleet' | 'bookings' | 'categories' | 'reviews' | 'listings' | 'properties' | 'accounting'>('fleet');
 
   // Véhicules proposés par des particuliers (chargés dès l'ouverture pour afficher le nombre à valider)
   const [listings, setListings] = useState<api.AdminListings | null>(null);
@@ -477,6 +481,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </span>
               )}
             </button>
+
+            <button
+              onClick={() => setActiveTab('properties')}
+              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
+                activeTab === 'properties'
+                  ? 'bg-petrol-900 text-white shadow-xs'
+                  : 'bg-white text-stone-600 border border-sand-200 hover:bg-sand-50'
+              }`}
+            >
+              <Building2 className="w-4 h-4" />
+              <span>Immobilier</span>
+            </button>
           </div>
 
           {activeTab === 'fleet' && managedBySheet ? (
@@ -508,7 +524,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <span>Ajouter un véhicule</span>
               </button>
             </div>
-          ) : activeTab === 'reviews' || activeTab === 'listings' || activeTab === 'accounting' ? null : (
+          ) : activeTab === 'reviews' || activeTab === 'listings' || activeTab === 'properties' || activeTab === 'accounting' ? null : (
             <div className="text-xs text-stone-500 font-medium bg-sand-200/80 px-3 py-1.5 rounded-lg">
               {filteredBookings.length} formulaire{filteredBookings.length > 1 ? 's' : ''} affiché{filteredBookings.length > 1 ? 's' : ''}
             </div>
@@ -949,6 +965,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onError={onAdminError}
           />
         )}
+
+        {activeTab === 'properties' && <AdminPropertiesPanel onChanged={onPropertiesChanged} onError={onAdminError} />}
 
         {activeTab === 'accounting' && (
           <AdminAccountingPanel
