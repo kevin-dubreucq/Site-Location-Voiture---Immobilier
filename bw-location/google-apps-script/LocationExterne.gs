@@ -6,7 +6,8 @@
  *
  * - une ligne par véhicule, retrouvée grâce à sa référence ;
  * - les colonnes sont repérées par leur titre : tu peux en ajouter (notes…), elles ne sont jamais modifiées ;
- * - un véhicule supprimé du site garde sa ligne, avec le statut « Supprimé du site ».
+ * - un véhicule supprimé du site garde sa ligne, avec le statut « Supprimé du site » ;
+ * - si la propriété de script « JETON » existe, un envoi sans ce jeton est refusé (Paramètres du projet).
  *
  * @OnlyCurrentDoc
  */
@@ -17,7 +18,10 @@ function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(20000);
-    var rows = JSON.parse(e.postData.contents).rows;
+    var envoi = JSON.parse(e.postData.contents);
+    var jeton = PropertiesService.getScriptProperties().getProperty('JETON');
+    if (jeton && envoi.token !== jeton) throw new Error('jeton refusé');
+    var rows = envoi.rows;
     if (!Array.isArray(rows) || rows.length > 1000) throw new Error('liste invalide');
     ecrire(rows);
     return reponse({ ok: true });
@@ -70,7 +74,7 @@ function ecrire(rows) {
 // Un texte est toujours écrit comme du texte : jamais comme une formule, une date ou un nombre
 function poser(cellule, valeur) {
   if (typeof valeur === 'number') cellule.setNumberFormat('#,##0').setValue(valeur);
-  else cellule.setNumberFormat('@').setValue(String(valeur));
+  else cellule.setNumberFormat('@').setRichTextValue(SpreadsheetApp.newRichTextValue().setText(String(valeur)).build());
 }
 
 function reponse(obj) {

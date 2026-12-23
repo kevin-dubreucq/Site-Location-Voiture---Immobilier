@@ -137,6 +137,13 @@ Le site sait écrire les véhicules validés dans l'onglet **Location Externe** 
 3. Copie l'URL de l'application Web (elle finit par `/exec`). **C'est un secret** : qui l'a peut écrire dans cet onglet.
 4. Sur Render → ton service → *Environment* : ajoute `EXTERNAL_SHEET_SCRIPT_URL` = cette URL. Sauvegarde.
 
+**Protéger le script avec un jeton (conseillé)**
+1. Invente un long mot de passe (30 caractères au hasard), sans le réutiliser ailleurs.
+2. Sur Render → *Environment* : ajoute `EXTERNAL_SHEET_TOKEN` = ce mot de passe. Sauvegarde.
+3. Dans Apps Script → *Paramètres du projet → Propriétés du script* : ajoute la propriété `JETON` avec la même valeur. À partir de là, le script refuse tout envoi sans ce jeton.
+
+**Mettre le script à jour** : colle le nouveau code, enregistre, puis *Déployer → Gérer les déploiements → crayon → Version : Nouvelle version → Déployer*. L'URL ne change pas.
+
 **Bon à savoir**
 - Ne publie jamais l'onglet « Location Externe » sur le Web : il contient les coordonnées des propriétaires.
 - Ne renomme ni l'onglet, ni les titres de colonnes, et garde « Référence » en colonne A. Tu peux ajouter tes propres colonnes, le site n'y touche pas.
