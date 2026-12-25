@@ -219,7 +219,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       const matchName = `${b.driver.firstName} ${b.driver.lastName}`.toLowerCase().includes(q);
       const matchPhone = b.driver.phone?.toLowerCase().includes(q) || false;
       const matchCar = b.car.name.toLowerCase().includes(q);
-      return matchId || matchName || matchPhone || matchCar;
+      const matchDiscord = b.discord?.username.toLowerCase().includes(q) || false;
+      return matchId || matchName || matchPhone || matchCar || matchDiscord;
     }
     return true;
   });
