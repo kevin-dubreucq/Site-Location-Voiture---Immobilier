@@ -5,7 +5,7 @@ Légende : ✅ fait / corrigé · 🟢 était déjà correct · ➖ sans objet �
 
 | # | Demande | État | Détail |
 |---|---|---|---|
-| 1 | Vraie authentification | ✅ | Session admin signée HMAC-SHA256, cookie `HttpOnly` + `Secure` + `SameSite=Strict` + préfixe `__Host-`. Durée 8 h (7 jours avec « se souvenir de moi »). La déconnexion invalide **toutes** les sessions ouvertes (le secret de session change). |
+| 1 | Vraie authentification | ✅ | Session admin signée HMAC-SHA256, cookie `HttpOnly` + `Secure` + `SameSite=Strict` + préfixe `__Host-`. Durée 8 h (7 jours avec « se souvenir de moi »). La déconnexion invalide toutes les sessions ouvertes **avec ce compte** (son secret de session change). |
 | 2 | Cacher les clés API | 🟢 | Aucune clé dans le code ni dans le navigateur. Les seuls secrets (`DATABASE_URL`, `ADMIN_PASSWORD`) sont dans les variables Render. |
 | 3 | Sécuriser la base de données | ✅ | Connexion Neon chiffrée **avec vérification du certificat** (avant : `rejectUnauthorized: false`, ce qui permettait une interception). Délais max sur les requêtes SQL (10 s). 👉 voir « Actions » pour un utilisateur Neon dédié. |
 | 4 | Imposer HTTPS | ✅ | Redirection 308 HTTP → HTTPS + en-tête HSTS (1 an) + `upgrade-insecure-requests`. |
@@ -50,6 +50,6 @@ Légende : ✅ fait / corrigé · 🟢 était déjà correct · ➖ sans objet �
 ## Limites honnêtes
 
 - Les limites de requêtes sont en mémoire : elles repartent à zéro quand Render redémarre le service (veille gratuite). Suffisant pour ce site, pas pour une attaque massive (il faudrait Cloudflare devant).
-- Il n'y a qu'un compte admin, sans double authentification. C'est le point le plus faible restant : un mot de passe long et unique compense.
+- Plusieurs comptes admin sont possibles (bouton « Comptes » de l'admin). Seul le compte principal peut en ajouter ou en supprimer, avec son mot de passe. Les autres comptes ont tous les droits sur le reste de l'admin. Il n'y a pas de double authentification : chaque compte doit avoir un mot de passe long et unique.
 - Le journal de sécurité en mémoire se vide au redémarrage ; les logs Render gardent l'historique quelques jours (offre gratuite).
 - Les réservations contiennent des données de joueurs (pseudo, téléphone en jeu). Elles ne sont visibles qu'avec la référence + l'email, ou en admin.

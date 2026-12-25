@@ -165,3 +165,29 @@ export const adminSaveCategories = (categories: string[], cars?: Car[]) =>
 
 export const adminSaveCollections = (collections: string[], cars?: Car[]) =>
   request<{ collections: string[]; cars: Car[] }>('PUT', '/api/admin/collections', { collections, cars });
+
+// --- Comptes admin ---
+export interface AdminAccount {
+  id: string;
+  email: string;
+  owner: boolean;
+  createdAt: string | null;
+  lastLoginAt: string | null;
+}
+/** `accounts` est vide si le compte connecté n'est pas le compte principal. */
+export interface AdminAccounts {
+  email: string;
+  owner: boolean;
+  accounts: AdminAccount[];
+}
+
+export const adminAccounts = () => request<AdminAccounts>('GET', '/api/admin/accounts');
+
+export const adminCreateAccount = (data: { email: string; password: string; currentPassword: string }) =>
+  request<AdminAccounts>('POST', '/api/admin/accounts', data);
+
+export const adminDeleteAccount = (id: string) =>
+  request<AdminAccounts>('DELETE', `/api/admin/accounts/${encodeURIComponent(id)}`);
+
+export const adminChangePassword = (currentPassword: string, newPassword: string) =>
+  request<{ success: true }>('POST', '/api/admin/change-password', { currentPassword, newPassword });

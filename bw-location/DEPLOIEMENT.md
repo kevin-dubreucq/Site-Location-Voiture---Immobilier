@@ -77,9 +77,13 @@ Puis sur Render : **Manual Deploy → Restart service**. Le compte admin, lui, n
 - **Bande passante** : 5 Go par mois sur l'offre gratuite de Render. Les photos des véhicules sont des liens externes (Unsplash), donc elles ne comptent pas. Un visiteur coûte environ 150 Ko : il faut des dizaines de milliers de visites pour atteindre la limite. Si elle est dépassée sans carte enregistrée, le site est coupé jusqu'au mois suivant.
 - **Neon** : 1 Go de stockage (ta base fait moins de 100 Ko), la base s'endort après 5 minutes et se réveille toute seule en une seconde environ. Rien à faire de ton côté.
 
-## Changer le mot de passe admin
+## Comptes admin et mots de passe
 
-L'admin n'a pas (encore) d'écran pour ça. La méthode : sur Render → *Environment*, change `ADMIN_PASSWORD`, ajoute `ADMIN_RESET` = `1`, sauvegarde (le service redémarre). Une fois connecté, **supprime `ADMIN_RESET`**, sinon le compte est réinitialisé à chaque redémarrage.
+Dans l'admin, le bouton **Comptes** (en haut à droite) permet de :
+- changer le mot de passe du compte connecté ;
+- ajouter ou supprimer d'autres comptes, seulement avec le compte principal. Le mot de passe d'un nouveau compte n'est affiché qu'une fois.
+
+**Mot de passe principal perdu** : sur Render → *Environment*, change `ADMIN_PASSWORD`, ajoute `ADMIN_RESET` = `1`, sauvegarde (le service redémarre). Une fois connecté, **supprime `ADMIN_RESET`**, sinon le compte principal est réinitialisé à chaque redémarrage. Les autres comptes ne sont pas touchés.
 
 Modifier seulement `ADMIN_PASSWORD` ne suffit pas : une fois le compte créé, c'est la base qui fait foi.
 

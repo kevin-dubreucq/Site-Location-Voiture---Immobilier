@@ -18,7 +18,8 @@
 - **Backend (`server/index.mjs`) :**
   - `validateEnv()` au démarrage : en prod, refuse de démarrer sans `DATABASE_URL` valide, avec `ADMIN_PASSWORD` < 12 caractères ou par défaut.
   - Mot de passe admin : scrypt asynchrone N=2^15 (champ `kdf` dans le compte ; anciens hachages sans `kdf` = N=2^14, mis à niveau à la connexion). Défaut local `admin@bw.com` / `admin2026` (dev uniquement).
-  - Session : cookie `__Host-bw_admin_session` (dev : `bw_admin_session`) HttpOnly, Secure, SameSite=Strict, signé HMAC-SHA256, 8 h ou 7 j. Logout = rotation de `sessionSecret` (ferme toutes les sessions).
+  - Session : cookie `__Host-bw_admin_session` (dev : `bw_admin_session`) HttpOnly, Secure, SameSite=Strict, signé HMAC-SHA256, 8 h ou 7 j. Logout = rotation de `sessionSecret` du compte (ferme ses sessions à lui).
+  - Comptes (`server/accounts.mjs`) : compte principal = clé `admin` (depuis `ADMIN_EMAIL` / `ADMIN_PASSWORD`), autres comptes = clé `admin-accounts`. Mêmes droits, sauf `POST/DELETE /api/admin/accounts` réservés au principal. Écran : `src/components/AdminAccounts.tsx`.
   - CSRF : origine vérifiée sur toute écriture `/api/*` + cookie lisible `__Host-bw_csrf` à renvoyer dans `X-CSRF-Token` pour les écritures admin (`src/api.ts` le fait). Requêtes `OPTIONS` refusées, aucun en-tête CORS.
   - Validation stricte (`validateCar`, `validateBookingRequest`, `validateCarList`) : liste blanche de champs, images `https://` seulement.
   - En-têtes : CSP, HSTS, X-Frame-Options, etc. sur toutes les réponses. Redirection HTTPS en prod.
