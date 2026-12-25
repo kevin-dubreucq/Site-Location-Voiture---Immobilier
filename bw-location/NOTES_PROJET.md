@@ -27,15 +27,15 @@
   - Journal `[SECURITY]` dans les logs + `GET /api/admin/security-events` (500 derniers).
   - Corps JSON max 100 Ko, `Content-Type: application/json` obligatoire.
 - **Routes API :**
-  - **Publiques :** `GET /api/public/catalog`, `POST /api/public/bookings`, `POST /api/public/bookings/lookup` (`{id, email}`), `POST /api/public/bookings/:id/cancel` (`{email}`)
+  - **Publiques :** `GET /api/public/catalog`, `POST /api/public/bookings`, `POST /api/public/bookings/claim` (`{id, email}`), `POST /api/public/bookings/:id/cancel` (connexion Discord, voir §12)
   - **Auth :** `GET /api/admin/me`, `POST /api/admin/login`, `POST /api/admin/change-password`
   - **Protégées (cookie requis, + `X-CSRF-Token` en écriture) :** `POST /api/admin/logout`, `GET /api/admin/security-events`, `GET/PATCH/DELETE /api/admin/bookings`, `POST/PUT/DELETE /api/admin/cars`, `POST /api/admin/cars/reset`, `PUT /api/admin/categories`, `PUT /api/admin/collections`, `GET/POST /api/admin/sheet-sync`
 - **Réservations (serveur = source de vérité) :** le client envoie un `BookingRequest` (`carId`, dates, options, conducteur, paiement). Le serveur génère l'ID (`BW-AAAA-XXXXXX`, 6 caractères aléatoires), relit le véhicule dans `db.json` (refus si indisponible), recalcule `days` et `totalEstimatedPrice` (grille identique à `BookingModal.tsx`, à garder synchronisée) et force `status: en_attente`.
-- **Accès client à un dossier :** référence **+ email du conducteur** obligatoires. Le navigateur garde `{id, email}` dans `localStorage` (`bw_my_bookings_v2`) pour retrouver ses dossiers. Annulation client possible seulement si `en_attente` ou `confirmée`.
+- **Accès client à un dossier :** compte Discord obligatoire (voir §12). Annulation client possible seulement si `en_attente` ou `confirmée`.
 - **Validation admin :** statut de dossier limité aux 5 valeurs du type `Booking['status']`, véhicule = nom + prix requis, ID véhicule généré/dédoublonné côté serveur.
 
 ## 2a bis. Avis clients (22/12/2026)
-- Un avis par dossier **terminé** : note prestation + note véhicule (1 à 5, entiers) + commentaire facultatif (500 max). Accès par référence + email (`ManageBookingModal` → `ReviewForm`).
+- Un avis par dossier **terminé** : note prestation + note véhicule (1 à 5, entiers) + commentaire facultatif (500 max). Accès par le compte Discord du dossier (`ManageBookingModal` → `ReviewForm`).
 - Stockage : `db.reviews`, **jamais dans `db.cars`** (la synchro Google Sheets remplace les véhicules). Lien par `carId` : changer le numéro d'un véhicule dans la feuille détache ses avis.
 - Logique dans `server/reviews.mjs`. Routes : `POST /api/public/bookings/:id/review`, `GET /api/admin/reviews`, `PATCH /api/admin/reviews/:id` (`{hidden}`), `DELETE /api/admin/reviews/:id`. Le catalogue public renvoie `reviews`, `carRatings`, `serviceRating` (avis masqués exclus, référence du dossier jamais publiée).
 - `App.tsx` remplace `rating` / `reviewsCount` de chaque véhicule par la moyenne des avis (0 = « Pas encore noté »). La section « Avis clients » de l'accueil reste masquée tant qu'aucun vrai avis commenté n'existe.
@@ -81,7 +81,7 @@
 - `src/components/CollectionsMenu.tsx` : Menu interactif par collection.
 - `src/components/FleetCatalog.tsx` : Catalogue filtrable (marque GTA, catégorie, collection, carburant, prix). Badge « Indisponible pour le moment » et bouton Réserver désactivé si `available` est faux.
 - `src/components/BookingModal.tsx` : Formulaire client en 4 étapes (envoie un `BookingRequest`).
-- `src/components/ManageBookingModal.tsx` : Recherche d'un dossier par référence + email, annulation.
+- `src/components/ManageBookingModal.tsx` : Dossiers du compte Discord, annulation, ajout d'un ancien dossier fait par email.
 - `src/components/AdminLoginModal.tsx` : Connexion admin via `/api/admin/login`.
 - `src/components/AdminDashboard.tsx` : 3 onglets (`Gestion du Parc`, `Dossiers Réservations`, `Catégories & Collections`). En mode feuille : bandeau vert (dernière lecture, nb de véhicules, lignes ignorées, dernière erreur) et bouton « Relire la feuille maintenant » à la place d'Ajouter / Réinitialiser.
 - `server/sheetSync.mjs` : synchro du catalogue depuis Google Sheets (voir §5 et §6).
@@ -155,11 +155,12 @@
 - Menu du haut : sous 1280 px, « Engagements » et « Comment ça marche » sont masqués, faute de place.
 
 ## 12. Connexion des clients avec Discord (25/12/2026)
-- **Clients seulement** : jamais d'accès admin par Discord (choix de Kevin). Facultatif, la réservation sans compte reste possible.
-- `server/discordLogin.mjs` : OAuth2 code + PKCE + `state`, droit `identify` seul, jeton Discord non conservé. Désactivé sans `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` (le bouton disparaît). `DISCORD_REDIRECT_URI` facultatif (défaut : `RENDER_EXTERNAL_URL` + `/api/auth/discord/callback`).
+- **Clients seulement** : jamais d'accès admin par Discord (choix de Kevin). **Obligatoire** pour réserver, proposer un véhicule, annuler et noter (choix de Kevin, 26/12/2026) : `requireClient` répond 401 sans connexion, 503 si Discord n'est pas configuré. En local aussi, il faut donc les variables Discord pour tester une réservation.
+- `server/discordLogin.mjs` : OAuth2 code + PKCE + `state`, droit `identify` seul, jeton Discord non conservé. Désactivé sans `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` (le site invite à téléphoner). `DISCORD_REDIRECT_URI` facultatif (défaut : `RENDER_EXTERNAL_URL` + `/api/auth/discord/callback`).
 - Session : cookie `__Host-bw_client_session` signé (30 jours, HttpOnly, SameSite=Strict), secret dans la clé de stockage `client-auth`. Sans état côté serveur : la déconnexion efface le cookie, changer `client-auth` ferme toutes les sessions client.
 - Routes : `GET /api/auth/discord`, `GET /api/auth/discord/callback`, `GET /api/public/me` (`discordEnabled`, `user`, `bookings`), `POST /api/public/logout`.
 - Réservation faite en étant connecté : `booking.discord` = `{id, username, name}`, affiché dans le dossier admin (« compte vérifié »). Les dossiers faits avant la connexion ne sont pas rattachés. Un dossier rattaché n'est pas gardé dans `localStorage`.
-- **Pas d'email pour un client connecté** (réservation et véhicule proposé) : `driver.email` / `owner.email` est vide, et `discord` = `{id, username, name}` vient de la session, jamais du formulaire. Accès au dossier (annulation, avis) : compte Discord qui l'a créé, ou référence + email.
+- **Pas d'email pour un client connecté** (réservation et véhicule proposé) : `driver.email` / `owner.email` est vide, et `discord` = `{id, username, name}` vient de la session, jamais du formulaire. Accès au dossier (annulation, avis) : son compte Discord seulement.
+- **Dossiers d'avant, faits par email** : `POST /api/public/bookings/claim` (`{id, email}`) les rattache au compte connecté, une fois pour toutes. Automatique pour ceux gardés sur l'appareil (`bw_my_bookings_v2`, vidé ensuite), sinon formulaire dans « Mes réservations ». Les demandes de véhicules faites par email restent modifiables dans l'admin.
 - Une personne = son identifiant Discord, sinon son email (`ownerKey`, `clientKey` : une demande en attente par personne, regroupement en comptabilité). Le tableur reçoit « pseudo (identifiant) » dans la colonne « Email / Discord ».
 - Front : `src/utils/discordLogin.ts` (départ, retour au même endroit), `DiscordAccount.tsx` (bandeau), boutons dans `Navbar`.
