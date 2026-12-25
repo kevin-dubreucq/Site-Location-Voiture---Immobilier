@@ -80,6 +80,8 @@ export const adminPatchListing = (id: string, patch: { status?: ExternalListing[
 export const adminUpdateListing = (id: string, input: ListingInput) =>
   request<ListingsChanged>('PUT', `/api/admin/listings/${encodeURIComponent(id)}`, input);
 
+export const adminRefusePendingListings = () => request<ListingsChanged>('POST', '/api/admin/listings/refuse-pending');
+
 export const adminDeleteListing = (id: string) =>
   request<ListingsChanged>('DELETE', `/api/admin/listings/${encodeURIComponent(id)}`);
 
@@ -141,9 +143,6 @@ export const adminCreateCar = (car: Car) =>
 
 export const adminUpdateCar = (car: Car) =>
   request<{ cars: Car[]; collections: string[] }>('PUT', `/api/admin/cars/${encodeURIComponent(car.id)}`, car);
-
-// Photo déjà réduite, en base64
-export const adminUploadPhoto = (data: string) => request<{ url: string }>('POST', '/api/admin/photos', { data }).then((d) => d.url);
 
 // null : remet la photo d'origine
 export const adminSetCarPhoto = (carId: string, url: string | null) =>

@@ -16,7 +16,6 @@ interface CarPhotoModalProps {
 export const CarPhotoModal: React.FC<CarPhotoModalProps> = ({ car, onClose, onSaved }) => {
   useBackToClose(true, onClose);
   const [url, setUrl] = useState(car.image);
-  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,7 +37,6 @@ export const CarPhotoModal: React.FC<CarPhotoModalProps> = ({ car, onClose, onSa
     }
   };
 
-  const busy = saving || uploading;
   return (
     <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="photo-title">
       <form
@@ -55,18 +53,18 @@ export const CarPhotoModal: React.FC<CarPhotoModalProps> = ({ car, onClose, onSa
             <X className="w-5 h-5" />
           </button>
         </div>
-        <PhotoField value={url} onChange={setUrl} onBusyChange={setUploading} />
+        <PhotoField value={url} onChange={setUrl} />
         {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
         <div className="flex flex-wrap gap-3">
           <button
             type="submit"
-            disabled={busy || !url.trim() || url === car.image}
+            disabled={saving || !url.trim() || url === car.image}
             className="h-11 px-5 rounded-lg bg-ember-500 hover:bg-ember-400 disabled:bg-stone-300 disabled:text-stone-600 disabled:cursor-not-allowed text-ink-950 text-sm font-bold cursor-pointer"
           >
             {saving ? 'Enregistrement…' : 'Enregistrer'}
           </button>
           {car.customPhoto && (
-            <button type="button" disabled={busy} onClick={() => save(null)} className="h-11 px-4 rounded-lg border border-sand-300 text-sm font-semibold text-stone-700 hover:bg-sand-50 disabled:opacity-60 cursor-pointer">
+            <button type="button" disabled={saving} onClick={() => save(null)} className="h-11 px-4 rounded-lg border border-sand-300 text-sm font-semibold text-stone-700 hover:bg-sand-50 disabled:opacity-60 cursor-pointer">
               Remettre la photo d’origine
             </button>
           )}
