@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Lock, LockOpen, Plus } from 'lucide-react';
 import { Accounting, AccountingWeek, Booking, JournalRow, UnpaidInstallment } from '../types';
 import * as api from '../api';
-import { JOURNAL_LABELS, addDays, downloadJournal, euros, formatDay, weekLabel } from '../utils/accounting';
+import { JOURNAL_LABELS, SECTOR_LABELS, addDays, downloadJournal, euros, formatDay, weekLabel } from '../utils/accounting';
 import { ActionDialog, DialogConfig, DialogField } from './accounting/ActionDialog';
 import { StatsView } from './accounting/StatsView';
 import { Button, Card, Row, Rows, Section } from './accounting/ui';
@@ -26,7 +26,7 @@ const STATE_LABELS: Record<UnpaidInstallment['state'], { text: string; className
 
 const sumOf = (list: { amount: number }[]) => list.reduce((t, x) => t + x.amount, 0);
 const emptyWeek = (start: string): AccountingWeek => ({
-  start, ca: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, profit: 0, remaining: 0, closed: null,
+  start, ca: 0, caVehicles: 0, caProperty: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, profit: 0, remaining: 0, closed: null,
 });
 
 /** Comptabilité : le CA d'une semaine est l'argent reçu cette semaine-là, confirmé par un employé. */
@@ -76,6 +76,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
         { name: 'kind', label: 'Type', type: 'select', value: kinds[0], options: kinds.map((k) => ({ value: k, label: JOURNAL_LABELS[k] })) },
         { name: 'amount', label: 'Montant en €', type: 'number', min: 1 },
         { name: 'label', label: 'Motif', type: 'text' },
+        ...(expense ? [] : [{ name: 'sector', label: 'Activité', type: 'select' as const, value: 'vehicules', options: Object.entries(SECTOR_LABELS).map(([value, label]) => ({ value, label })) }]),
         {
           name: 'bookingId', label: 'Dossier (facultatif)', type: 'select', optional: true,
           options: [{ value: '', label: 'Aucun' }, ...bookings.map((b) => ({ value: b.id, label: `${b.driver.firstName} ${b.driver.lastName} · ${b.car.name} · ${b.id}` }))],
@@ -83,9 +84,23 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
         dateField('Date'),
       ],
       onSubmit: async (v) =>
-        onChange(await api.adminAddEntry({ kind: v.kind, amount: Number(v.amount), label: v.label, bookingId: v.bookingId || undefined, by: v.by, date: v.date })),
+        onChange(await api.adminAddEntry({ kind: v.kind, amount: Number(v.amount), label: v.label, sector: v.sector as JournalRow['sector'], bookingId: v.bookingId || undefined, by: v.by, date: v.date })),
     });
   };
+
+  const openProperty = () =>
+    setDialog({
+      title: 'Encaissement immobilier',
+      description: 'Pour la vente d’un bien de B & W, indiquez le prix. Pour le bien d’un autre, seulement la commission.',
+      submitLabel: 'Ajouter',
+      fields: [
+        { name: 'kind', label: 'Type', type: 'select', value: 'loyer', options: (['loyer', 'vente'] as const).map((k) => ({ value: k, label: JOURNAL_LABELS[k] })) },
+        { name: 'amount', label: 'Montant en €', type: 'number', min: 1 },
+        { name: 'label', label: 'Bien et client', type: 'text' },
+        dateField('Date'),
+      ],
+      onSubmit: async (v) => onChange(await api.adminAddEntry({ kind: v.kind, amount: Number(v.amount), label: v.label, by: v.by, date: v.date })),
+    });
 
   const setClosed = (closed: boolean) =>
     setDialog({
@@ -128,7 +143,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
       key={r.id}
       title={[JOURNAL_LABELS[r.type], r.client || r.label].join(' · ')}
       details={[
-        [formatDay(r.date), r.client && r.label, r.carName].filter(Boolean).join(' · '),
+        [formatDay(r.date), r.sector === 'immobilier' && SECTOR_LABELS.immobilier, r.client && r.label, r.carName].filter(Boolean).join(' · '),
         `Saisi par ${r.by}${r.bookingId ? ` · ${r.bookingId}` : ''}`,
       ]}
       amount={euros(r.amount)}
@@ -158,6 +173,9 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
 
   const weekUnpaid = data.unpaid.filter((p) => p.week === start);
   const weekJournal = data.journal.filter((r) => r.week === start);
+  const rentedCars = new Set(weekJournal.filter((r) => r.type === 'paiement').map((r) => r.carId)).size;
+  const propertyRows = weekJournal.filter((r) => r.type === 'loyer' || r.type === 'vente').length;
+  const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
   const lateByClient = [...new Set(late.map((p) => p.clientKey))].map((key) => late.filter((p) => p.clientKey === key));
 
   return (
@@ -209,7 +227,19 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
             />
           </div>
 
+          <Section title="Total de la semaine">
+            <Rows>
+              <Row title="Véhicules loués" details={[`${plural(rentedCars, 'véhicule')} avec un paiement reçu`, 'Remises, amendes, dégâts et cautions retenues compris']} amount={euros(week.caVehicles)} />
+              <Row title="Immobilier" details={[plural(propertyRows, 'encaissement')]} amount={euros(week.caProperty)} />
+              <li className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-4 bg-sand-100 font-bold text-petrol-950">
+                <span className="text-sm">Total</span>
+                <span className="text-lg font-serif whitespace-nowrap">{euros(week.ca)}</span>
+              </li>
+            </Rows>
+          </Section>
+
           <div className="flex flex-wrap gap-2">
+            <Button tone="gold" onClick={openProperty}><Plus className="w-4 h-4" /> Encaissement immobilier</Button>
             <Button onClick={() => openEntry(true)}><Plus className="w-4 h-4" /> Dépense</Button>
             <Button onClick={() => openEntry(false)}><Plus className="w-4 h-4" /> Remise, amende, dégâts…</Button>
             <Button onClick={() => downloadJournal(data, start)} disabled={weekJournal.length === 0}><Download className="w-4 h-4" /> Exporter la semaine</Button>

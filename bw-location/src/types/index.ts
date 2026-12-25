@@ -129,6 +129,8 @@ export type ExpenseKind = 'salaire' | 'reparation' | 'achat' | 'autre';
 
 export interface AccountingTotals {
   ca: number; // argent reçu : paiements + ajustements
+  caVehicles: number;
+  caProperty: number;
   payments: number;
   adjustments: number;
   expenses: number;
@@ -152,7 +154,8 @@ export interface VehicleRevenue {
 
 export interface JournalRow {
   id: string;
-  type: 'paiement' | 'caution_retenue' | AdjustmentKind | ExpenseKind;
+  type: 'paiement' | 'caution_retenue' | 'loyer' | 'vente' | AdjustmentKind | ExpenseKind;
+  sector: 'vehicules' | 'immobilier';
   expense?: boolean;
   date: string;
   week: string;
@@ -162,6 +165,7 @@ export interface JournalRow {
   bw: number;
   bookingId: string;
   client: string;
+  carId: string;
   carName: string;
   by: string;
   label: string;
