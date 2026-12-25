@@ -1,3 +1,5 @@
+import { CONTACTS } from '../data/contacts';
+
 // La connexion Discord quitte le site puis y revient sur l'accueil (/?discord=ok).
 // On note où en était le visiteur pour le remettre au même endroit.
 export interface TripDates {
@@ -42,5 +44,5 @@ export function readDiscordReturn(): { result: LoginResult; context: LoginContex
 export const LOGIN_MESSAGES: Record<LoginResult, string> = {
   ok: 'Vous êtes connecté avec Discord.',
   refus: 'Connexion Discord annulée.',
-  erreur: 'La connexion Discord a échoué. Réessayez dans un instant.',
+  erreur: `La connexion Discord a échoué. Réessayez, ou appelez-nous au ${CONTACTS[0].phone}.`,
 };
