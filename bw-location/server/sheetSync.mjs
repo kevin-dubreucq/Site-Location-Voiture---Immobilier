@@ -6,13 +6,11 @@
 // - délai max 15 s, 2 Mo max, 500 lignes max ;
 // - chaque ligne repasse par validateCar (liste blanche, photos https:// uniquement) ;
 // - si la feuille est inaccessible ou ne donne aucun véhicule valide, le dernier catalogue valide est gardé.
-import { DEPOSIT_AMOUNT, validateCar, safeHttpsUrl, cleanStr, logSecurity } from './security.mjs';
+import { DEPOSIT_AMOUNT, validateCar, safeHttpsUrl, DEFAULT_PHOTO, cleanStr, logSecurity } from './security.mjs';
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_ROWS = 500;
 const FETCH_TIMEOUT_MS = 15_000;
-// Photo affichée quand la colonne « Photo » est vide (remplaçable par la variable SHEET_DEFAULT_PHOTO)
-const FALLBACK_PHOTO = 'https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=1200&q=80';
 
 // --- Adresse de la feuille ---
 // Accepte le lien « Publier sur le Web » (pubhtml ou pub?output=csv) et le force en CSV.
@@ -178,7 +176,7 @@ function slug(v) {
 }
 
 // Transforme le CSV en liste de véhicules validés. Renvoie { cars, categories, skipped, error }.
-export function carsFromCsv(text, { defaultPhoto = FALLBACK_PHOTO } = {}) {
+export function carsFromCsv(text, { defaultPhoto = DEFAULT_PHOTO } = {}) {
   const rows = parseCsv(text);
   const header = findHeader(rows);
   if (!header) return { error: 'en-têtes introuvables (il faut au moins « Nom du véhicule » et « Tarif / Jour »)' };
@@ -287,7 +285,7 @@ export function createSheetSync({ getDb, saveDb }) {
   const rawUrl = process.env.GOOGLE_SHEET_CSV_URL || '';
   const url = normalizeSheetUrl(rawUrl);
   const minutes = Math.min(60, Math.max(1, Number(process.env.SHEET_SYNC_MINUTES) || 5));
-  const defaultPhoto = safeHttpsUrl(process.env.SHEET_DEFAULT_PHOTO) || FALLBACK_PHOTO;
+  const defaultPhoto = safeHttpsUrl(process.env.SHEET_DEFAULT_PHOTO) || DEFAULT_PHOTO;
 
   const status = {
     enabled: Boolean(url),

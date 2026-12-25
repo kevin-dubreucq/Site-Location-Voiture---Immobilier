@@ -163,3 +163,18 @@ Le site peut écrire dans un salon Discord à chaque réservation, annulation pa
 3. Dans l'admin, onglet *Dossiers Réservations* : clique sur **Envoyer un test**.
 
 Si Discord est en panne, la réservation passe quand même et l'admin affiche l'erreur.
+
+## Connexion des clients avec Discord
+
+Un client peut se connecter avec son compte Discord pour retrouver ses réservations sur tous ses appareils. C'est facultatif : sans compte, la réservation marche comme avant. Cette connexion ne donne aucun accès à l'admin. Tant que les deux variables ci-dessous ne sont pas remplies, le bouton n'apparaît pas.
+
+1. Sur https://discord.com/developers/applications : **New Application**, nomme-la « B & W » (c'est le nom que verront les clients).
+2. Onglet **OAuth2**, dans *Redirects* : ajoute `https://bw-location.onrender.com/api/auth/discord/callback` (ton adresse exacte, sans rien changer à la fin), puis **Save Changes**.
+3. Toujours dans **OAuth2**, copie le **Client ID**, puis **Reset Secret** pour obtenir le **Client Secret**. **C'est un secret** : ne le mets ni sur GitHub, ni dans un message.
+4. Sur Render → ton service → *Environment* : ajoute `DISCORD_CLIENT_ID` et `DISCORD_CLIENT_SECRET`. Sauvegarde (le service redémarre).
+
+**Bon à savoir**
+- Le site lit seulement l'identifiant, le pseudo et l'avatar. Ni email, ni serveurs, ni messages.
+- Avec ton propre nom de domaine : ajoute aussi `DISCORD_REDIRECT_URI` = `https://ton-domaine.fr/api/auth/discord/callback`, et la même adresse dans *Redirects*.
+- Si la connexion échoue, cherche `discord_login` ou `Connexion Discord désactivée` dans les logs Render.
+- Rien à voir avec `DISCORD_WEBHOOK_URL`, qui sert aux alertes dans ton salon.

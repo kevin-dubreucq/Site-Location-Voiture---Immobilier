@@ -1,6 +1,6 @@
 // Petit client HTTP pour l'API B & W (server/index.mjs).
 // Toutes les écritures passent par ici : le serveur reste la source de vérité.
-import type { Accounting, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ExternalListing, ListingInput, PublicReviews, ReviewInput, VehicleBlock } from './types';
+import type { Accounting, AdminProperty, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ExternalListing, ListingInput, Property, PropertyInput, PublicReviews, ReviewInput, VehicleBlock } from './types';
 
 export class ApiError extends Error {
   status: number;
@@ -47,6 +47,22 @@ export const createBooking = (payload: BookingRequest) =>
 export const getAvailability = () =>
   request<{ busy: Record<string, BusyPeriod[]> }>('GET', '/api/public/availability').then((d) => d.busy);
 
+// Client connecté avec Discord
+export interface ClientAccount {
+  id: string;
+  username: string;
+  name: string;
+  avatar: string | null;
+}
+
+export interface ClientSession {
+  discordEnabled: boolean;
+  user: ClientAccount | null;
+  bookings: Booking[];
+}
+export const getClientSession = () => request<ClientSession>('GET', '/api/public/me');
+export const clientLogout = () => request<{ success: boolean }>('POST', '/api/public/logout', {});
+
 export const lookupBooking = (id: string, email: string) =>
   request<{ booking: Booking }>('POST', '/api/public/bookings/lookup', { id, email }).then((d) => d.booking);
 
@@ -86,6 +102,23 @@ export const adminRefusePendingListings = () => request<ListingsChanged>('POST',
 
 export const adminDeleteListing = (id: string) =>
   request<ListingsChanged>('DELETE', `/api/admin/listings/${encodeURIComponent(id)}`);
+
+// Immobilier
+export interface PropertiesChanged {
+  properties: AdminProperty[];
+  published: Property[];
+}
+
+export const adminListProperties = () =>
+  request<{ properties: AdminProperty[] }>('GET', '/api/admin/properties').then((d) => d.properties);
+
+export const adminCreateProperty = (input: PropertyInput) => request<PropertiesChanged>('POST', '/api/admin/properties', input);
+
+export const adminUpdateProperty = (id: string, input: PropertyInput) =>
+  request<PropertiesChanged>('PUT', `/api/admin/properties/${encodeURIComponent(id)}`, input);
+
+export const adminDeleteProperty = (id: string) =>
+  request<PropertiesChanged>('DELETE', `/api/admin/properties/${encodeURIComponent(id)}`);
 
 export const adminAccounting = () => request<Accounting>('GET', '/api/admin/accounting');
 

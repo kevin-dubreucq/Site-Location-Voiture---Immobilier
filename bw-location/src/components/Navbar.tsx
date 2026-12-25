@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { FileCheck, Menu, X, Lock, ArrowUpRight } from 'lucide-react';
+import type { ClientSession } from '../api';
+import { DiscordAvatar } from './DiscordAccount';
+import { DiscordIcon } from './ui/DiscordIcon';
 import { Logo } from './ui/Logo';
 export { Logo };
 
@@ -9,10 +12,13 @@ interface NavbarProps {
   bookingCount: number;
   isAdminLoggedIn: boolean;
   onOpenAdmin: () => void;
+  discord: ClientSession | null;
+  onDiscordLogin: () => void;
 }
 
 const LINKS = [
   { id: 'flotte', label: 'Catalogue' },
+  { id: 'immobilier', label: 'Immobilier' },
   { id: 'collections', label: 'Collections' },
   { id: 'sans-prepaiement', label: 'Engagements' },
   { id: 'comment-ca-marche', label: 'Comment ça marche' },
@@ -26,6 +32,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   bookingCount,
   isAdminLoggedIn,
   onOpenAdmin,
+  discord,
+  onDiscordLogin,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -62,7 +70,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               key={l.id}
               onClick={() => handleNavClick(l.id)}
               className={`px-3 py-2 rounded-md text-[13px] font-medium whitespace-nowrap text-white/65 hover:text-white hover:bg-white/5 transition-colors cursor-pointer ${
-                l.id === 'sans-prepaiement' ? 'hidden xl:block' : '' // pas la place sous 1280 px
+                ['sans-prepaiement', 'comment-ca-marche'].includes(l.id) ? 'hidden xl:block' : '' // pas la place sous 1280 px
               }`}
             >
               {l.label}
@@ -86,12 +94,27 @@ export const Navbar: React.FC<NavbarProps> = ({
             {isAdminLoggedIn && <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400" />}
           </button>
 
+          {discord?.discordEnabled && (
+            <button
+              onClick={discord.user ? onOpenManageBooking : onDiscordLogin}
+              title={discord.user ? `Connecté : ${discord.user.name}` : 'Se connecter avec Discord'}
+              aria-label={discord.user ? `Compte Discord ${discord.user.name}` : 'Se connecter avec Discord'}
+              className="w-10 h-10 shrink-0 rounded-md border border-white/10 hover:border-white/25 text-white/70 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              {discord.user ? <DiscordAvatar user={discord.user} /> : <DiscordIcon className="w-4.5 h-4.5" />}
+            </button>
+          )}
+
           <button
             onClick={onOpenManageBooking}
+            aria-label="Mes réservations"
             className="relative h-10 px-4 rounded-md border border-white/10 hover:border-white/25 text-white/85 hover:text-white text-[13px] font-semibold flex items-center gap-2 transition-colors cursor-pointer"
           >
             <FileCheck className="w-4 h-4" />
-            <span>Mes réservations</span>
+            <span className="whitespace-nowrap">
+              <span className="lg:max-xl:hidden">Mes réservations</span>
+              <span className="hidden lg:max-xl:inline">Dossiers</span>
+            </span>
             {bookingCount > 0 && (
               <span className="min-w-5 h-5 px-1 rounded-full bg-ember-500 text-ink-950 text-[10px] flex items-center justify-center font-bold">
                 {bookingCount}
@@ -154,6 +177,21 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           ))}
           <div className="grid grid-cols-2 gap-2 pt-5">
+            {discord?.discordEnabled && (
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (discord.user) onOpenManageBooking();
+                  else onDiscordLogin();
+                }}
+                className={`col-span-2 h-11 px-3 rounded-md text-white text-sm font-semibold flex items-center justify-center gap-2 ${
+                  discord.user ? 'border border-white/15' : 'bg-[#5865F2]'
+                }`}
+              >
+                {discord.user ? <DiscordAvatar user={discord.user} className="w-6 h-6" /> : <DiscordIcon className="w-4 h-4" />}
+                <span className="truncate">{discord.user ? discord.user.name : 'Se connecter avec Discord'}</span>
+              </button>
+            )}
             <button
               onClick={() => {
                 onOpenAdmin();

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { DEFAULT_CARS } from './seedData.mjs';
 import { createStore } from './storage.mjs';
 import { createAccounts, newSessionSecret, normalizeLogin } from './accounts.mjs';
+import { createDiscordLogin } from './discordLogin.mjs';
 import { createSheetSync } from './sheetSync.mjs';
 import {
   IS_PROD,
@@ -47,6 +48,7 @@ import {
 import { bookingsDuring, buildBlock, busyConflict, busyPeriods, overlappingBlocks, overlappingBookings, parisNow, recentBlocks, tooManyBlocks, wallMs } from './availability.mjs';
 import { createPhotoStore, withPhoto } from './photos.mjs';
 import { createDiscord, bookingAlert, cancelAlert, listingAlert, testAlert } from './discord.mjs';
+import { MAX_PROPERTIES, newPropertyId, publishedProperties, validateProperty } from './properties.mjs';
 import { createExternalSheet } from './externalSheet.mjs';
 import { applyAccounting, buildAccounting, emptyLedger, hasLedgerEntry, setBookingStatus } from './accounting.mjs';
 
@@ -192,6 +194,7 @@ async function initDb() {
   db.accounting = { ...emptyLedger(), ...db.accounting }; // paiements, dépenses, cautions, versements
   if (!Array.isArray(db.blocks)) db.blocks = []; // véhicules bloqués quelques jours par l'admin
   if (!Array.isArray(db.externalListings)) db.externalListings = []; // véhicules de particuliers
+  if (!Array.isArray(db.properties)) db.properties = []; // biens immobiliers
   for (const l of db.externalListings) l.car.depositAmount = DEPOSIT_AMOUNT; // demandes reçues avant la caution unique
   dbCache = db;
 }
@@ -337,7 +340,7 @@ function computeTotalPrice(car, days, options, rateType = 'jour') {
   );
 }
 
-function buildBookingFromRequest(body, db) {
+function buildBookingFromRequest(body, db, discordUser) {
   const v = validateBookingRequest(body);
   if (v.error) return { error: v.error };
   const { carId, pickupDate, returnDate, pickupTime, returnTime, rateType, pickupAgency, returnAgency, driver } = v.data;
@@ -377,6 +380,8 @@ function buildBookingFromRequest(body, db) {
       amountPaidOnline: 0,
       createdAt: new Date().toISOString(),
       status: 'en_attente',
+      // Compte Discord vérifié : rattache le dossier au client connecté
+      ...(discordUser ? { discord: { id: discordUser.id, username: discordUser.username } } : {}),
     },
   };
 }
@@ -411,6 +416,7 @@ const holdDatesLimiter = new RateLimiter(6, 60 * 60 * 1000);
 const lookupLimiter = new RateLimiter(30, 15 * 60 * 1000);
 const createListingLimiter = new RateLimiter(5, 60 * 60 * 1000); // véhicules proposés par des particuliers
 const adminWriteLimiter = new RateLimiter(120, 5 * 60 * 1000);
+const discordLoginLimiter = new RateLimiter(20, 15 * 60 * 1000);
 const passwordChangeLimiter = new RateLimiter(5, 60 * 60 * 1000);
 const accountCreateLimiter = new RateLimiter(10, 60 * 60 * 1000);
 
@@ -440,6 +446,11 @@ function sendJson(res, statusCode, data, extraHeaders = {}) {
     ...extraHeaders,
   });
   res.end(JSON.stringify(data));
+}
+
+function redirect(res, { location, cookies }) {
+  res.writeHead(302, { ...securityHeaders(), 'Cache-Control': 'no-store', Location: location, 'Set-Cookie': cookies });
+  res.end();
 }
 
 function tooMany(res, retryAfterSec, message) {
@@ -593,6 +604,16 @@ function isAllowedOrigin(req) {
 await initAdmin();
 await initDb();
 
+// Secret des sessions client, créé au premier démarrage et gardé dans le stockage
+async function clientSessionSecret() {
+  const saved = await store.get('client-auth');
+  if (saved) return saved.sessionSecret;
+  const sessionSecret = newSessionSecret();
+  await store.set('client-auth', { sessionSecret });
+  return sessionSecret;
+}
+const discordLogin = createDiscordLogin({ secret: await clientSessionSecret() });
+
 // Catalogue piloté par Google Sheets si GOOGLE_SHEET_CSV_URL est définie (voir server/sheetSync.mjs)
 const sheetSync = createSheetSync({ getDb: loadDb, saveDb });
 const externalSheet = createExternalSheet({ getListings: () => dbCache.externalListings });
@@ -671,11 +692,38 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 403, { error: 'Origine non autorisée.' });
     }
 
+    // --- CONNEXION DISCORD (clients) ---
+    if (method === 'GET' && discordLogin.enabled && (pathname === '/api/auth/discord' || pathname === '/api/auth/discord/callback')) {
+      const rl = discordLoginLimiter.hit(clientIp);
+      if (!rl.allowed) {
+        logSecurity('rate_limit_discord_login', { ip: clientIp });
+        return tooMany(res, rl.retryAfterSec, 'Trop de tentatives. Réessayez dans quelques minutes.');
+      }
+      if (pathname === '/api/auth/discord') return redirect(res, discordLogin.start());
+      return redirect(res, await discordLogin.finish(url.searchParams, parseCookies(req), clientIp));
+    }
+
+    // Client connecté et ses dossiers, quel que soit l'appareil
+    if (method === 'GET' && pathname === '/api/public/me') {
+      const user = discordLogin.user(parseCookies(req));
+      const mine = user ? dbCache.bookings.filter((b) => b.discord?.id === user.id) : [];
+      return sendJson(res, 200, {
+        discordEnabled: discordLogin.enabled,
+        user,
+        bookings: mine.map((b) => withReview(b, dbCache.reviews)),
+      });
+    }
+
+    if (method === 'POST' && pathname === '/api/public/logout') {
+      return sendJson(res, 200, { success: true }, { 'Set-Cookie': discordLogin.logoutCookies });
+    }
+
     // --- PUBLIC ROUTES ---
     if (method === 'GET' && pathname === '/api/public/catalog') {
       return sendJson(res, 200, {
         cars: photoCars(dbCache),
         externalCars: publishedCars(dbCache.externalListings),
+        properties: publishedProperties(dbCache.properties),
         categories: dbCache.categories,
         collections: dbCache.collections,
         managedBySheet: sheetSync.enabled,
@@ -696,7 +744,7 @@ const server = http.createServer(async (req, res) => {
       }
       const body = await readJsonBody(req);
       const db = loadDb();
-      const result = buildBookingFromRequest(body, db);
+      const result = buildBookingFromRequest(body, db, discordLogin.user(parseCookies(req)));
       if (result.error) return sendJson(res, 400, { error: result.error });
       const taken = busyConflict(db, result.booking);
       if (taken) return sendJson(res, 409, { error: `Ce véhicule n’est pas disponible du ${frenchWall(taken.from)} au ${frenchWall(taken.to)}. Choisissez d’autres dates.` });
@@ -1199,6 +1247,39 @@ const server = http.createServer(async (req, res) => {
         await saveDb(db);
         externalSheet.push(); // en arrière-plan : la réponse n'attend pas Google
         return sendJson(res, 200, { listings: db.externalListings, externalCars: publishedCars(db.externalListings) });
+      }
+
+      // Immobilier : chaque écriture renvoie la liste admin et la liste publique
+      if (method === 'GET' && pathname === '/api/admin/properties') {
+        return sendJson(res, 200, { properties: dbCache.properties });
+      }
+      if (method === 'POST' && pathname === '/api/admin/properties') {
+        const { data, error } = validateProperty(await readJsonBody(req, 32 * 1024));
+        if (error) return sendJson(res, 400, { error });
+        const db = loadDb();
+        if (db.properties.length >= MAX_PROPERTIES) return sendJson(res, 409, { error: `${MAX_PROPERTIES} biens au maximum : supprimez-en avant d’en ajouter.` });
+        const now = new Date().toISOString();
+        db.properties.unshift({ id: newPropertyId(db.properties), ...data, createdAt: now, updatedAt: now });
+        await saveDb(db);
+        return sendJson(res, 201, { properties: db.properties, published: publishedProperties(db.properties) });
+      }
+      const propertyMatch = pathname.match(/^\/api\/admin\/properties\/([^/]+)$/);
+      if (propertyMatch && ['PUT', 'DELETE'].includes(method)) {
+        const id = decodeId(propertyMatch);
+        const body = method === 'DELETE' ? null : await readJsonBody(req, 32 * 1024);
+        const db = loadDb();
+        const property = db.properties.find((p) => p.id === id);
+        if (!property) return sendJson(res, 404, { error: 'Bien introuvable.' });
+        if (method === 'PUT') {
+          const { data, error } = validateProperty(body);
+          if (error) return sendJson(res, 400, { error });
+          Object.assign(property, data, { updatedAt: new Date().toISOString() });
+        } else {
+          db.properties = db.properties.filter((p) => p.id !== id);
+          logSecurity('admin_delete_property', { ip: clientIp, id, severity: 'info' });
+        }
+        await saveDb(db);
+        return sendJson(res, 200, { properties: db.properties, published: publishedProperties(db.properties) });
       }
 
       // Fleet management

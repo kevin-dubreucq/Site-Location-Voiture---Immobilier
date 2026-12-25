@@ -104,6 +104,7 @@ export interface Booking {
   amountPaidOnline: 0; // Toujours 0$ en ligne
   createdAt: string;
   status: 'en_attente' | 'confirmée' | 'clés_remises' | 'terminée' | 'annulée';
+  discord?: { id: string; username: string }; // compte Discord vérifié du client, s'il était connecté
   review?: BookingReview | null; // avis laissé par le client après la location
   // Véhicule de particulier : partage calculé par le serveur, propriétaire visible par l'admin seulement
   split?: { base: number; taxes: number; owner: number; bw: number };
@@ -283,6 +284,32 @@ export interface ExternalListing {
   createdAt: string;
   validatedAt: string | null;
 }
+
+// Bien immobilier tel que saisi dans l'admin
+export interface PropertyInput {
+  title: string;
+  type: string;
+  deal: 'location' | 'vente';
+  status: 'brouillon' | 'disponible' | 'réservé' | 'conclu';
+  district: string;
+  price: number; // loyer par semaine, ou prix de vente
+  deposit: number; // location seulement, 0 = pas de caution affichée
+  rooms: number; // 0 = non précisé
+  parking: number;
+  furnished: boolean;
+  photos: string[];
+  description: string;
+  privateNote: string; // admin seulement
+}
+
+export interface AdminProperty extends PropertyInput {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Bien visible sur le site (disponible ou réservé)
+export type Property = Omit<AdminProperty, 'privateNote' | 'updatedAt'>;
 
 export interface ReviewInput {
   serviceRating: number; // Prestation B & W, 1 à 5
