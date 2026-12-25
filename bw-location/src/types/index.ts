@@ -104,6 +104,7 @@ export interface Booking {
   amountPaidOnline: 0; // Toujours 0$ en ligne
   createdAt: string;
   status: 'en_attente' | 'confirmée' | 'clés_remises' | 'terminée' | 'annulée';
+  discord?: { id: string; username: string }; // compte Discord vérifié du client, s'il était connecté
   review?: BookingReview | null; // avis laissé par le client après la location
   // Véhicule de particulier : partage calculé par le serveur, propriétaire visible par l'admin seulement
   split?: { base: number; taxes: number; owner: number; bw: number };

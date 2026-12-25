@@ -152,3 +152,12 @@
 - Admin : onglet « Immobilier » (`AdminPropertiesPanel` + `PropertyForm`), routes `GET|POST /api/admin/properties`, `PUT|DELETE /api/admin/properties/:id`. Le catalogue public renvoie `properties`.
 - Pas relié à la comptabilité : elle n'a pas encore de type d'écriture pour un loyer ou une commission.
 - Menu du haut : sous 1280 px, « Engagements » et « Comment ça marche » sont masqués, faute de place.
+
+## 12. Connexion des clients avec Discord (25/12/2026)
+- **Clients seulement** : jamais d'accès admin par Discord (choix de Kevin). Facultatif, la réservation sans compte reste possible.
+- `server/discordLogin.mjs` : OAuth2 code + PKCE + `state`, droit `identify` seul, jeton Discord non conservé. Désactivé sans `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` (le bouton disparaît). `DISCORD_REDIRECT_URI` facultatif (défaut : `RENDER_EXTERNAL_URL` + `/api/auth/discord/callback`).
+- Session : cookie `__Host-bw_client_session` signé (30 jours, HttpOnly, SameSite=Strict), secret dans la clé de stockage `client-auth`. Sans état côté serveur : la déconnexion efface le cookie, changer `client-auth` ferme toutes les sessions client.
+- Routes : `GET /api/auth/discord`, `GET /api/auth/discord/callback`, `GET /api/public/me` (`discordEnabled`, `user`, `bookings`), `POST /api/public/logout`.
+- Réservation faite en étant connecté : `booking.discord` = `{id, username}`, affiché dans le dossier admin (« compte vérifié »). Les dossiers faits avant la connexion ne sont pas rattachés. Un dossier rattaché n'est pas gardé dans `localStorage`.
+- Annulation et avis passent toujours par référence + email. L'email est prérempli avec `pseudo@discord`.
+- Front : `src/utils/discordLogin.ts` (départ, retour au même endroit), `DiscordAccount.tsx` (bandeau), boutons dans `Navbar`.

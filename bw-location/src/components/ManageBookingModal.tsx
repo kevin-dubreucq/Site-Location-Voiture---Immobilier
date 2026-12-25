@@ -1,7 +1,9 @@
 import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
 import React, { useState } from 'react';
+import type { ClientSession } from '../api';
 import { Booking, ReviewInput, BOOKING_STATUS_LABELS } from '../types';
+import { DiscordAccount } from './DiscordAccount';
 import { ReviewForm } from './ReviewForm';
 import { locationLabel } from '../data/agencies';
 import { 
@@ -21,6 +23,9 @@ import {
 
 interface ManageBookingModalProps {
   bookings: Booking[];
+  discord: ClientSession | null;
+  onDiscordLogin: () => void;
+  onDiscordLogout: () => void;
   onClose: () => void;
   onLookupBooking: (bookingId: string, email: string) => Promise<Booking>;
   onCancelBooking: (booking: Booking) => Promise<Booking>;
@@ -30,6 +35,9 @@ interface ManageBookingModalProps {
 
 export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
   bookings,
+  discord,
+  onDiscordLogin,
+  onDiscordLogout,
   onClose,
   onLookupBooking,
   onCancelBooking,
@@ -144,6 +152,15 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
         {/* Modal Body */}
         <div className="p-4 sm:p-6 max-h-[60vh] overflow-y-auto space-y-4 m-body m-read">
           
+          {discord?.discordEnabled && (
+            <DiscordAccount
+              user={discord.user}
+              invite="Connectez-vous pour retrouver, sur tous vos appareils, les réservations faites avec votre compte."
+              onLogin={onDiscordLogin}
+              onLogout={onDiscordLogout}
+            />
+          )}
+
           {actionError && (
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800">
               {actionError}

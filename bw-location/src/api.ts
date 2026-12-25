@@ -45,6 +45,22 @@ export const createBooking = (payload: BookingRequest) =>
 export const getAvailability = () =>
   request<{ busy: Record<string, BusyPeriod[]> }>('GET', '/api/public/availability').then((d) => d.busy);
 
+// Client connecté avec Discord
+export interface ClientAccount {
+  id: string;
+  username: string;
+  name: string;
+  avatar: string | null;
+}
+
+export interface ClientSession {
+  discordEnabled: boolean;
+  user: ClientAccount | null;
+  bookings: Booking[];
+}
+export const getClientSession = () => request<ClientSession>('GET', '/api/public/me');
+export const clientLogout = () => request<{ success: boolean }>('POST', '/api/public/logout', {});
+
 export const lookupBooking = (id: string, email: string) =>
   request<{ booking: Booking }>('POST', '/api/public/bookings/lookup', { id, email }).then((d) => d.booking);
 

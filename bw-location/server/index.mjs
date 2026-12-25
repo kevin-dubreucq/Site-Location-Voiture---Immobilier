@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { DEFAULT_CARS } from './seedData.mjs';
 import { createStore } from './storage.mjs';
 import { createAccounts, newSessionSecret, normalizeLogin } from './accounts.mjs';
+import { createDiscordLogin } from './discordLogin.mjs';
 import { createSheetSync } from './sheetSync.mjs';
 import {
   IS_PROD,
@@ -338,7 +339,7 @@ function computeTotalPrice(car, days, options, rateType = 'jour') {
   );
 }
 
-function buildBookingFromRequest(body, db) {
+function buildBookingFromRequest(body, db, discordUser) {
   const v = validateBookingRequest(body);
   if (v.error) return { error: v.error };
   const { carId, pickupDate, returnDate, pickupTime, returnTime, rateType, pickupAgency, returnAgency, driver } = v.data;
@@ -378,6 +379,8 @@ function buildBookingFromRequest(body, db) {
       amountPaidOnline: 0,
       createdAt: new Date().toISOString(),
       status: 'en_attente',
+      // Compte Discord vérifié : rattache le dossier au client connecté
+      ...(discordUser ? { discord: { id: discordUser.id, username: discordUser.username } } : {}),
     },
   };
 }
@@ -412,6 +415,7 @@ const holdDatesLimiter = new RateLimiter(6, 60 * 60 * 1000);
 const lookupLimiter = new RateLimiter(30, 15 * 60 * 1000);
 const createListingLimiter = new RateLimiter(5, 60 * 60 * 1000); // véhicules proposés par des particuliers
 const adminWriteLimiter = new RateLimiter(120, 5 * 60 * 1000);
+const discordLoginLimiter = new RateLimiter(20, 15 * 60 * 1000);
 const passwordChangeLimiter = new RateLimiter(5, 60 * 60 * 1000);
 const accountCreateLimiter = new RateLimiter(10, 60 * 60 * 1000);
 
@@ -441,6 +445,11 @@ function sendJson(res, statusCode, data, extraHeaders = {}) {
     ...extraHeaders,
   });
   res.end(JSON.stringify(data));
+}
+
+function redirect(res, { location, cookies }) {
+  res.writeHead(302, { ...securityHeaders(), 'Cache-Control': 'no-store', Location: location, 'Set-Cookie': cookies });
+  res.end();
 }
 
 function tooMany(res, retryAfterSec, message) {
@@ -594,6 +603,16 @@ function isAllowedOrigin(req) {
 await initAdmin();
 await initDb();
 
+// Secret des sessions client, créé au premier démarrage et gardé dans le stockage
+async function clientSessionSecret() {
+  const saved = await store.get('client-auth');
+  if (saved) return saved.sessionSecret;
+  const sessionSecret = newSessionSecret();
+  await store.set('client-auth', { sessionSecret });
+  return sessionSecret;
+}
+const discordLogin = createDiscordLogin({ secret: await clientSessionSecret() });
+
 // Catalogue piloté par Google Sheets si GOOGLE_SHEET_CSV_URL est définie (voir server/sheetSync.mjs)
 const sheetSync = createSheetSync({ getDb: loadDb, saveDb });
 const externalSheet = createExternalSheet({ getListings: () => dbCache.externalListings });
@@ -672,6 +691,32 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 403, { error: 'Origine non autorisée.' });
     }
 
+    // --- CONNEXION DISCORD (clients) ---
+    if (method === 'GET' && discordLogin.enabled && (pathname === '/api/auth/discord' || pathname === '/api/auth/discord/callback')) {
+      const rl = discordLoginLimiter.hit(clientIp);
+      if (!rl.allowed) {
+        logSecurity('rate_limit_discord_login', { ip: clientIp });
+        return tooMany(res, rl.retryAfterSec, 'Trop de tentatives. Réessayez dans quelques minutes.');
+      }
+      if (pathname === '/api/auth/discord') return redirect(res, discordLogin.start());
+      return redirect(res, await discordLogin.finish(url.searchParams, parseCookies(req), clientIp));
+    }
+
+    // Client connecté et ses dossiers, quel que soit l'appareil
+    if (method === 'GET' && pathname === '/api/public/me') {
+      const user = discordLogin.user(parseCookies(req));
+      const mine = user ? dbCache.bookings.filter((b) => b.discord?.id === user.id) : [];
+      return sendJson(res, 200, {
+        discordEnabled: discordLogin.enabled,
+        user,
+        bookings: mine.map((b) => withReview(b, dbCache.reviews)),
+      });
+    }
+
+    if (method === 'POST' && pathname === '/api/public/logout') {
+      return sendJson(res, 200, { success: true }, { 'Set-Cookie': discordLogin.logoutCookies });
+    }
+
     // --- PUBLIC ROUTES ---
     if (method === 'GET' && pathname === '/api/public/catalog') {
       return sendJson(res, 200, {
@@ -698,7 +743,7 @@ const server = http.createServer(async (req, res) => {
       }
       const body = await readJsonBody(req);
       const db = loadDb();
-      const result = buildBookingFromRequest(body, db);
+      const result = buildBookingFromRequest(body, db, discordLogin.user(parseCookies(req)));
       if (result.error) return sendJson(res, 400, { error: result.error });
       const taken = busyConflict(db.bookings, result.booking);
       if (taken) return sendJson(res, 409, { error: `Ce véhicule est déjà réservé du ${frenchWall(taken.from)} au ${frenchWall(taken.to)}. Choisissez d’autres dates.` });
