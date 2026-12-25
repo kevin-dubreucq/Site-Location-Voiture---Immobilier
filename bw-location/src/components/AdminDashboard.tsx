@@ -925,7 +925,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                               <button
                                 onClick={() => {
-                                  const ok = window.confirm(`Supprimer le dossier ${booking.id} ? Les paiements déjà confirmés restent dans la comptabilité, ceux à venir disparaissent.`);
+                                  const ok = window.confirm(`Supprimer le dossier ${booking.id} ? Un dossier déjà payé ne peut pas être supprimé, seulement annulé.`);
                                   if (ok) onDeleteBooking(booking.id);
                                 }}
                                 className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"

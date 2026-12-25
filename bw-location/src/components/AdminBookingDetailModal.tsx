@@ -102,7 +102,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
   };
 
   const handleDelete = () => {
-    const ok = window.confirm(`Supprimer définitivement la réservation ${booking.id} du registre ? Les paiements déjà confirmés restent dans la comptabilité, ceux à venir disparaissent.`);
+    const ok = window.confirm(`Supprimer définitivement la réservation ${booking.id} du registre ? Un dossier déjà payé ne peut pas être supprimé, seulement annulé.`);
     if (ok) {
       onDeleteBooking(booking.id);
       onClose();
