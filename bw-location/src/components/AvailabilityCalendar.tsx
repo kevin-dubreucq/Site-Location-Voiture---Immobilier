@@ -14,7 +14,7 @@ interface AvailabilityCalendarProps {
 const WEEKDAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const monthOf = (date: string) => date.slice(0, 7);
 
-/** Mois affiché avec les jours déjà réservés grisés. Toucher un jour libre change la date de départ. */
+/** Mois affiché avec les jours déjà pris grisés. Toucher un jour libre change la date de départ. */
 export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({ busy, today, pickupDate, returnDate, onPickDay }) => {
   const [month, setMonth] = useState(monthOf(pickupDate));
   // Une date choisie ailleurs (champ, créneau proposé) ramène le calendrier sur son mois
@@ -58,7 +58,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({ busy
               type="button"
               disabled={past || taken}
               onClick={() => onPickDay(date)}
-              aria-label={`${date.split('-').reverse().join('/')}${taken ? ', déjà réservé' : ''}`}
+              aria-label={`${date.split('-').reverse().join('/')}${taken ? ', pas disponible' : ''}`}
               className={`h-9 rounded-lg font-semibold ${
                 taken
                   ? 'bg-stone-200 text-stone-400 line-through'
@@ -74,7 +74,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({ busy
           );
         })}
       </div>
-      <p className="mt-2 text-[11px] text-stone-500">Jours grisés et barrés : déjà réservés. Touchez un jour libre pour partir ce jour-là.</p>
+      <p className="mt-2 text-[11px] text-stone-500">Jours grisés et barrés : pas disponibles. Touchez un jour libre pour partir ce jour-là.</p>
     </div>
   );
 };
