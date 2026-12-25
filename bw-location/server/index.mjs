@@ -47,6 +47,7 @@ import {
 import { busyConflict, busyPeriods, overlappingBookings, parisNow, wallMs } from './availability.mjs';
 import { createPhotoStore, withPhoto } from './photos.mjs';
 import { createDiscord, bookingAlert, cancelAlert, listingAlert, testAlert } from './discord.mjs';
+import { MAX_PROPERTIES, newPropertyId, publishedProperties, validateProperty } from './properties.mjs';
 import { createExternalSheet } from './externalSheet.mjs';
 import { applyAccounting, buildAccounting, emptyLedger, hasLedgerEntry, setBookingStatus } from './accounting.mjs';
 
@@ -191,6 +192,7 @@ async function initDb() {
   if (!db.carPhotos) db.carPhotos = {}; // photos choisies dans l'admin pour la flotte
   db.accounting = { ...emptyLedger(), ...db.accounting }; // paiements, dépenses, cautions, versements
   if (!Array.isArray(db.externalListings)) db.externalListings = []; // véhicules de particuliers
+  if (!Array.isArray(db.properties)) db.properties = []; // biens immobiliers
   for (const l of db.externalListings) l.car.depositAmount = DEPOSIT_AMOUNT; // demandes reçues avant la caution unique
   dbCache = db;
 }
@@ -675,6 +677,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         cars: photoCars(dbCache),
         externalCars: publishedCars(dbCache.externalListings),
+        properties: publishedProperties(dbCache.properties),
         categories: dbCache.categories,
         collections: dbCache.collections,
         managedBySheet: sheetSync.enabled,
@@ -1159,6 +1162,39 @@ const server = http.createServer(async (req, res) => {
         await saveDb(db);
         externalSheet.push(); // en arrière-plan : la réponse n'attend pas Google
         return sendJson(res, 200, { listings: db.externalListings, externalCars: publishedCars(db.externalListings) });
+      }
+
+      // Immobilier : chaque écriture renvoie la liste admin et la liste publique
+      if (method === 'GET' && pathname === '/api/admin/properties') {
+        return sendJson(res, 200, { properties: dbCache.properties });
+      }
+      if (method === 'POST' && pathname === '/api/admin/properties') {
+        const { data, error } = validateProperty(await readJsonBody(req, 32 * 1024));
+        if (error) return sendJson(res, 400, { error });
+        const db = loadDb();
+        if (db.properties.length >= MAX_PROPERTIES) return sendJson(res, 409, { error: `${MAX_PROPERTIES} biens au maximum : supprimez-en avant d’en ajouter.` });
+        const now = new Date().toISOString();
+        db.properties.unshift({ id: newPropertyId(db.properties), ...data, createdAt: now, updatedAt: now });
+        await saveDb(db);
+        return sendJson(res, 201, { properties: db.properties, published: publishedProperties(db.properties) });
+      }
+      const propertyMatch = pathname.match(/^\/api\/admin\/properties\/([^/]+)$/);
+      if (propertyMatch && ['PUT', 'DELETE'].includes(method)) {
+        const id = decodeId(propertyMatch);
+        const body = method === 'DELETE' ? null : await readJsonBody(req, 32 * 1024);
+        const db = loadDb();
+        const property = db.properties.find((p) => p.id === id);
+        if (!property) return sendJson(res, 404, { error: 'Bien introuvable.' });
+        if (method === 'PUT') {
+          const { data, error } = validateProperty(body);
+          if (error) return sendJson(res, 400, { error });
+          Object.assign(property, data, { updatedAt: new Date().toISOString() });
+        } else {
+          db.properties = db.properties.filter((p) => p.id !== id);
+          logSecurity('admin_delete_property', { ip: clientIp, id, severity: 'info' });
+        }
+        await saveDb(db);
+        return sendJson(res, 200, { properties: db.properties, published: publishedProperties(db.properties) });
       }
 
       // Fleet management
