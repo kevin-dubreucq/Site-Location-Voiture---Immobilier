@@ -6,6 +6,7 @@
 // Le CA d'une semaine = l'argent reçu cette semaine-là (date du paiement), pas la date prévue.
 import crypto from 'crypto';
 import { RENTAL_OPTIONS } from './rentalOptions.mjs';
+import { ownerKey } from './externalListings.mjs';
 import { cleanStr } from './security.mjs';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -77,7 +78,7 @@ export function emptyLedger() {
 const clientOf = (booking) => ({
   client: `${booking.driver.firstName} ${booking.driver.lastName}`,
   phone: booking.driver.phone || '',
-  clientKey: String(booking.driver.email || booking.id).toLowerCase(),
+  clientKey: booking.discord ? `discord:${booking.discord.id}` : String(booking.driver.email || booking.id).toLowerCase(),
 });
 const carOf = (booking) => ({ carId: booking.car.id, carName: booking.car.name });
 
@@ -276,7 +277,7 @@ export function applyAccounting(db, method, path, body, now = new Date()) {
         amount: p.amount, taxes: p.taxes, owner: p.owner, bw: p.bw,
         ...clientOf(booking), ...carOf(booking), date, by, at: now.toISOString(),
         ...(p.owner > 0 && {
-          ownerKey: listing ? listing.owner.email : booking.car.id,
+          ownerKey: listing ? ownerKey(listing.owner) : booking.car.id,
           ownerName: listing ? `${listing.owner.firstName} ${listing.owner.lastName}` : `Propriétaire de ${booking.car.name} (fiche supprimée)`,
           ownerPhone: listing ? listing.owner.phone : '',
         }),

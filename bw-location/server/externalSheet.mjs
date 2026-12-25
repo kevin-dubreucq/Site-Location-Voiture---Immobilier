@@ -41,7 +41,7 @@ export function sheetRows(listings) {
         'Plaque': asText(l.plate),
         'Propriétaire': asText(`${owner.firstName} ${owner.lastName}`),
         'Téléphone': asText(owner.phone),
-        'Email / Discord': asText(owner.email),
+        'Email / Discord': asText(owner.discord ? `${owner.discord.username} (${owner.discord.id})` : owner.email),
         'Tarif / Jour': car.pricePerDay,
         'Taxes 20 %': share.taxes,
         'Part propriétaire 40 %': share.owner,

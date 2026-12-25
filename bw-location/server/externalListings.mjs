@@ -3,7 +3,7 @@
 // Le nom, le téléphone et la plaque du propriétaire ne sortent jamais des routes admin.
 import crypto from 'crypto';
 import { PRICING_MODES, ratesFromDay, ratesFromNewPrice } from './pricing.mjs';
-import { cleanStr, photoUrl, validateCar, DEFAULT_PHOTO, DEPOSIT_AMOUNT, EMAIL_RE, MAX_AMOUNT } from './security.mjs';
+import { cleanStr, photoUrl, validateCar, DEFAULT_PHOTO, DEPOSIT_AMOUNT, EMAIL_ERROR, EMAIL_RE, MAX_AMOUNT } from './security.mjs';
 
 // Partage du prix de location. Mêmes taux que src/data/externalShare.ts : garder les deux identiques.
 export const SHARE = { taxes: 0.2, owner: 0.4, bw: 0.4 };
@@ -45,18 +45,20 @@ function resolveRates(v, vehicle) {
   return { pricing: { mode: 'manual' }, rates: { pricePerDay, pricePerWeek, pricePerMonth } };
 }
 
-// Renvoie { data: { owner, plate, pricing, car } } ou { error }
-export function validateListing(body, { carId, categories, collections }) {
+// Renvoie { data: { owner, plate, pricing, car } } ou { error }.
+// `discord` : compte vérifié du propriétaire, qui remplace son email
+export function validateListing(body, { carId, categories, collections, discord }) {
   const o = body.owner && typeof body.owner === 'object' ? body.owner : {};
   const owner = {
     firstName: cleanStr(o.firstName, 60),
     lastName: cleanStr(o.lastName, 60),
     phone: cleanStr(o.phone, 30),
-    email: cleanStr(o.email, 120).toLowerCase(),
+    email: discord ? '' : cleanStr(o.email, 120).toLowerCase(),
+    ...(discord ? { discord } : {}),
   };
   if (!owner.firstName || !owner.lastName) return { error: 'Prénom et nom du propriétaire requis.' };
   if (!PHONE_RE.test(owner.phone)) return { error: 'Numéro de téléphone invalide.' };
-  if (!EMAIL_RE.test(owner.email)) return { error: 'Email (ou pseudo@discord) invalide.' };
+  if (!discord && !EMAIL_RE.test(owner.email)) return { error: EMAIL_ERROR };
 
   const v = body.vehicle && typeof body.vehicle === 'object' ? body.vehicle : {};
   const plate = cleanStr(v.plate, 12).toUpperCase();
@@ -111,6 +113,9 @@ export function newListingIds(listings) {
   } while (listings.some((l) => l.id.endsWith(suffix)));
   return { id: `LE-${new Date().getFullYear()}-${suffix}`, carId: `ext-${suffix.toLowerCase()}` };
 }
+
+// Un même propriétaire : même compte Discord, sinon même email
+export const ownerKey = (owner) => (owner.discord ? `discord:${owner.discord.id}` : owner.email);
 
 export function buildListing(id, data) {
   return { id, status: 'en_attente', ...data, createdAt: new Date().toISOString(), validatedAt: null };

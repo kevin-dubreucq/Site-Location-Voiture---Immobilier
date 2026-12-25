@@ -13,6 +13,7 @@ const scryptAsync = promisify(crypto.scrypt);
 export const IS_PROD = process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER);
 export const MIN_PASSWORD_LENGTH = 12;
 export const EMAIL_RE = /^[^\s@<>"']+@[^\s@<>"']+$/;
+export const EMAIL_ERROR = 'Email manquant ou invalide. Vous pouvez aussi vous connecter avec Discord.';
 
 // Vérifie la configuration au démarrage. En production, une erreur bloque le lancement
 // (mieux vaut un déploiement qui échoue qu'un site en ligne mal configuré).
@@ -410,8 +411,8 @@ function isTime(v) {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 }
 
-// Renvoie { data } (champs propres) ou { error }
-export function validateBookingRequest(body) {
+// Renvoie { data } (champs propres) ou { error }. Un client connecté avec Discord n'a pas d'email à donner.
+export function validateBookingRequest(body, discordUser) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: 'Requête invalide.' };
   const carId = cleanStr(body.carId, 80);
   if (!CAR_ID_RE.test(carId)) return { error: 'Véhicule introuvable.' };
@@ -440,7 +441,7 @@ export function validateBookingRequest(body) {
     civility: d.civility === 'Mme' ? 'Mme' : 'M.',
     firstName: cleanStr(d.firstName, 60),
     lastName: cleanStr(d.lastName, 60),
-    email: cleanStr(d.email, 120).toLowerCase(),
+    email: discordUser ? '' : cleanStr(d.email, 120).toLowerCase(),
     phone: cleanStr(d.phone, 30),
     birthDate: cleanStr(d.birthDate, 10),
     licenseNumber: cleanStr(d.licenseNumber, 40),
@@ -449,7 +450,7 @@ export function validateBookingRequest(body) {
     specialRequests: cleanStr(d.specialRequests, 500),
   };
   if (!driver.firstName || !driver.lastName) return { error: 'Prénom et nom requis.' };
-  if (!EMAIL_RE.test(driver.email)) return { error: 'Email (ou pseudo@discord) invalide.' };
+  if (!discordUser && !EMAIL_RE.test(driver.email)) return { error: EMAIL_ERROR };
   if (driver.phone.length < 8 || /[<>]/.test(driver.phone)) return { error: 'Numéro de téléphone invalide.' };
   if (!driver.licenseNumber) return { error: 'Numéro de permis requis.' };
   if (driver.birthDate && !isIsoDate(driver.birthDate)) return { error: 'Date de naissance invalide.' };
