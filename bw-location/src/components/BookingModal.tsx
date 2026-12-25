@@ -132,7 +132,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
     civility: 'M.',
     firstName: '',
     lastName: '',
-    email: '',
+    email: '', // le client est connu par son compte Discord
     phone: '',
     birthDate: '1992-05-15',
     licenseNumber: '',
@@ -171,7 +171,6 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
     const newErrors: Record<string, string> = {};
     if (!driver.firstName.trim()) newErrors.firstName = 'Le prénom est requis';
     if (!driver.lastName.trim()) newErrors.lastName = 'Le nom est requis';
-    if (!discord?.user && (!driver.email.trim() || !driver.email.includes('@'))) newErrors.email = 'Indiquez un email valide, ou connectez-vous avec Discord à l’étape 1';
     if (!driver.phone.trim() || driver.phone.length < 8) newErrors.phone = 'Numéro de téléphone requis';
     if (!driver.licenseNumber.trim()) newErrors.licenseNumber = 'Numéro de permis requis';
     setErrors(newErrors);
@@ -283,16 +282,13 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
         {/* Body content based on step */}
         <div ref={bodyRef} className="p-4 sm:p-7 max-h-[62vh] overflow-y-auto m-body m-read">
           
+          <div className="mb-5">
+            <DiscordAccount session={discord} invite="Pour réserver, connectez-vous avec votre compte Discord." onLogin={onDiscordLogin} />
+          </div>
+
           {/* STEP 1: Trajet & Durée */}
           {step === 1 && (
             <div className="space-y-5">
-              {discord?.discordEnabled && (
-                <DiscordAccount
-                  user={discord.user}
-                  invite="Connectez-vous avec Discord : pas d’email à donner, et vous retrouvez la réservation sur tous vos appareils."
-                  onLogin={onDiscordLogin}
-                />
-              )}
               <div className="flex items-center gap-4 bg-sand-100/70 p-3.5 rounded-2xl border border-sand-200">
                 <img src={car.image} alt={car.name} className="w-20 h-14 object-cover rounded-xl" />
                 <div className="text-xs">
@@ -503,10 +499,6 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                 Ces informations sont nécessaires pour éditer votre Bon de réservation officiel et bloquer le véhicule à votre nom.
               </p>
 
-              {discord?.user && (
-                <DiscordAccount user={discord.user} invite="" onLogin={onDiscordLogin} />
-              )}
-
               <div className="flex items-center gap-4">
                 <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
                   <input
@@ -559,20 +551,6 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {!discord?.user && (
-                  <div>
-                    <label className="text-[11px] font-semibold text-stone-700 block mb-1">Email *</label>
-                    <input
-                      type="text"
-                      value={driver.email}
-                      onChange={(e) => setDriver({ ...driver, email: e.target.value })}
-                      placeholder="Ex: franklin@los-santos.com"
-                      className={`w-full p-2.5 rounded-xl border text-xs sm:text-sm ${errors.email ? 'border-rose-500' : 'border-sand-300'}`}
-                    />
-                    {errors.email && <span className="text-[10px] text-rose-500">{errors.email}</span>}
-                  </div>
-                )}
-
                 <div>
                   <label className="text-[11px] font-semibold text-stone-700 block mb-1">Numéro de Téléphone / Radio en jeu *</label>
                   <input
@@ -707,7 +685,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
           {step < 4 ? (
             <button
               onClick={handleNext}
-              disabled={step === 1 && Boolean(conflict)}
+              disabled={!discord?.user || (step === 1 && Boolean(conflict))}
               className="px-6 py-2.5 rounded-xl bg-petrol-900 hover:bg-petrol-800 disabled:bg-stone-300 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
             >
               <span>Continuer</span>
@@ -716,7 +694,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
           ) : (
             <button
               onClick={handleConfirm}
-              disabled={!agreedTerms || isSubmitting}
+              disabled={!discord?.user || !agreedTerms || isSubmitting}
               className={`px-6 py-3 rounded-xl font-semibold text-xs sm:text-sm flex items-center gap-2 transition-all shadow-md cursor-pointer ${
                 agreedTerms
                   ? 'bg-gradient-to-r from-terracotta-600 to-terracotta-500 hover:from-terracotta-500 hover:to-terracotta-400 text-white'

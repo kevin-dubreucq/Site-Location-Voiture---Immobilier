@@ -12,7 +12,7 @@ interface ListingFormProps {
   collections: string[];
   /** Demande à modifier (admin). Absente : nouvelle proposition d'un particulier. */
   listing?: ExternalListing;
-  /** Compte Discord connecté ou enregistré : remplace l'email */
+  /** Compte Discord du propriétaire. Absent des demandes d'avant Discord, qui ont un email. */
   discord?: DiscordIdentity | null;
   onSubmit: (input: ListingInput) => Promise<void>;
   onCancel?: () => void;
