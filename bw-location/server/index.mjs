@@ -44,7 +44,7 @@ import {
   splitPrice,
   withOwner,
 } from './externalListings.mjs';
-import { busyConflict, busyPeriods, overlappingBookings, parisNow, wallMs } from './availability.mjs';
+import { bookingsDuring, buildBlock, busyConflict, busyPeriods, overlappingBlocks, overlappingBookings, parisNow, recentBlocks, tooManyBlocks, wallMs } from './availability.mjs';
 import { createPhotoStore, withPhoto } from './photos.mjs';
 import { createDiscord, bookingAlert, cancelAlert, listingAlert, testAlert } from './discord.mjs';
 import { createExternalSheet } from './externalSheet.mjs';
@@ -190,6 +190,7 @@ async function initDb() {
   if (!Array.isArray(db.reviews)) db.reviews = []; // bases créées avant les avis clients
   if (!db.carPhotos) db.carPhotos = {}; // photos choisies dans l'admin pour la flotte
   db.accounting = { ...emptyLedger(), ...db.accounting }; // paiements, dépenses, cautions, versements
+  if (!Array.isArray(db.blocks)) db.blocks = []; // véhicules bloqués quelques jours par l'admin
   if (!Array.isArray(db.externalListings)) db.externalListings = []; // véhicules de particuliers
   for (const l of db.externalListings) l.car.depositAmount = DEPOSIT_AMOUNT; // demandes reçues avant la caution unique
   dbCache = db;
@@ -684,7 +685,7 @@ const server = http.createServer(async (req, res) => {
 
     // Dates déjà prises, sans nom ni référence de dossier
     if (method === 'GET' && pathname === '/api/public/availability') {
-      return sendJson(res, 200, { busy: busyPeriods(dbCache.bookings) });
+      return sendJson(res, 200, { busy: busyPeriods(dbCache) });
     }
 
     if (method === 'POST' && pathname === '/api/public/bookings') {
@@ -697,8 +698,8 @@ const server = http.createServer(async (req, res) => {
       const db = loadDb();
       const result = buildBookingFromRequest(body, db);
       if (result.error) return sendJson(res, 400, { error: result.error });
-      const taken = busyConflict(db.bookings, result.booking);
-      if (taken) return sendJson(res, 409, { error: `Ce véhicule est déjà réservé du ${frenchWall(taken.from)} au ${frenchWall(taken.to)}. Choisissez d’autres dates.` });
+      const taken = busyConflict(db, result.booking);
+      if (taken) return sendJson(res, 409, { error: `Ce véhicule n’est pas disponible du ${frenchWall(taken.from)} au ${frenchWall(taken.to)}. Choisissez d’autres dates.` });
       const hold = holdDatesLimiter.hit(clientIp);
       if (!hold.allowed) {
         logSecurity('rate_limit_booking', { ip: clientIp });
@@ -1070,6 +1071,10 @@ const server = http.createServer(async (req, res) => {
             const list = overlaps.map((o) => `${o.id} (${o.client}, du ${frenchWall(o.from)} au ${frenchWall(o.to)})`).join(', ');
             return sendJson(res, 409, { error: `Ce véhicule est déjà pris sur ces dates : ${list}.`, overlaps });
           }
+          const [block] = overlappingBlocks(db.blocks, current);
+          if (block) {
+            return sendJson(res, 409, { error: `Ce véhicule est bloqué du ${frenchWall(block.from)} au ${frenchWall(block.to)}${block.reason ? ` (${block.reason})` : ''}.` });
+          }
         }
         setBookingStatus(current, body.status);
         await saveDb(db);
@@ -1086,6 +1091,41 @@ const server = http.createServer(async (req, res) => {
         await saveDb(db);
         logSecurity('admin_delete_booking', { ip: clientIp, id, severity: 'info' });
         return sendJson(res, 200, { success: true });
+      }
+
+      // Planning : véhicules bloqués quelques jours
+      if (method === 'GET' && pathname === '/api/admin/blocks') {
+        return sendJson(res, 200, { blocks: dbCache.blocks });
+      }
+
+      if (method === 'POST' && pathname === '/api/admin/blocks') {
+        const body = await readJsonBody(req);
+        const db = loadDb();
+        const car = [...db.cars, ...publishedCars(db.externalListings)].find((c) => c.id === body.carId);
+        if (!car) return sendJson(res, 404, { error: 'Véhicule introuvable.' });
+        const { period, error } = buildBlock(body);
+        if (error) return sendJson(res, 400, { error });
+        db.blocks = recentBlocks(db.blocks);
+        if (tooManyBlocks(db.blocks)) return sendJson(res, 409, { error: 'Trop de blocages enregistrés. Retirez-en avant d’en ajouter.' });
+        const block = { id: crypto.randomUUID(), carId: car.id, carName: car.name, ...period, reason: cleanStr(body.reason, 80) };
+        // Prévenir l'admin si des clients ont déjà réservé ces jours-là ; il peut bloquer quand même (force)
+        const affected = bookingsDuring(db.bookings, block);
+        if (affected.length && body.force !== true) {
+          const list = affected.map((b) => `${b.id} (${b.driver.firstName} ${b.driver.lastName})`).join(', ');
+          return sendJson(res, 409, { error: `Des dossiers sont prévus à ces dates : ${list}. Le blocage ne les annule pas.`, canForce: true });
+        }
+        db.blocks.push(block);
+        await saveDb(db);
+        return sendJson(res, 201, { blocks: db.blocks });
+      }
+
+      const blockMatch = pathname.match(/^\/api\/admin\/blocks\/([^/]+)$/);
+      if (method === 'DELETE' && blockMatch) {
+        const id = decodeId(blockMatch);
+        const db = loadDb();
+        db.blocks = db.blocks.filter((b) => b.id !== id);
+        await saveDb(db);
+        return sendJson(res, 200, { blocks: db.blocks });
       }
 
       // Modération des avis clients

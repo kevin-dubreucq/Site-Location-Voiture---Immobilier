@@ -26,8 +26,8 @@ function holdsDates(booking, now) {
   return booking.status === 'en_attente' && now - new Date(booking.createdAt) < PENDING_HOLD_MS;
 }
 
-// Périodes prises par véhicule, sans aucune donnée client : { idVéhicule: [{ from, to }] }
-export function busyPeriods(bookings, now = new Date()) {
+// Périodes prises par véhicule (locations et blocages), sans client ni motif : { idVéhicule: [{ from, to }] }
+export function busyPeriods({ bookings, blocks }, now = new Date()) {
   const current = parisNow(now);
   const busy = {};
   for (const b of bookings) {
@@ -35,14 +35,17 @@ export function busyPeriods(bookings, now = new Date()) {
     const period = periodOf(b, now);
     if (period.to >= current) (busy[b.car.id] ??= []).push(period);
   }
+  for (const { carId, from, to } of blocks) {
+    if (to >= current) (busy[carId] ??= []).push({ from, to });
+  }
   for (const periods of Object.values(busy)) periods.sort((a, b) => a.from.localeCompare(b.from));
   return busy;
 }
 
 // Période déjà prise qui empêche cette nouvelle réservation, ou undefined
-export function busyConflict(bookings, booking, now = new Date()) {
+export function busyConflict(db, booking, now = new Date()) {
   const wanted = { from: pickupOf(booking), to: returnOf(booking) };
-  return busyPeriods(bookings, now)[booking.car.id]?.find((p) => overlaps(p, wanted));
+  return busyPeriods(db, now)[booking.car.id]?.find((p) => overlaps(p, wanted));
 }
 
 // Dossiers non terminés du même véhicule qui chevauchent celui-ci (vue admin), demandes anciennes comprises
@@ -53,3 +56,30 @@ export function overlappingBookings(bookings, booking, now = new Date()) {
     .filter((b) => b.id !== booking.id && b.car.id === booking.car.id && OPEN.includes(b.status) && overlaps(periodOf(b, now), period))
     .map((b) => ({ id: b.id, status: b.status, client: `${b.driver.firstName} ${b.driver.lastName}`, ...periodOf(b, now) }));
 }
+
+// Blocages posés par l'admin (réparation, prêt…) : du premier jour à 00:00 au dernier jour à 23:59
+const MAX_BLOCKS = 300;
+const MAX_BLOCK_DAYS = 365;
+const KEEP_ENDED_MS = 60 * 24 * HOUR_MS;
+
+const isDate = (value) =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
+
+export function buildBlock({ firstDay, lastDay }, now = new Date()) {
+  if (!isDate(firstDay) || !isDate(lastDay)) return { error: 'Dates invalides.' };
+  if (lastDay < firstDay) return { error: 'Le dernier jour doit être après le premier.' };
+  if (lastDay < parisNow(now).slice(0, 10)) return { error: 'Ces dates sont déjà passées.' };
+  if (Date.parse(lastDay) - Date.parse(firstDay) > MAX_BLOCK_DAYS * 24 * HOUR_MS) return { error: 'Un blocage dure un an au maximum.' };
+  return { period: { from: `${firstDay}T00:00`, to: `${lastDay}T23:59` } };
+}
+
+// Blocages encore utiles : ceux finis depuis plus de 60 jours sont oubliés
+export const recentBlocks = (blocks, now = new Date()) => blocks.filter((b) => wallMs(b.to) > wallMs(parisNow(now)) - KEEP_ENDED_MS);
+export const tooManyBlocks = (blocks) => blocks.length >= MAX_BLOCKS;
+
+export const overlappingBlocks = (blocks, booking, now = new Date()) =>
+  blocks.filter((b) => b.carId === booking.car.id && overlaps(b, periodOf(booking, now)));
+
+// Locations en cours ou à venir qui tombent pendant un blocage
+export const bookingsDuring = (bookings, block, now = new Date()) =>
+  bookings.filter((b) => b.car.id === block.carId && OPEN.includes(b.status) && overlaps(periodOf(b, now), block));
