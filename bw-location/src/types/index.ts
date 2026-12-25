@@ -72,11 +72,18 @@ export interface Car {
 // Clés : voir data/rentalOptions.ts (les anciennes réservations peuvent avoir d'autres clés)
 export type BookingOptions = Record<string, boolean>;
 
+// Compte Discord vérifié : l'identifiant ne change jamais, le pseudo peut changer
+export interface DiscordIdentity {
+  id: string;
+  username: string;
+  name?: string; // nom affiché, absent des premiers dossiers
+}
+
 export interface DriverInfo {
   civility: 'M.' | 'Mme';
   firstName: string;
   lastName: string;
-  email: string;
+  email: string; // vide pour un client connecté avec Discord
   phone: string;
   birthDate: string;
   licenseNumber: string;
@@ -104,7 +111,7 @@ export interface Booking {
   amountPaidOnline: 0; // Toujours 0$ en ligne
   createdAt: string;
   status: 'en_attente' | 'confirmée' | 'clés_remises' | 'terminée' | 'annulée';
-  discord?: { id: string; username: string }; // compte Discord vérifié du client, s'il était connecté
+  discord?: DiscordIdentity; // compte Discord vérifié du client, s'il était connecté
   review?: BookingReview | null; // avis laissé par le client après la location
   // Véhicule de particulier : partage calculé par le serveur, propriétaire visible par l'admin seulement
   split?: { base: number; taxes: number; owner: number; bw: number };
@@ -246,7 +253,8 @@ export interface ListingOwner {
   firstName: string;
   lastName: string;
   phone: string;
-  email: string;
+  email: string; // vide si le propriétaire a proposé le véhicule avec Discord
+  discord?: DiscordIdentity;
 }
 
 // Formulaire « Louer mon véhicule » (proposition publique et modification admin)

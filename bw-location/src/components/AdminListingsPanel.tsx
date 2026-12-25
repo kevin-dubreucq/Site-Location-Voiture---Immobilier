@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Check, EyeOff, Mail, Pencil, Phone, RotateCcw, Trash2, X } from 'lucide-react';
+import { DiscordContact } from './DiscordAccount';
 import { ExternalListing } from '../types';
 import * as api from '../api';
 import { splitPrice } from '../data/externalShare';
@@ -133,7 +134,11 @@ export const AdminListingsPanel: React.FC<AdminListingsPanelProps> = ({ data, ca
               <p className="flex flex-wrap gap-x-4 gap-y-1 text-stone-800">
                 <strong>{owner.firstName} {owner.lastName}</strong>
                 <span className="flex items-center gap-1"><Phone className="w-3.5 h-3.5" /> {owner.phone}</span>
-                <span className="flex items-center gap-1 break-all"><Mail className="w-3.5 h-3.5 shrink-0" /> {owner.email}</span>
+                {owner.discord ? (
+                  <DiscordContact account={owner.discord} />
+                ) : (
+                  <span className="flex items-center gap-1 break-all"><Mail className="w-3.5 h-3.5 shrink-0" /> {owner.email}</span>
+                )}
               </p>
               <p>
                 <strong className="text-petrol-950">{euros(car.pricePerDay)} par jour</strong> : {euros(share.taxes)} de taxes, {euros(share.owner)} au propriétaire, {euros(share.bw)} à B & W
