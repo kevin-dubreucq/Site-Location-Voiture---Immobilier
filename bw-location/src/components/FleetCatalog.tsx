@@ -374,7 +374,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
 
                     {/* Prix + actions */}
                     <div className="mt-auto pt-4 border-t border-white/10 flex items-end justify-between gap-3">
-                      <div>
+                      <div className="min-w-0">
                         {car.available ? (
                           <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-emerald-300 mb-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -386,11 +386,11 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
                             Indisponible pour le moment
                           </span>
                         )}
-                        <div className="flex max-sm:flex-wrap items-baseline gap-x-2">
+                        <div className="flex flex-wrap items-baseline gap-x-2">
                           <span className="font-mono text-2xl text-white whitespace-nowrap">{car.pricePerDay} €</span>
                           <span className="text-[11px] text-white/40 whitespace-nowrap">/ jour</span>
                           {car.originalPrice && (
-                            <span className="font-mono text-[12px] text-white/35 line-through">{car.originalPrice} €</span>
+                            <span className="font-mono text-[12px] text-white/35 line-through whitespace-nowrap">{car.originalPrice} €</span>
                           )}
                         </div>
                       </div>
