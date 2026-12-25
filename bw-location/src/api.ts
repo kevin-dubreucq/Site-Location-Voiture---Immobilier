@@ -1,6 +1,6 @@
 // Petit client HTTP pour l'API B & W (server/index.mjs).
 // Toutes les écritures passent par ici : le serveur reste la source de vérité.
-import type { Accounting, AdminProperty, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ExternalListing, ListingInput, Property, PropertyInput, PublicReviews, ReviewInput, VehicleBlock } from './types';
+import type { Accounting, AdminProperty, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ExternalListing, JournalRow, ListingInput, Property, PropertyInput, PublicReviews, ReviewInput, VehicleBlock } from './types';
 
 export class ApiError extends Error {
   status: number;
@@ -130,7 +130,7 @@ interface Signed {
 
 export const adminPayInstallments = (items: { bookingId: string; number: number }[], signed: Signed) =>
   accountingWrite('POST', 'payments', { items, ...signed });
-export const adminAddEntry = (entry: { kind: string; amount: number; label: string; bookingId?: string } & Signed) =>
+export const adminAddEntry = (entry: { kind: string; amount: number; label: string; sector?: JournalRow['sector']; bookingId?: string } & Signed) =>
   accountingWrite('POST', 'entries', entry);
 export const adminReceiveDeposit = (bookingId: string, signed: Signed) =>
   accountingWrite('POST', 'deposits', { bookingId, ...signed });
