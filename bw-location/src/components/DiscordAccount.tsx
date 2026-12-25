@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ClientAccount } from '../types';
+import type { ClientAccount } from '../api';
 import { DiscordIcon } from './ui/DiscordIcon';
 
 export const DiscordAvatar: React.FC<{ user: ClientAccount; className?: string }> = ({ user, className = 'w-7 h-7' }) =>

@@ -72,14 +72,6 @@ export interface Car {
 // Clés : voir data/rentalOptions.ts (les anciennes réservations peuvent avoir d'autres clés)
 export type BookingOptions = Record<string, boolean>;
 
-// Client connecté avec Discord
-export interface ClientAccount {
-  id: string;
-  username: string;
-  name: string;
-  avatar: string | null;
-}
-
 export interface DriverInfo {
   civility: 'M.' | 'Mme';
   firstName: string;
