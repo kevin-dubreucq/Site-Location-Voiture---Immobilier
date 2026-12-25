@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 import { DEFAULT_CARS } from './seedData.mjs';
 import { createStore } from './storage.mjs';
 import { createAccounts, newSessionSecret, normalizeLogin } from './accounts.mjs';
-import { createDiscordLogin } from './discordLogin.mjs';
+import { createDiscordLogin, discordIdentity } from './discordLogin.mjs';
 import { createSheetSync } from './sheetSync.mjs';
 import {
   IS_PROD,
@@ -40,6 +40,7 @@ import {
   MAX_PENDING_LISTINGS,
   validateListing,
   newListingIds,
+  ownerKey,
   buildListing,
   publishedCars,
   splitPrice,
@@ -341,7 +342,7 @@ function computeTotalPrice(car, days, options, rateType = 'jour') {
 }
 
 function buildBookingFromRequest(body, db, discordUser) {
-  const v = validateBookingRequest(body);
+  const v = validateBookingRequest(body, discordUser);
   if (v.error) return { error: v.error };
   const { carId, pickupDate, returnDate, pickupTime, returnTime, rateType, pickupAgency, returnAgency, driver } = v.data;
 
@@ -381,7 +382,7 @@ function buildBookingFromRequest(body, db, discordUser) {
       createdAt: new Date().toISOString(),
       status: 'en_attente',
       // Compte Discord vérifié : rattache le dossier au client connecté
-      ...(discordUser ? { discord: { id: discordUser.id, username: discordUser.username } } : {}),
+      ...(discordUser ? { discord: discordIdentity(discordUser) } : {}),
     },
   };
 }
@@ -395,13 +396,16 @@ function adminBooking(booking, db) {
   };
 }
 
-// A client can only see / cancel a booking if they know both its reference and the driver's email
-function findClientBooking(db, id, email) {
+// Un client accède à un dossier avec sa référence ET l'email du conducteur, ou avec le compte Discord qui l'a créé
+const BOOKING_NOT_FOUND = 'Réservation introuvable pour cette référence et cet email. Si elle a été faite avec Discord, connectez-vous.';
+function findClientBooking(db, id, email, discordUser) {
   const ref = cleanStr(id, 40).toLowerCase();
   const mail = cleanStr(email, 120).toLowerCase();
-  if (!ref || !mail || !BOOKING_ID_RE.test(ref)) return -1;
+  if (!BOOKING_ID_RE.test(ref) || (!mail && !discordUser)) return -1;
   return db.bookings.findIndex(
-    (b) => b.id.toLowerCase() === ref && String(b.driver?.email || '').toLowerCase() === mail
+    (b) =>
+      b.id.toLowerCase() === ref &&
+      ((mail && String(b.driver?.email || '').toLowerCase() === mail) || (discordUser && b.discord?.id === discordUser.id))
   );
 }
 
@@ -773,9 +777,15 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 503, { error: 'Trop de demandes en attente. Réessayez dans quelques jours.' });
       }
       const { id, carId } = newListingIds(db.externalListings);
-      const { data, error } = validateListing(body, { carId, categories: db.categories, collections: db.collections });
+      const client = discordLogin.user(parseCookies(req));
+      const { data, error } = validateListing(body, {
+        carId,
+        categories: db.categories,
+        collections: db.collections,
+        discord: client && discordIdentity(client),
+      });
       if (error) return sendJson(res, 400, { error });
-      if (db.externalListings.some((l) => l.status === 'en_attente' && l.owner.email === data.owner.email)) {
+      if (db.externalListings.some((l) => l.status === 'en_attente' && ownerKey(l.owner) === ownerKey(data.owner))) {
         return sendJson(res, 409, { error: 'Vous avez déjà une demande en attente. Nous vous répondons avant que vous puissiez en envoyer une autre.' });
       }
       const listing = buildListing(id, data);
@@ -793,10 +803,10 @@ const server = http.createServer(async (req, res) => {
         return tooMany(res, rl.retryAfterSec, 'Trop de recherches. Réessayez dans quelques minutes.');
       }
       const body = await readJsonBody(req);
-      const idx = findClientBooking(dbCache, body.id, body.email);
+      const idx = findClientBooking(dbCache, body.id, body.email, discordLogin.user(parseCookies(req)));
       if (idx === -1) {
         logSecurity('booking_lookup_failed', { ip: clientIp, severity: 'info' });
-        return sendJson(res, 404, { error: 'Réservation introuvable pour cette référence et cet email.' });
+        return sendJson(res, 404, { error: BOOKING_NOT_FOUND });
       }
       return sendJson(res, 200, { booking: withReview(dbCache.bookings[idx], dbCache.reviews) });
     }
@@ -816,10 +826,10 @@ const server = http.createServer(async (req, res) => {
       }
       const body = await readJsonBody(req);
       const db = loadDb();
-      const idx = findClientBooking(db, id, body.email);
+      const idx = findClientBooking(db, id, body.email, discordLogin.user(parseCookies(req)));
       if (idx === -1) {
         logSecurity('booking_cancel_failed', { ip: clientIp, severity: 'info' });
-        return sendJson(res, 404, { error: 'Réservation introuvable pour cette référence et cet email.' });
+        return sendJson(res, 404, { error: BOOKING_NOT_FOUND });
       }
       if (!['en_attente', 'confirmée'].includes(db.bookings[idx].status)) {
         return sendJson(res, 409, { error: 'Cette réservation ne peut plus être annulée en ligne.' });
@@ -850,10 +860,10 @@ const server = http.createServer(async (req, res) => {
       }
       const body = await readJsonBody(req, 8 * 1024);
       const db = loadDb();
-      const idx = findClientBooking(db, id, body.email);
+      const idx = findClientBooking(db, id, body.email, discordLogin.user(parseCookies(req)));
       if (idx === -1) {
         logSecurity('booking_review_failed', { ip: clientIp, severity: 'info' });
-        return sendJson(res, 404, { error: 'Réservation introuvable pour cette référence et cet email.' });
+        return sendJson(res, 404, { error: BOOKING_NOT_FOUND });
       }
       const booking = db.bookings[idx];
       if (booking.status !== 'terminée') {
@@ -1232,7 +1242,7 @@ const server = http.createServer(async (req, res) => {
           // La catégorie et la collection déjà enregistrées restent acceptées même si la feuille ne les utilise plus
           const categories = [...db.categories, listing.car.category];
           const collections = [...db.collections, listing.car.collection];
-          const { data, error } = validateListing(body, { carId: listing.car.id, categories, collections });
+          const { data, error } = validateListing(body, { carId: listing.car.id, categories, collections, discord: listing.owner.discord });
           if (error) return sendJson(res, 400, { error });
           data.car.available = listing.car.available;
           Object.assign(listing, data);

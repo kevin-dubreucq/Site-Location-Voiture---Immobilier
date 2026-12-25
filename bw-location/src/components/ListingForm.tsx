@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ExternalListing, FuelType, ListingInput } from '../types';
+import { DiscordContact } from './DiscordAccount';
+import { DiscordIdentity, ExternalListing, FuelType, ListingInput } from '../types';
 import { GTA_BRAND_NAMES } from '../data/gtaBrands';
 import { DEPOSIT_AMOUNT } from '../data/deposit';
 import { PhotoField } from './PhotoField';
@@ -11,6 +12,8 @@ interface ListingFormProps {
   collections: string[];
   /** Demande à modifier (admin). Absente : nouvelle proposition d'un particulier. */
   listing?: ExternalListing;
+  /** Compte Discord connecté ou enregistré : remplace l'email */
+  discord?: DiscordIdentity | null;
   onSubmit: (input: ListingInput) => Promise<void>;
   onCancel?: () => void;
 }
@@ -39,7 +42,7 @@ const euros = (n: number) => `${n.toLocaleString('fr-FR')} €`;
 const optionalNumber = (v: string) => (v.trim() === '' ? null : Number(v));
 
 /** Formulaire d'un véhicule de particulier, utilisé pour la proposition publique et la modification admin. */
-export const ListingForm: React.FC<ListingFormProps> = ({ categories, collections, listing, onSubmit, onCancel }) => {
+export const ListingForm: React.FC<ListingFormProps> = ({ categories, collections, listing, discord = listing?.owner.discord, onSubmit, onCancel }) => {
   const car = listing?.car;
   const [f, setF] = useState({
     firstName: listing?.owner.firstName ?? '',
@@ -157,7 +160,16 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
           {text('lastName', 'Nom', { required: true, maxLength: 60, autoComplete: 'off' })}
           {text('firstName', 'Prénom', { required: true, maxLength: 60, autoComplete: 'off' })}
           {text('phone', 'Téléphone en jeu', { required: true, maxLength: 30, type: 'tel', placeholder: '907-0000', autoComplete: 'off' })}
-          {text('email', 'Email ou pseudo@discord', { required: true, maxLength: 120, autoComplete: 'off' })}
+          {discord ? (
+            <div className={labelCls}>
+              Compte Discord
+              <div className="mt-1.5 min-h-11 flex items-center">
+                <DiscordContact account={discord} />
+              </div>
+            </div>
+          ) : (
+            text('email', 'Email', { required: true, type: 'email', maxLength: 120, autoComplete: 'off' })
+          )}
         </div>
       </fieldset>
 

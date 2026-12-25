@@ -56,6 +56,9 @@ function toUser(profile) {
   return { id, username, name: cleanStr(profile.global_name, 60) || username, avatar };
 }
 
+// Ce que gardent un dossier ou une demande : l'identifiant ne change jamais, le pseudo peut changer
+export const discordIdentity = ({ id, username, name }) => ({ id, username, name });
+
 export function createDiscordLogin({ secret }) {
   const config = readConfig();
 

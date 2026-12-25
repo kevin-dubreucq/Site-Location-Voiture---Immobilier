@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import * as api from '../api';
+import type * as api from '../api';
+import type { ListingInput } from '../types';
+import { DiscordAccount } from './DiscordAccount';
 import { SHARE_PARTS } from '../data/externalShare';
 import { ListingForm } from './ListingForm';
 
@@ -8,12 +10,15 @@ interface ListVehiclePageProps {
   categories: string[];
   collections: string[];
   onBrowseCatalog: () => void;
+  discord: api.ClientSession | null;
+  onDiscordLogin: () => void;
+  onSubmit: (input: ListingInput) => Promise<string>;
 }
 
 const BAR = { taxes: 'bg-white/15 text-white', owner: 'bg-ember-500 text-ink-950', bw: 'bg-bone text-ink-950' };
 
 /** Page « Louer mon véhicule » : partage des revenus, puis formulaire de proposition. */
-export const ListVehiclePage: React.FC<ListVehiclePageProps> = ({ categories, collections, onBrowseCatalog }) => {
+export const ListVehiclePage: React.FC<ListVehiclePageProps> = ({ categories, collections, onBrowseCatalog, discord, onDiscordLogin, onSubmit }) => {
   const [sentId, setSentId] = useState<string | null>(null);
 
   if (sentId) {
@@ -74,11 +79,21 @@ export const ListVehiclePage: React.FC<ListVehiclePageProps> = ({ categories, co
         </div>
 
         <div className="lg:col-span-7">
+          {discord?.discordEnabled && (
+            <div className="mb-4">
+              <DiscordAccount
+                user={discord.user}
+                invite="Connectez-vous avec Discord avant de remplir le formulaire : pas d’email à donner."
+                onLogin={onDiscordLogin}
+              />
+            </div>
+          )}
           <ListingForm
+            discord={discord?.user}
             categories={categories}
             collections={collections}
             onSubmit={async (input) => {
-              const id = await api.submitListing(input);
+              const id = await onSubmit(input);
               setSentId(id);
               window.scrollTo({ top: 0 });
             }}

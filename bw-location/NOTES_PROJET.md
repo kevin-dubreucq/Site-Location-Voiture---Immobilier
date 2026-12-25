@@ -159,6 +159,7 @@
 - `server/discordLogin.mjs` : OAuth2 code + PKCE + `state`, droit `identify` seul, jeton Discord non conservé. Désactivé sans `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` (le bouton disparaît). `DISCORD_REDIRECT_URI` facultatif (défaut : `RENDER_EXTERNAL_URL` + `/api/auth/discord/callback`).
 - Session : cookie `__Host-bw_client_session` signé (30 jours, HttpOnly, SameSite=Strict), secret dans la clé de stockage `client-auth`. Sans état côté serveur : la déconnexion efface le cookie, changer `client-auth` ferme toutes les sessions client.
 - Routes : `GET /api/auth/discord`, `GET /api/auth/discord/callback`, `GET /api/public/me` (`discordEnabled`, `user`, `bookings`), `POST /api/public/logout`.
-- Réservation faite en étant connecté : `booking.discord` = `{id, username}`, affiché dans le dossier admin (« compte vérifié »). Les dossiers faits avant la connexion ne sont pas rattachés. Un dossier rattaché n'est pas gardé dans `localStorage`.
-- Annulation et avis passent toujours par référence + email. L'email est prérempli avec `pseudo@discord`.
+- Réservation faite en étant connecté : `booking.discord` = `{id, username, name}`, affiché dans le dossier admin (« compte vérifié »). Les dossiers faits avant la connexion ne sont pas rattachés. Un dossier rattaché n'est pas gardé dans `localStorage`.
+- **Pas d'email pour un client connecté** (réservation et véhicule proposé) : `driver.email` / `owner.email` est vide, et `discord` = `{id, username, name}` vient de la session, jamais du formulaire. Accès au dossier (annulation, avis) : compte Discord qui l'a créé, ou référence + email.
+- Une personne = son identifiant Discord, sinon son email (`ownerKey`, `clientKey` : une demande en attente par personne, regroupement en comptabilité). Le tableur reçoit « pseudo (identifiant) » dans la colonne « Email / Discord ».
 - Front : `src/utils/discordLogin.ts` (départ, retour au même endroit), `DiscordAccount.tsx` (bandeau), boutons dans `Navbar`.

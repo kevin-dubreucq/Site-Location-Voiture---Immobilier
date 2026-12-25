@@ -132,7 +132,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
     civility: 'M.',
     firstName: '',
     lastName: '',
-    email: discord?.user ? `${discord.user.username}@discord` : '',
+    email: '',
     phone: '',
     birthDate: '1992-05-15',
     licenseNumber: '',
@@ -171,7 +171,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
     const newErrors: Record<string, string> = {};
     if (!driver.firstName.trim()) newErrors.firstName = 'Le prénom est requis';
     if (!driver.lastName.trim()) newErrors.lastName = 'Le nom est requis';
-    if (!driver.email.trim() || !driver.email.includes('@')) newErrors.email = 'Un email valide est requis pour recevoir le bon';
+    if (!discord?.user && (!driver.email.trim() || !driver.email.includes('@'))) newErrors.email = 'Indiquez un email valide, ou connectez-vous avec Discord à l’étape 1';
     if (!driver.phone.trim() || driver.phone.length < 8) newErrors.phone = 'Numéro de téléphone requis';
     if (!driver.licenseNumber.trim()) newErrors.licenseNumber = 'Numéro de permis requis';
     setErrors(newErrors);
@@ -289,7 +289,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
               {discord?.discordEnabled && (
                 <DiscordAccount
                   user={discord.user}
-                  invite="Connectez-vous pour rattacher la réservation à votre compte Discord (facultatif)."
+                  invite="Connectez-vous avec Discord : pas d’email à donner, et vous retrouvez la réservation sur tous vos appareils."
                   onLogin={onDiscordLogin}
                 />
               )}
@@ -503,6 +503,10 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                 Ces informations sont nécessaires pour éditer votre Bon de réservation officiel et bloquer le véhicule à votre nom.
               </p>
 
+              {discord?.user && (
+                <DiscordAccount user={discord.user} invite="" onLogin={onDiscordLogin} />
+              )}
+
               <div className="flex items-center gap-4">
                 <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
                   <input
@@ -555,17 +559,19 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[11px] font-semibold text-stone-700 block mb-1">Email ou Tag Discord *</label>
-                  <input
-                    type="text"
-                    value={driver.email}
-                    onChange={(e) => setDriver({ ...driver, email: e.target.value })}
-                    placeholder="Ex: pseudo_discord ou email"
-                    className={`w-full p-2.5 rounded-xl border text-xs sm:text-sm ${errors.email ? 'border-rose-500' : 'border-sand-300'}`}
-                  />
-                  {errors.email && <span className="text-[10px] text-rose-500">{errors.email}</span>}
-                </div>
+                {!discord?.user && (
+                  <div>
+                    <label className="text-[11px] font-semibold text-stone-700 block mb-1">Email *</label>
+                    <input
+                      type="text"
+                      value={driver.email}
+                      onChange={(e) => setDriver({ ...driver, email: e.target.value })}
+                      placeholder="Ex: franklin@los-santos.com"
+                      className={`w-full p-2.5 rounded-xl border text-xs sm:text-sm ${errors.email ? 'border-rose-500' : 'border-sand-300'}`}
+                    />
+                    {errors.email && <span className="text-[10px] text-rose-500">{errors.email}</span>}
+                  </div>
+                )}
 
                 <div>
                   <label className="text-[11px] font-semibold text-stone-700 block mb-1">Numéro de Téléphone / Radio en jeu *</label>

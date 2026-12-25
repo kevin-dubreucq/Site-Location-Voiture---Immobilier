@@ -222,7 +222,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       const matchName = `${b.driver.firstName} ${b.driver.lastName}`.toLowerCase().includes(q);
       const matchPhone = b.driver.phone?.toLowerCase().includes(q) || false;
       const matchCar = b.car.name.toLowerCase().includes(q);
-      const matchDiscord = b.discord?.username.toLowerCase().includes(q) || false;
+      const matchDiscord = b.discord ? `${b.discord.username} ${b.discord.name ?? ''} ${b.discord.id}`.toLowerCase().includes(q) : false;
       return matchId || matchName || matchPhone || matchCar || matchDiscord;
     }
     return true;
@@ -891,6 +891,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <Phone className="w-3 h-3" />
                               <span>{booking.driver.phone || 'Non renseigné'}</span>
                             </div>
+                            {booking.discord && (
+                              <div className="text-[11px] text-stone-600">Discord : @{booking.discord.username}</div>
+                            )}
                             <div className="text-[10px] text-stone-400">
                               ID/Permis : {booking.driver.licenseNumber}
                             </div>

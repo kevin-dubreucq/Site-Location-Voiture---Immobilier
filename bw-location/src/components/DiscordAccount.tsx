@@ -1,5 +1,6 @@
 import React from 'react';
 import type { ClientAccount } from '../api';
+import type { DiscordIdentity } from '../types';
 import { DiscordIcon } from './ui/DiscordIcon';
 
 export const DiscordAvatar: React.FC<{ user: ClientAccount; className?: string }> = ({ user, className = 'w-7 h-7' }) =>
@@ -10,6 +11,19 @@ export const DiscordAvatar: React.FC<{ user: ClientAccount; className?: string }
       <DiscordIcon className="w-1/2 h-1/2" />
     </span>
   );
+
+// Compte vérifié, tel que l'admin le voit : pseudo et identifiant (pour retrouver la personne même si elle change de pseudo)
+export const DiscordContact: React.FC<{ account: DiscordIdentity }> = ({ account }) => (
+  <span className="flex items-start gap-1.5 min-w-0">
+    <DiscordIcon className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#5865F2]" />
+    <span className="min-w-0 break-words">
+      <span className="font-medium text-stone-800">
+        {account.name && account.name !== account.username ? `${account.name} (@${account.username})` : `@${account.username}`}
+      </span>
+      <span className="block font-mono text-[11px] text-stone-500 select-all">{account.id}</span>
+    </span>
+  </span>
+);
 
 interface DiscordAccountProps {
   user: ClientAccount | null;

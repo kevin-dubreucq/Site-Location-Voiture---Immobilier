@@ -1,4 +1,4 @@
-import { DiscordIcon } from './ui/DiscordIcon';
+import { DiscordContact } from './DiscordAccount';
 import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
 import React from 'react';
@@ -232,15 +232,12 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               </div>
 
               <div>
-                <span className="text-stone-400 block text-[11px]">Email / Discord</span>
-                <span className="text-stone-800 font-medium flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5 text-stone-400" />
-                  {booking.driver.email}
-                </span>
-                {booking.discord && (
-                  <span className="mt-1 text-stone-800 font-medium flex items-center gap-1.5" title={`Identifiant Discord : ${booking.discord.id}`}>
-                    <DiscordIcon className="w-3.5 h-3.5 text-[#5865F2]" />
-                    {booking.discord.username} (compte vérifié)
+                <span className="text-stone-400 block text-[11px]">{booking.discord ? 'Compte Discord vérifié' : 'Email'}</span>
+                {booking.discord && <DiscordContact account={booking.discord} />}
+                {booking.driver.email && (
+                  <span className="text-stone-800 font-medium flex items-center gap-1.5">
+                    <Mail className="w-3.5 h-3.5 text-stone-400" />
+                    {booking.driver.email}
                   </span>
                 )}
               </div>
@@ -320,7 +317,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               <h3 className="font-bold text-sm">Véhicule d’un particulier</h3>
               {booking.externalOwner ? (
                 <p>
-                  {booking.externalOwner.firstName} {booking.externalOwner.lastName} · {booking.externalOwner.phone} · {booking.externalOwner.email} · plaque {booking.externalOwner.plate} ({booking.externalOwner.listingId})
+                  {booking.externalOwner.firstName} {booking.externalOwner.lastName} · {booking.externalOwner.phone} · {booking.externalOwner.discord ? `Discord @${booking.externalOwner.discord.username}` : booking.externalOwner.email} · plaque {booking.externalOwner.plate} ({booking.externalOwner.listingId})
                 </p>
               ) : (
                 <p>La fiche du propriétaire a été supprimée.</p>
