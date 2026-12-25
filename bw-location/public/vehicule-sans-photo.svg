@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="750" viewBox="0 0 1200 750">
+  <defs>
+    <radialGradient id="radial-gradient-1" cx="600" cy="430" r="690" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3a414c"/>
+      <stop offset="1" stop-color="#14161a"/>
+    </radialGradient>
+  </defs>
+  <title>voiture-grise-simple</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect id="Fond" x="0" y="0" width="1200" height="750" fill="url(#radial-gradient-1)"/>
+    <ellipse id="Ombre" cx="600" cy="520" rx="300" ry="16" fill="#0b0c0f" opacity="0.5"/>
+    <path id="Toit" d="M400 332 C410 222 452 156 560 156 L640 156 C742 156 786 228 806 332 Z" fill="#a9b0ba"/>
+    <path id="Vitre_arriere" data-name="Vitre arriere" d="M440 316 C450 236 484 194 556 194 L584 194 L584 316 Z" fill="#56626f"/>
+    <path id="Vitre_avant" data-name="Vitre avant" d="M616 194 L638 194 C708 194 744 244 760 316 L616 316 Z" fill="#56626f"/>
+    <path id="Carrosserie" d="M392 306 L812 306 C882 310 926 348 926 404 L926 432 C926 460 908 476 882 476 L318 476 C292 476 274 460 274 432 L274 392 C274 336 318 306 392 306 Z" fill="#c6cbd2"/>
+    <path id="Bas_de_caisse" data-name="Bas de caisse" d="M274 422 L926 422 L926 432 C926 460 908 476 882 476 L318 476 C292 476 274 460 274 432 Z" fill="#a9b0ba"/>
+    <path id="Poignee" d="M629 348 L665 348 C668.866 348 672 351.134 672 355 L672 355 C672 358.866 668.866 362 665 362 L629 362 C625.134 362 622 358.866 622 355 L622 355 C622 351.134 625.134 348 629 348 Z" fill="#8b929d"/>
+    <circle id="Phare" cx="888" cy="384" r="22" fill="#ffeeb0"/>
+    <path id="Feu_arriere" data-name="Feu arriere" d="M286 364 L288 364 C294.627 364 300 369.373 300 376 L300 394 C300 400.627 294.627 406 288 406 L286 406 C279.373 406 274 400.627 274 394 L274 376 C274 369.373 279.373 364 286 364 Z" fill="#d9626a"/>
+    <circle id="Pneu_arriere" data-name="Pneu arriere" cx="412" cy="468" r="68" fill="#23272e"/>
+    <circle id="Jante_arriere" data-name="Jante arriere" cx="412" cy="468" r="32" fill="#d5d9de"/>
+    <circle id="Pneu_avant" data-name="Pneu avant" cx="778" cy="468" r="68" fill="#23272e"/>
+    <circle id="Jante_avant" data-name="Jante avant" cx="778" cy="468" r="32" fill="#d5d9de"/>
+  </g>
+</svg>

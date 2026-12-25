@@ -9,6 +9,7 @@ interface PhotoFieldProps {
 /** Photo d'un véhicule (admin) : un lien https, affiché en aperçu. */
 export const PhotoField: React.FC<PhotoFieldProps> = ({ value, onChange }) => {
   const uploaded = value.startsWith('/photos/');
+  const link = value.startsWith('https:') || !value.startsWith('/') ? value : '';
 
   return (
     <div className="space-y-3">
@@ -17,7 +18,7 @@ export const PhotoField: React.FC<PhotoFieldProps> = ({ value, onChange }) => {
         Lien de la photo
         <input
           type="url"
-          value={uploaded ? '' : value}
+          value={link}
           onChange={(e) => onChange(e.target.value)}
           pattern="https://.*"
           maxLength={1000}
