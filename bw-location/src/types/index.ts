@@ -117,6 +117,14 @@ export interface BusyPeriod {
   to: string;
 }
 
+// Véhicule bloqué quelques jours par l'admin (réparation, prêt…)
+export interface VehicleBlock extends BusyPeriod {
+  id: string;
+  carId: string;
+  carName: string;
+  reason: string;
+}
+
 export interface BookingOverlap extends BusyPeriod {
   id: string;
   status: Booking['status'];

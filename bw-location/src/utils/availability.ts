@@ -30,4 +30,11 @@ export const daysUntilFree = (busy: BusyPeriod[], wanted: BusyPeriod) => {
 export const isDayTaken = (busy: BusyPeriod[], date: string) =>
   busy.some((p) => wallMs(p.from) - TURNAROUND_MS < wallMs(`${date}T08:00`) && wallMs(p.to) + TURNAROUND_MS > wallMs(`${date}T20:00`));
 
+const parisClock = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' });
+/** Heure de Paris : AAAA-MM-JJTHH:MM */
+export const parisNow = () => parisClock.format(new Date()).replace(' ', 'T');
+
+/** Nombre de jours (avec décimales) entre un jour à 00:00 et une heure « murale ». */
+export const daysFrom = (date: string, wall: string) => (wallMs(wall) - wallMs(`${date}T00:00`)) / DAY_MS;
+
 export const formatWall = (wall: string) => `${wall.slice(8, 10)}/${wall.slice(5, 7)} à ${wall.slice(11, 16)}`;
