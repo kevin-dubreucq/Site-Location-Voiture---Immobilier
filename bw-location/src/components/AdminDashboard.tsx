@@ -1,4 +1,5 @@
 import { Logo } from './ui/Logo';
+import { AdminAccounts } from './AdminAccounts';
 import { useBackToClose } from '../utils/useBackToClose';
 import { locationLabel } from '../data/agencies';
 import { bookingDurationLabel } from '../utils/pricing';
@@ -297,13 +298,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <Logo className="shrink-0 max-sm:h-10!" />
             <div>
               <div className="flex items-center gap-2">
-                <span className="max-[359px]:hidden font-serif font-bold text-lg whitespace-nowrap text-sand-50"><span className="hidden sm:inline">B & W </span>Backoffice</span>
+                <span className="max-[439px]:hidden font-serif font-bold text-lg whitespace-nowrap text-sand-50"><span className="hidden sm:inline">B & W </span>Backoffice</span>
                 <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                   Mode Administrateur
                 </span>
               </div>
               <p className="hidden sm:block text-[11px] text-sand-400">
-                Gestionnaire Flotte & Formulaires Réservations (admin@bw.com)
+                Gestionnaire Flotte & Formulaires Réservations
               </p>
             </div>
           </div>
@@ -317,6 +318,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <ArrowLeft className="w-3.5 h-3.5" />
               <span><span className="hidden sm:inline">Voir le </span><span className="max-sm:capitalize">site</span><span className="hidden sm:inline"> public</span></span>
             </button>
+
+            <AdminAccounts />
 
             <button
               onClick={onLogout}
