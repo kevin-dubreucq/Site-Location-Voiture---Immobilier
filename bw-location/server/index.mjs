@@ -6,6 +6,7 @@ import net from 'net';
 import { fileURLToPath } from 'url';
 import { DEFAULT_CARS } from './seedData.mjs';
 import { createStore } from './storage.mjs';
+import { createAccounts, newSessionSecret, normalizeLogin } from './accounts.mjs';
 import { createSheetSync } from './sheetSync.mjs';
 import {
   IS_PROD,
@@ -97,7 +98,6 @@ const DEFAULT_COLLECTIONS = [
 ];
 
 const store = await createStore({ dataDir: DATA_DIR });
-let adminCache = null;
 let dbCache = null;
 let writeQueue = Promise.resolve();
 
@@ -108,6 +108,8 @@ function persist(key, value) {
   writeQueue = run.catch(() => {});
   return run;
 }
+
+const accounts = createAccounts({ get: (key) => store.get(key), set: persist });
 
 async function buildAdminFromEnv() {
   const initialPassword = process.env.ADMIN_PASSWORD || 'admin2026';
@@ -121,32 +123,21 @@ async function buildAdminFromEnv() {
     salt,
     passwordHash: hash,
     kdf,
-    sessionSecret: crypto.randomBytes(32).toString('hex'),
+    sessionSecret: newSessionSecret(),
   };
 }
 
 async function initAdmin() {
-  let admin = await store.get('admin');
+  const admin = await accounts.load();
   const reset = process.env.ADMIN_RESET === '1';
   if (!admin || reset) {
     if (IS_PROD && !process.env.ADMIN_PASSWORD) {
       throw new Error('ADMIN_PASSWORD doit être défini en production (pas de mot de passe admin par défaut en ligne).');
     }
-    admin = await buildAdminFromEnv();
-    await store.set('admin', admin);
+    await accounts.setOwner(await buildAdminFromEnv());
     console.log(reset ? '🔑 Compte admin réinitialisé depuis ADMIN_EMAIL / ADMIN_PASSWORD.' : '🔑 Compte admin créé.');
     if (reset) logSecurity('admin_reset_from_env', { ip: 'server', severity: 'warn' });
   }
-  adminCache = admin;
-}
-
-function loadAdmin() {
-  return structuredClone(adminCache);
-}
-
-function saveAdmin(admin) {
-  adminCache = admin;
-  return persist('admin', admin);
 }
 
 function buildInitialDb() {
@@ -216,7 +207,7 @@ function saveDb(db) {
 }
 
 // --- Sessions admin : jeton signé HMAC-SHA256 dans un cookie HttpOnly + SameSite=Strict ---
-// La déconnexion change le secret de session : tous les jetons émis avant deviennent invalides.
+// La déconnexion change le secret de session du compte : ses jetons émis avant deviennent invalides.
 function createSessionToken(email, secret, ttlMs) {
   const payload = JSON.stringify({
     email,
@@ -228,33 +219,35 @@ function createSessionToken(email, secret, ttlMs) {
   return `${payloadB64}.${hmac(secret, payloadB64)}`;
 }
 
-function verifySessionToken(token, secret) {
+// Le jeton désigne le compte ; sa signature est vérifiée avec le secret de ce compte.
+function verifySessionToken(token) {
   if (!token || typeof token !== 'string' || token.length > 1000) return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [payloadB64, sig] = parts;
-  if (!safeEqual(sig, hmac(secret, payloadB64))) return null;
   try {
     const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    const account = accounts.find(String(parsed.email || ''));
+    if (!account || !safeEqual(sig, hmac(account.sessionSecret, payloadB64))) return null;
     if (!parsed.exp || Date.now() > parsed.exp || !parsed.nonce) return null;
-    return parsed;
+    return { ...parsed, account };
   } catch {
     return null;
   }
 }
 
 // Jeton CSRF lié à la session (cookie lisible par le site, renvoyé dans l'en-tête X-CSRF-Token)
-function csrfFor(session, secret) {
-  return hmac(secret, `csrf:${session.nonce}`);
+function csrfFor(session) {
+  return hmac(session.account.sessionSecret, `csrf:${session.nonce}`);
 }
 
-function sessionCookies(admin, ttlMs, persistent) {
-  const token = createSessionToken(admin.email, admin.sessionSecret, ttlMs);
-  const session = verifySessionToken(token, admin.sessionSecret);
+function sessionCookies(account, ttlMs, persistent) {
+  const token = createSessionToken(account.email, account.sessionSecret, ttlMs);
+  const session = verifySessionToken(token);
   const maxAge = persistent ? `; Max-Age=${Math.floor(ttlMs / 1000)}` : '';
   return [
     `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/${maxAge}${COOKIE_SECURE}`,
-    `${CSRF_COOKIE}=${csrfFor(session, admin.sessionSecret)}; SameSite=Strict; Path=/${maxAge}${COOKIE_SECURE}`,
+    `${CSRF_COOKIE}=${csrfFor(session)}; SameSite=Strict; Path=/${maxAge}${COOKIE_SECURE}`,
   ];
 }
 
@@ -282,17 +275,14 @@ function parseCookies(req) {
 }
 
 function getAdminSession(req) {
-  const admin = adminCache;
-  const session = verifySessionToken(parseCookies(req)[SESSION_COOKIE], admin.sessionSecret);
-  if (!session || session.email !== admin.email) return null;
-  return session;
+  return verifySessionToken(parseCookies(req)[SESSION_COOKIE]);
 }
 
 function hasValidCsrf(req, session) {
   const header = req.headers['x-csrf-token'];
   const cookie = parseCookies(req)[CSRF_COOKIE];
   if (!header || !cookie || !safeEqual(header, cookie)) return false;
-  return safeEqual(header, csrfFor(session, adminCache.sessionSecret));
+  return safeEqual(header, csrfFor(session));
 }
 
 // --- Booking helpers (server is the source of truth for IDs, prices & status) ---
@@ -411,24 +401,23 @@ const lookupLimiter = new RateLimiter(30, 15 * 60 * 1000);
 const createListingLimiter = new RateLimiter(5, 60 * 60 * 1000); // véhicules proposés par des particuliers
 const adminWriteLimiter = new RateLimiter(120, 5 * 60 * 1000);
 const passwordChangeLimiter = new RateLimiter(5, 60 * 60 * 1000);
+const accountCreateLimiter = new RateLimiter(10, 60 * 60 * 1000);
 
 // IP depuis lesquelles l'admin s'est connecté avec succès (30 jours, gardées avec le compte
 // admin pour survivre aux redémarrages). Elles échappent à la limite globale du compte,
 // mais gardent la limite par IP.
 const TRUSTED_IP_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 function isTrustedAdminIp(ip) {
-  const list = adminCache.trustedIps || {};
-  const exp = Object.hasOwn(list, ip) ? list[ip] : 0;
-  return Boolean(exp && Date.now() < exp);
+  return accounts.all().some(({ trustedIps = {} }) => Object.hasOwn(trustedIps, ip) && Date.now() < trustedIps[ip]);
 }
-function rememberTrustedAdminIp(admin, ip) {
-  if (ip === 'unknown' || ip === '__proto__') return;
+function withTrustedIp(trustedIps, ip) {
+  if (ip === 'unknown' || ip === '__proto__') return trustedIps || {};
   const now = Date.now();
-  const kept = Object.entries(admin.trustedIps || {})
+  const kept = Object.entries(trustedIps || {})
     .filter(([k, exp]) => exp > now && k !== ip)
     .sort((x, y) => y[1] - x[1])
     .slice(0, 19);
-  admin.trustedIps = Object.fromEntries([[ip, now + TRUSTED_IP_TTL_MS], ...kept]);
+  return Object.fromEntries([[ip, now + TRUSTED_IP_TTL_MS], ...kept]);
 }
 
 // --- HTTP Helpers ---
@@ -821,35 +810,40 @@ const server = http.createServer(async (req, res) => {
       }
 
       const body = await readJsonBody(req, 4 * 1024);
-      const email = cleanStr(body.email, 120).toLowerCase();
+      const email = normalizeLogin(body.email);
       const password = String(body.password || '').slice(0, 200);
       const rememberMe = body.rememberMe === true;
 
-      const admin = loadAdmin();
-      // Le mot de passe est toujours vérifié (même si l'email est faux) pour un temps de réponse constant
-      const passwordMatch = await verifyPassword(password, admin);
-      const emailMatch = safeEqual(email, admin.email);
+      const account = accounts.find(email);
+      // Le mot de passe est toujours vérifié (même si l'identifiant est faux) pour un temps de réponse constant
+      const target = account || accounts.owner();
+      const checkedHash = target.passwordHash;
+      const passwordMatch = await verifyPassword(password, target);
+      const rehash = account && passwordMatch && needsRehash(account) ? await hashPassword(password) : null;
 
-      if (!emailMatch || !passwordMatch) {
+      // Refusé aussi si le mot de passe a changé ou si le compte a été supprimé pendant la vérification
+      const accepted =
+        account &&
+        passwordMatch &&
+        account.passwordHash === checkedHash &&
+        (await accounts.update(account, {
+          ...(rehash && { salt: rehash.salt, passwordHash: rehash.hash, kdf: rehash.kdf }), // ancien hachage mis à niveau
+          trustedIps: withTrustedIp(account.trustedIps, clientIp),
+          lastLoginAt: new Date().toISOString(),
+        }));
+      if (!accepted) {
         logSecurity('login_failed', { ip: clientIp, email: email.slice(0, 60), severity: 'warn' });
         return sendJson(res, 401, { error: 'Identifiant ou mot de passe incorrect.' });
       }
 
       loginIpLimiter.reset(clientIp);
-      // Mise à niveau transparente d'un ancien hachage
-      if (needsRehash(admin)) {
-        const { salt, hash, kdf } = await hashPassword(password);
-        Object.assign(admin, { salt, passwordHash: hash, kdf });
-      }
-      rememberTrustedAdminIp(admin, clientIp);
-      await saveAdmin(admin);
-      logSecurity('login_success', { ip: clientIp, severity: 'info' });
+      logSecurity('login_success', { ip: clientIp, account: account.email, severity: 'info' });
       const ttl = rememberMe ? REMEMBER_TTL_MS : SESSION_TTL_MS;
       return sendJson(
         res,
         200,
-        { authenticated: true, email: admin.email },
-        { 'Set-Cookie': sessionCookies(admin, ttl, rememberMe) }
+        { authenticated: true, email: account.email },
+        { 'Set-Cookie': sessionCookies(account, ttl, rememberMe) }
       );
     }
 
@@ -872,11 +866,9 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (method === 'POST' && pathname === '/api/admin/logout') {
-        // Nouveau secret : toutes les sessions admin ouvertes sont fermées
-        const admin = loadAdmin();
-        admin.sessionSecret = crypto.randomBytes(32).toString('hex');
-        await saveAdmin(admin);
-        logSecurity('logout', { ip: clientIp, severity: 'info' });
+        // Nouveau secret : toutes les sessions ouvertes avec ce compte sont fermées
+        await accounts.update(session.account, { sessionSecret: newSessionSecret() });
+        logSecurity('logout', { ip: clientIp, account: session.email, severity: 'info' });
         return sendJson(res, 200, { authenticated: false }, { 'Set-Cookie': CLEAR_COOKIES });
       }
 
@@ -892,18 +884,55 @@ const server = http.createServer(async (req, res) => {
         const newPassword = String(body.newPassword || '');
         const weak = checkPasswordStrength(newPassword);
         if (weak) return sendJson(res, 400, { error: weak });
-        const admin = loadAdmin();
-        if (!(await verifyPassword(currentPassword, admin))) {
+        const { account } = session;
+        if (!(await verifyPassword(currentPassword, account))) {
           logSecurity('password_change_failed', { ip: clientIp, severity: 'high' });
           return sendJson(res, 403, { error: 'Mot de passe actuel incorrect.' });
         }
         const { salt, hash, kdf } = await hashPassword(newPassword);
-        Object.assign(admin, { salt, passwordHash: hash, kdf, sessionSecret: crypto.randomBytes(32).toString('hex'), trustedIps: {} });
-        // Après un changement de mot de passe, seule l'IP actuelle reste de confiance
-        rememberTrustedAdminIp(admin, clientIp);
-        await saveAdmin(admin);
-        logSecurity('password_changed', { ip: clientIp, severity: 'warn' });
-        return sendJson(res, 200, { success: true }, { 'Set-Cookie': sessionCookies(admin, SESSION_TTL_MS, false) });
+        await accounts.update(account, {
+          salt,
+          passwordHash: hash,
+          kdf,
+          sessionSecret: newSessionSecret(),
+          trustedIps: withTrustedIp({}, clientIp), // seule l'IP actuelle reste de confiance
+        });
+        logSecurity('password_changed', { ip: clientIp, account: account.email, severity: 'warn' });
+        return sendJson(res, 200, { success: true }, { 'Set-Cookie': sessionCookies(account, SESSION_TTL_MS, false) });
+      }
+
+      // Comptes admin : la liste complète et les modifications sont réservées au compte principal
+      if (pathname === '/api/admin/accounts' || pathname.startsWith('/api/admin/accounts/')) {
+        const owner = accounts.isOwner(session.account);
+        const reply = (status) =>
+          sendJson(res, status, { email: session.email, owner, accounts: owner ? accounts.list() : [] });
+        if (method === 'GET' && pathname === '/api/admin/accounts') return reply(200);
+        if (!owner) {
+          logSecurity('accounts_forbidden', { ip: clientIp, account: session.email, severity: 'warn' });
+          return sendJson(res, 403, { error: 'Seul le compte principal peut gérer les comptes.' });
+        }
+
+        if (method === 'POST' && pathname === '/api/admin/accounts') {
+          const rl = accountCreateLimiter.hit(clientIp);
+          if (!rl.allowed) return tooMany(res, rl.retryAfterSec, 'Trop de tentatives. Réessayez plus tard.');
+          const body = await readJsonBody(req, 4 * 1024);
+          // Une session volée ne suffit pas pour se créer un accès durable
+          if (!(await verifyPassword(String(body.currentPassword || '').slice(0, 200), session.account))) {
+            logSecurity('account_create_denied', { ip: clientIp, severity: 'high' });
+            return sendJson(res, 403, { error: 'Votre mot de passe actuel est incorrect.' });
+          }
+          const { account, error } = await accounts.add(body);
+          if (error) return sendJson(res, 400, { error });
+          logSecurity('account_created', { ip: clientIp, account: account.email, severity: 'warn' });
+          return reply(201);
+        }
+
+        if (method === 'DELETE') {
+          const removed = await accounts.remove(pathname.slice('/api/admin/accounts/'.length));
+          if (!removed) return sendJson(res, 404, { error: 'Compte introuvable.' });
+          logSecurity('account_deleted', { ip: clientIp, account: removed.email, severity: 'warn' });
+          return reply(200);
+        }
       }
 
       // Synchro Google Sheets : état + relecture immédiate
