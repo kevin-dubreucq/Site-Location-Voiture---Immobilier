@@ -395,7 +395,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           onClick={() => onToggleCompare(car.id)}
                           title={isCompared ? 'Retirer du comparateur' : 'Ajouter au comparateur'}
