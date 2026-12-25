@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { CARS } from './data/cars';
-import { Car, CarCategory, Booking, BookingRequest, BusyPeriod, Property, PublicReviews, ReviewInput, DEFAULT_CATEGORIES, DEFAULT_COLLECTIONS } from './types';
+import { Car, CarCategory, Booking, BookingRequest, BusyPeriod, ListingInput, Property, PublicReviews, ReviewInput, DEFAULT_CATEGORIES, DEFAULT_COLLECTIONS } from './types';
 import * as api from './api';
 import { findConflict } from './utils/availability';
 import { LOGIN_MESSAGES, readDiscordReturn, startDiscordLogin, type TripDates } from './utils/discordLogin';
@@ -135,6 +135,16 @@ export const App: React.FC = () => {
     } catch (e) {
       console.error('Failed to load client session', e);
       return [];
+    }
+  };
+
+  // Envoi refusé : la session Discord a peut-être expiré. On la relit, et le champ email réapparaît s'il le faut.
+  const withFreshSession = async <T,>(sending: Promise<T>): Promise<T> => {
+    try {
+      return await sending;
+    } catch (e) {
+      await loadDiscord();
+      throw e;
     }
   };
 
@@ -335,7 +345,7 @@ export const App: React.FC = () => {
   // Client booking: the server generates the ID, price and status
   const handleConfirmBooking = async (request: BookingRequest) => {
     // Refusée ou acceptée, les dates prises ont pu changer
-    const booking = await api.createBooking(request).finally(loadAvailability);
+    const booking = await withFreshSession(api.createBooking(request)).finally(loadAvailability);
     // Un dossier rattaché au compte Discord n'est pas gardé sur l'appareil : il disparaît à la déconnexion
     if (!booking.discord) rememberMyBooking(booking);
     setBookings((prev) => upsertBooking(prev, booking));
@@ -343,6 +353,8 @@ export const App: React.FC = () => {
     setConfirmedBooking(booking);
     setToastMessage(`Réservation ${booking.id} enregistrée ! Nous vous appellerons pour fixer le lieu de retrait.`);
   };
+
+  const handleSubmitListing = (input: ListingInput) => withFreshSession(api.submitListing(input));
 
   const handleLookupBooking = async (id: string, email: string) => {
     const booking = await api.lookupBooking(id, email);
@@ -649,7 +661,7 @@ export const App: React.FC = () => {
 
         {effectiveView === 'immobilier' && <PropertiesPage properties={properties} />}
 
-        {effectiveView === 'proposer' && <ListVehiclePage categories={categories} collections={collections} onBrowseCatalog={openCatalog} />}
+        {effectiveView === 'proposer' && <ListVehiclePage categories={categories} collections={collections} onBrowseCatalog={openCatalog} discord={discord} onDiscordLogin={() => startDiscordLogin()} onSubmit={handleSubmitListing} />}
       </main>
 
       {/* Footer */}

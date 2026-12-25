@@ -18,7 +18,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     category: 'Réservation & Annulation',
     question: 'Que se passe-t-il si je dois annuler ou modifier mon trajet ?',
-    answer: 'L’annulation est gratuite jusqu’à 2 heures avant le départ, depuis « Mes réservations », avec votre référence et votre email. Pour changer les dates ou les options, appelez-nous : la modification est gratuite aussi.'
+    answer: 'L’annulation est gratuite jusqu’à 2 heures avant le départ, depuis « Mes réservations », avec votre compte Discord ou avec votre référence et votre email. Pour changer les dates ou les options, appelez-nous : la modification est gratuite aussi.'
   },
   {
     category: 'Prise en charge',
