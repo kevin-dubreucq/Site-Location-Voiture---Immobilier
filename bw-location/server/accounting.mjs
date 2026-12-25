@@ -58,11 +58,14 @@ export function bookingInstallments(booking) {
 }
 
 // Écritures saisies à la main. sign : effet sur le CA ; les dépenses sont comptées à part.
+// sector : activité imposée par le type ; sinon l'employé choisit (véhicules par défaut).
 const ENTRY_KINDS = {
   remise: { sign: -1 },
   remboursement: { sign: -1 },
   amende: { sign: 1 },
   degats: { sign: 1 },
+  loyer: { sign: 1, sector: 'immobilier' },
+  vente: { sign: 1, sector: 'immobilier' },
   salaire: { expense: true },
   reparation: { expense: true },
   achat: { expense: true },
@@ -112,7 +115,7 @@ function buildJournal(ledger) {
   const rows = [];
   for (const p of ledger.payments) {
     rows.push({
-      id: p.id, type: 'paiement', date: p.date, amount: p.amount, taxes: p.taxes, owner: p.owner, bw: p.bw,
+      id: p.id, type: 'paiement', sector: 'vehicules', date: p.date, amount: p.amount, taxes: p.taxes, owner: p.owner, bw: p.bw,
       bookingId: p.bookingId, client: p.client, carId: p.carId, carName: p.carName, by: p.by,
       label: p.count > 1 ? `Semaine ${p.number} sur ${p.count}` : 'Location',
     });
@@ -121,26 +124,28 @@ function buildJournal(ledger) {
     const kind = ENTRY_KINDS[e.kind];
     const amount = kind.expense ? -e.amount : kind.sign * e.amount;
     rows.push({
-      id: e.id, type: e.kind, expense: Boolean(kind.expense), date: e.date, amount, taxes: 0, owner: 0, bw: amount,
+      id: e.id, type: e.kind, sector: e.sector || 'vehicules', expense: Boolean(kind.expense), date: e.date, amount, taxes: 0, owner: 0, bw: amount,
       bookingId: e.bookingId || '', client: e.client || '', carId: e.carId || '', carName: e.carName || '', by: e.by, label: e.label,
     });
   }
   for (const d of ledger.deposits) {
     if (!d.returnedOn || !d.retained) continue;
     rows.push({
-      id: d.id, type: 'caution_retenue', date: d.returnedOn, amount: d.retained, taxes: 0, owner: 0, bw: d.retained,
+      id: d.id, type: 'caution_retenue', sector: 'vehicules', date: d.returnedOn, amount: d.retained, taxes: 0, owner: 0, bw: d.retained,
       bookingId: d.bookingId, client: d.client, carId: d.carId, carName: d.carName, by: d.returnedBy, label: d.reason,
     });
   }
   return rows.map((r) => ({ ...r, week: mondayOf(r.date) })).sort((a, b) => b.date.localeCompare(a.date));
 }
 
-const emptyTotals = () => ({ ca: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, profit: 0 });
+// ca = caVehicles + caProperty
+const emptyTotals = () => ({ ca: 0, caVehicles: 0, caProperty: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, profit: 0 });
 function addToTotals(t, row) {
   if (row.expense) t.expenses -= row.amount;
   else {
     t.ca += row.amount;
-    t[row.type === 'paiement' ? 'payments' : 'adjustments'] += row.amount;
+    t[row.sector === 'immobilier' ? 'caProperty' : 'caVehicles'] += row.amount;
+    t[['paiement', 'loyer', 'vente'].includes(row.type) ? 'payments' : 'adjustments'] += row.amount;
   }
   t.taxes += row.taxes;
   t.owner += row.owner;
@@ -303,8 +308,11 @@ export function applyAccounting(db, method, path, body, now = new Date()) {
     if (isClosed(date)) return fail(CLOSED, 409);
     const booking = body.bookingId ? db.bookings.find((b) => b.id === body.bookingId) : null;
     if (body.bookingId && !booking) return fail('Dossier introuvable.', 404);
+    // Une écriture liée à un dossier de location concerne toujours un véhicule
+    const sector = ENTRY_KINDS[body.kind].sector || (body.sector === 'immobilier' && !booking ? 'immobilier' : 'vehicules');
+    if (booking && sector === 'immobilier') return fail('Un dossier de location de véhicule ne va pas avec l’immobilier.');
     ledger.entries.push({
-      id: newId(), kind: body.kind, amount, label, date, by, at: now.toISOString(),
+      id: newId(), kind: body.kind, sector, amount, label, date, by, at: now.toISOString(),
       ...(booking && { bookingId: booking.id, ...clientOf(booking), ...carOf(booking) }),
     });
     return {};
