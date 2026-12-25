@@ -72,6 +72,14 @@ export interface Car {
 // Clés : voir data/rentalOptions.ts (les anciennes réservations peuvent avoir d'autres clés)
 export type BookingOptions = Record<string, boolean>;
 
+// Client connecté avec Discord
+export interface ClientAccount {
+  id: string;
+  username: string;
+  name: string;
+  avatar: string | null;
+}
+
 export interface DriverInfo {
   civility: 'M.' | 'Mme';
   firstName: string;
@@ -104,6 +112,7 @@ export interface Booking {
   amountPaidOnline: 0; // Toujours 0$ en ligne
   createdAt: string;
   status: 'en_attente' | 'confirmée' | 'clés_remises' | 'terminée' | 'annulée';
+  discord?: { id: string; username: string }; // compte Discord vérifié du client, s'il était connecté
   review?: BookingReview | null; // avis laissé par le client après la location
   // Véhicule de particulier : partage calculé par le serveur, propriétaire visible par l'admin seulement
   split?: { base: number; taxes: number; owner: number; bw: number };

@@ -1,6 +1,6 @@
 // Petit client HTTP pour l'API B & W (server/index.mjs).
 // Toutes les écritures passent par ici : le serveur reste la source de vérité.
-import type { Accounting, AdminProperty, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ExternalListing, ListingInput, Property, PropertyInput, PublicReviews, ReviewInput } from './types';
+import type { Accounting, AdminProperty, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ClientAccount, ExternalListing, ListingInput, Property, PropertyInput, PublicReviews, ReviewInput } from './types';
 
 export class ApiError extends Error {
   status: number;
@@ -44,6 +44,14 @@ export const createBooking = (payload: BookingRequest) =>
 
 export const getAvailability = () =>
   request<{ busy: Record<string, BusyPeriod[]> }>('GET', '/api/public/availability').then((d) => d.busy);
+
+export interface ClientSession {
+  discordEnabled: boolean;
+  user: ClientAccount | null;
+  bookings: Booking[];
+}
+export const getClientSession = () => request<ClientSession>('GET', '/api/public/me');
+export const clientLogout = () => request<{ success: boolean }>('POST', '/api/public/logout', {});
 
 export const lookupBooking = (id: string, email: string) =>
   request<{ booking: Booking }>('POST', '/api/public/bookings/lookup', { id, email }).then((d) => d.booking);
