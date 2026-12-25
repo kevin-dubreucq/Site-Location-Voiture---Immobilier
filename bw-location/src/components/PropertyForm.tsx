@@ -1,8 +1,7 @@
-import React, { useRef, useState } from 'react';
-import { ArrowLeft, Trash2, Upload } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowLeft, Trash2 } from 'lucide-react';
 import { AdminProperty, PropertyInput } from '../types';
 import { DEAL_LABELS, MAX_PROPERTY_PHOTOS, PROPERTY_TYPES } from '../data/properties';
-import { uploadPhoto } from '../data/photo';
 import { PropertyImage } from './ui/PropertyImage';
 
 interface PropertyFormProps {
@@ -36,10 +35,8 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ property, onSubmit, 
     privateNote: property?.privateNote ?? '',
   });
   const [link, setLink] = useState('');
-  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
 
   type Field = keyof typeof f;
   const set = <K extends Field>(key: K, value: (typeof f)[K]) => setF((prev) => ({ ...prev, [key]: value }));
@@ -50,21 +47,6 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ property, onSubmit, 
   });
   const addPhoto = (url: string) => setF((prev) => ({ ...prev, photos: [...prev.photos, url] }));
   const full = f.photos.length >= MAX_PROPERTY_PHOTOS;
-
-  const pick = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = ''; // permet de reprendre le même fichier après une erreur
-    if (!file) return;
-    setUploading(true);
-    setError(null);
-    try {
-      addPhoto(await uploadPhoto(file));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Envoi de la photo impossible.');
-    } finally {
-      setUploading(false);
-    }
-  };
 
   const addLink = () => {
     const url = link.trim();
@@ -166,15 +148,11 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ property, onSubmit, 
         )}
         {!full && (
           <div className="flex flex-col sm:flex-row gap-3">
-            <input ref={fileInput} type="file" accept="image/*" onChange={pick} className="hidden" aria-label="Fichier de la photo" />
-            <button type="button" disabled={uploading} onClick={() => fileInput.current?.click()} className="h-11 px-4 inline-flex items-center justify-center gap-2 rounded-lg border border-sand-300 text-sm font-semibold text-petrol-950 hover:bg-sand-50 disabled:opacity-60 shrink-0 cursor-pointer">
-              <Upload className="w-4 h-4" /> {uploading ? 'Envoi de la photo…' : 'Photo de mon appareil'}
-            </button>
             <input
               type="url"
               value={link}
               onChange={(e) => setLink(e.target.value)}
-              placeholder="Ou un lien https://…"
+              placeholder="Lien de la photo, https://…"
               aria-label="Lien d'une photo"
               maxLength={1000}
               className={`${inputCls} mt-0! flex-1`}
@@ -193,7 +171,7 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ property, onSubmit, 
       </div>
 
       {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
-      <button type="submit" disabled={saving || uploading} className="h-11 px-5 rounded-lg bg-ember-500 hover:bg-ember-400 disabled:opacity-60 text-ink-950 text-sm font-bold cursor-pointer">
+      <button type="submit" disabled={saving} className="h-11 px-5 rounded-lg bg-ember-500 hover:bg-ember-400 disabled:opacity-60 text-ink-950 text-sm font-bold cursor-pointer">
         {saving ? 'Enregistrement…' : 'Enregistrer'}
       </button>
     </form>
