@@ -1,12 +1,14 @@
 // Petit client HTTP pour l'API B & W (server/index.mjs).
 // Toutes les écritures passent par ici : le serveur reste la source de vérité.
-import type { Accounting, AdminProperty, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ExternalListing, ListingInput, Property, PropertyInput, PublicReviews, ReviewInput } from './types';
+import type { Accounting, AdminProperty, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ExternalListing, ListingInput, Property, PropertyInput, PublicReviews, ReviewInput, VehicleBlock } from './types';
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  canForce: boolean; // l'admin peut confirmer malgré l'avertissement
+  constructor(message: string, status: number, canForce = false) {
     super(message);
     this.status = status;
+    this.canForce = canForce;
   }
 }
 
@@ -33,7 +35,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new ApiError(data.error || `Erreur serveur (${res.status}).`, res.status);
+    throw new ApiError(data.error || `Erreur serveur (${res.status}).`, res.status, data.canForce === true);
   }
   return data as T;
 }
@@ -167,6 +169,14 @@ export const adminUpdateBookingStatus = (id: string, status: Booking['status'], 
   request<{ booking: Booking }>('PATCH', `/api/admin/bookings/${encodeURIComponent(id)}`, { status, force }).then(
     (d) => d.booking
   );
+
+export const adminListBlocks = () => request<{ blocks: VehicleBlock[] }>('GET', '/api/admin/blocks').then((d) => d.blocks);
+
+export const adminAddBlock = (input: { carId: string; firstDay: string; lastDay: string; reason: string; force?: boolean }) =>
+  request<{ blocks: VehicleBlock[] }>('POST', '/api/admin/blocks', input).then((d) => d.blocks);
+
+export const adminRemoveBlock = (id: string) =>
+  request<{ blocks: VehicleBlock[] }>('DELETE', `/api/admin/blocks/${encodeURIComponent(id)}`).then((d) => d.blocks);
 
 export const adminDeleteBooking = (id: string) =>
   request<{ success: true }>('DELETE', `/api/admin/bookings/${encodeURIComponent(id)}`);

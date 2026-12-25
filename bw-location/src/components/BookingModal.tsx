@@ -423,7 +423,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
               {conflict && (
                 <div role="alert" className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-2.5">
                   <p>
-                    <strong>Déjà réservé</strong> du {formatWall(conflict.from)} au {formatWall(conflict.to)}.
+                    <strong>Pas disponible</strong> du {formatWall(conflict.from)} au {formatWall(conflict.to)}.
                   </p>
                   {freeShift !== null && (
                     <button

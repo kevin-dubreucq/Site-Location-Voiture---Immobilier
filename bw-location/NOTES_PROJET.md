@@ -43,6 +43,7 @@
 
 ## 2a ter. Dates prises, alertes et bon (23/12/2026)
 - **Doubles réservations :** `server/availability.mjs` (règle de chevauchement copiée dans `src/utils/availability.ts`, garder les deux identiques). Marge de 1 h entre deux locations. Une demande `en_attente` bloque les dates 24 h, `confirmée` et `clés_remises` toujours ; un véhicule pas encore rendu reste pris après la date prévue. Heures = heure de Paris.
+- **Planning admin :** `src/components/AdminPlanningPanel.tsx` (départs et retours du jour, 14 jours, une barre par location). Blocages d'un véhicule dans `db.blocks` (`GET/POST /api/admin/blocks`, `DELETE /api/admin/blocks/:id`) : jours entiers, refusés aux clients comme une location, motif jamais public. Bloquer sur un dossier existant ou confirmer un dossier sur un blocage demande une confirmation (`force`).
 - `GET /api/public/availability` : périodes prises par véhicule, sans nom ni référence. `POST /api/public/bookings` répond 409 si les dates sont prises, et limite à 6 réservations / h / IP. Départ refusé s'il est passé ou à plus d'un an.
 - Admin : confirmer un dossier qui en chevauche un autre renvoie 409 avec la liste ; `force: true` passe outre. `booking.overlaps` alimente l'encadré rouge.
 - Annulation client d'un dossier `confirmée` refusée à moins de 2 h du départ.

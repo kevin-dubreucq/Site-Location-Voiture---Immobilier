@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { Accounting, Car, Booking, Property, PublicReviews } from '../types';
 import { euros } from '../utils/accounting';
 import { AdminReviewsPanel } from './AdminReviewsPanel';
+import { AdminPlanningPanel } from './AdminPlanningPanel';
 import { AdminAlertsBar } from './AdminAlertsBar';
 import { CarPhotoModal } from './CarPhotoModal';
 import { AdminListingsPanel } from './AdminListingsPanel';
@@ -29,6 +30,7 @@ import {
   Search, 
   TrendingUp, 
   Calendar, 
+  CalendarDays,
   MapPin, 
   Phone, 
   Printer, 
@@ -117,7 +119,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onPropertiesChanged
 }) => {
   const [photoCar, setPhotoCar] = useState<Car | null>(null);
-  const [activeTab, setActiveTab] = useState<'fleet' | 'bookings' | 'categories' | 'reviews' | 'listings' | 'properties' | 'accounting'>(initialBookingId ? 'bookings' : 'fleet');
+  const [activeTab, setActiveTab] = useState<'fleet' | 'bookings' | 'planning' | 'categories' | 'reviews' | 'listings' | 'properties' | 'accounting'>(initialBookingId ? 'bookings' : 'fleet');
 
   // Véhicules proposés par des particuliers (chargés dès l'ouverture pour afficher le nombre à valider)
   const [listings, setListings] = useState<api.AdminListings | null>(null);
@@ -126,6 +128,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(loadListings, []);
+  const planningCars = [...cars, ...(listings?.listings.filter((l) => l.status === 'validée').map((l) => l.car) ?? [])];
   const pendingListings = listings?.listings.filter((l) => l.status === 'en_attente').length ?? 0;
 
   // Comptabilité, rechargée à chaque changement de dossier
@@ -435,6 +438,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
 
             <button
+              onClick={() => setActiveTab('planning')}
+              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
+                activeTab === 'planning'
+                  ? 'bg-petrol-900 text-white shadow-xs'
+                  : 'bg-white text-stone-600 border border-sand-200 hover:bg-sand-50'
+              }`}
+            >
+              <CalendarDays className="w-4 h-4" />
+              <span>Planning</span>
+            </button>
+
+            <button
               onClick={() => setActiveTab('accounting')}
               className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
                 activeTab === 'accounting'
@@ -532,7 +547,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <span>Ajouter un véhicule</span>
               </button>
             </div>
-          ) : activeTab === 'reviews' || activeTab === 'listings' || activeTab === 'properties' || activeTab === 'accounting' ? null : (
+          ) : activeTab === 'planning' || activeTab === 'reviews' || activeTab === 'listings' || activeTab === 'properties' || activeTab === 'accounting' ? null : (
             <div className="text-xs text-stone-500 font-medium bg-sand-200/80 px-3 py-1.5 rounded-lg">
               {filteredBookings.length} formulaire{filteredBookings.length > 1 ? 's' : ''} affiché{filteredBookings.length > 1 ? 's' : ''}
             </div>
@@ -963,6 +978,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             </div>
           </div>
+        )}
+
+        {activeTab === 'planning' && (
+          <AdminPlanningPanel
+            cars={planningCars}
+            bookings={bookings}
+            onOpenBooking={(b) => setSelectedBookingId(b.id)}
+            onError={onAdminError}
+          />
         )}
 
         {activeTab === 'listings' && (
