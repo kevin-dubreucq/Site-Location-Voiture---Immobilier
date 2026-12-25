@@ -238,8 +238,8 @@ export function cleanStr(value, max = 120) {
   return String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 }
 
-// Pas de plafond sur les prix : seulement la limite des nombres entiers exacts
-export const MAX_AMOUNT = Number.MAX_SAFE_INTEGER;
+// Bien au-dessus de tout prix réel : évite seulement qu'un montant absurde fausse la comptabilité
+export const MAX_AMOUNT = 100_000_000;
 
 function num(value, min, max, { integer = false } = {}) {
   const n = Number(value);

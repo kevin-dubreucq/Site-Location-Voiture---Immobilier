@@ -231,6 +231,11 @@ const newId = () => crypto.randomBytes(8).toString('hex');
 
 // Écritures de l'admin : modifie db.accounting, ou renvoie { error, status } sans rien changer.
 // path = morceaux de l'adresse après /api/admin/accounting/
+// Un dossier qui a une écriture ne doit pas disparaître : on ne saurait plus à qui elle correspond
+export function hasLedgerEntry(ledger, bookingId) {
+  return [ledger.payments, ledger.entries, ledger.deposits].some((list) => list.some((x) => x.bookingId === bookingId));
+}
+
 export function applyAccounting(db, method, path, body, now = new Date()) {
   const ledger = db.accounting;
   const today = dayOf(now);
@@ -372,13 +377,16 @@ export function applyAccounting(db, method, path, body, now = new Date()) {
     if (!group || ids.length === 0 || !ids.every((x) => group.paymentIds.includes(x))) {
       return fail('Ce versement a changé. Rechargez la page.', 409);
     }
+    if (isClosed(date)) return fail(CLOSED, 409);
     const amount = ledger.payments.filter((p) => ids.includes(p.id)).reduce((sum, p) => sum + p[group.kind], 0);
     ledger.payouts.push({ id: newId(), kind: group.kind, name: group.name, amount, paymentIds: ids, date, by });
     return {};
   }
 
   if (resource === 'payouts' && method === 'DELETE') {
-    if (!ledger.payouts.some((p) => p.id === id)) return fail('Versement introuvable.', 404);
+    const payout = ledger.payouts.find((p) => p.id === id);
+    if (!payout) return fail('Versement introuvable.', 404);
+    if (isClosed(payout.date)) return fail(CLOSED, 409);
     ledger.payouts = ledger.payouts.filter((p) => p.id !== id);
     return {};
   }
