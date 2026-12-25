@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { CARS } from './data/cars';
 import { Car, CarCategory, Booking, BookingRequest, BusyPeriod, Property, PublicReviews, ReviewInput, DEFAULT_CATEGORIES, DEFAULT_COLLECTIONS } from './types';
 import * as api from './api';
-import { findConflict } from './utils/availability';
+import { findConflict, formatWall } from './utils/availability';
 import { LOGIN_MESSAGES, readDiscordReturn, startDiscordLogin, type TripDates } from './utils/discordLogin';
 
 // Réservations créées / retrouvées sur cet appareil : la référence ET l'email
@@ -385,6 +385,20 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleExtendBooking = async (bookingId: string, returnDate: string, returnTime: string): Promise<boolean> => {
+    try {
+      const updated = await api.adminExtendBooking(bookingId, returnDate, returnTime);
+      setBookings((prev) => upsertBooking(prev, updated));
+      setToastMessage(`Dossier ${bookingId} : retour prévu le ${formatWall(`${returnDate}T${returnTime}`)}.`);
+      loadAdminBookings();
+      loadAvailability();
+      return true;
+    } catch (e) {
+      handleAdminError(e);
+      return false;
+    }
+  };
+
   const handleAdminCancelBooking = (bookingId: string) => handleUpdateBookingStatus(bookingId, 'annulée');
 
   const handleDeleteBooking = async (bookingId: string) => {
@@ -755,6 +769,7 @@ export const App: React.FC = () => {
           onViewBookingVoucher={(booking) => setConfirmedBooking(booking)}
           onCancelBooking={handleAdminCancelBooking}
           onUpdateBookingStatus={handleUpdateBookingStatus}
+          onExtendBooking={handleExtendBooking}
           onDeleteBooking={handleDeleteBooking}
           onAddCategory={handleAddCategory}
           onRenameCategory={handleRenameCategory}

@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { Accounting, Car, Booking, Property, PublicReviews } from '../types';
 import { euros } from '../utils/accounting';
 import { AdminReviewsPanel } from './AdminReviewsPanel';
+import { lateLabel } from '../utils/availability';
 import { AdminPlanningPanel } from './AdminPlanningPanel';
 import { AdminAlertsBar } from './AdminAlertsBar';
 import { CarPhotoModal } from './CarPhotoModal';
@@ -69,6 +70,7 @@ interface AdminDashboardProps {
   onViewBookingVoucher: (booking: Booking) => void;
   onCancelBooking: (bookingId: string) => void;
   onUpdateBookingStatus: (bookingId: string, newStatus: Booking['status']) => void;
+  onExtendBooking: (bookingId: string, returnDate: string, returnTime: string) => Promise<boolean>;
   onDeleteBooking: (bookingId: string) => void;
   onAddCategory: (name: string) => void;
   onRenameCategory: (oldName: string, newName: string) => void;
@@ -102,6 +104,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onViewBookingVoucher,
   onCancelBooking,
   onUpdateBookingStatus,
+  onExtendBooking,
   onDeleteBooking,
   onAddCategory,
   onRenameCategory,
@@ -934,6 +937,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                           <td className="m-full p-3.5">
                             {getStatusBadge(booking.status)}
+                            {lateLabel(booking) && <span className="block mt-1 text-[10px] font-bold text-rose-700">En retard de {lateLabel(booking)}</span>}
                             {Boolean(booking.overlaps?.length) && (
                               <span className="block mt-1 text-[10px] font-bold text-rose-700">Dates en double avec {booking.overlaps?.map((o) => o.id).join(', ')}</span>
                             )}
@@ -1278,6 +1282,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           booking={selectedBookingForModal}
           onClose={() => setSelectedBookingId(null)}
           onUpdateStatus={onUpdateBookingStatus}
+          onExtend={onExtendBooking}
           onDeleteBooking={(id) => {
             onDeleteBooking(id);
             setSelectedBookingId(null);

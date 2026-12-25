@@ -269,6 +269,9 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
                       <div className="text-stone-600 text-[11px] mt-0.5">
                         {selectedBooking.returnDate} à {selectedBooking.returnTime}
                       </div>
+                      {selectedBooking.originalReturn && (
+                        <div className="text-emerald-700 text-[11px] font-semibold mt-0.5">Location prolongée sans supplément</div>
+                      )}
                     </div>
                   </div>
 

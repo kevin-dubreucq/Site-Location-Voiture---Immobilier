@@ -94,6 +94,7 @@ export interface Booking {
   pickupTime: string;
   returnDate: string;
   returnTime: string;
+  originalReturn?: string; // retour prévu au départ (AAAA-MM-JJTHH:MM), si la location a été prolongée
   days: number;
   rateType?: RateType;
   periods?: number;
