@@ -20,6 +20,10 @@ function sheetStatus(l) {
   return l.car.available ? 'En ligne' : 'Indisponible';
 }
 
+// Le nom, la marque… viennent d'un formulaire public : un texte qui commence comme une formule
+// (=IMAGE(…) enverrait les coordonnées ailleurs) est précédé d'une apostrophe. Un téléphone en +33 passe tel quel.
+const asText = (value) => (/^[=+-]/.test(value) && !/^\+?[\d .()-]+$/.test(value) ? `'${value}` : value);
+
 // Une demande jamais validée n'est pas recensée
 export function sheetRows(listings) {
   return listings
@@ -30,14 +34,14 @@ export function sheetRows(listings) {
       return {
         'Référence': l.id,
         'Statut': sheetStatus(l),
-        'Nom du véhicule': car.name,
-        'Marque': car.brand,
+        'Nom du véhicule': asText(car.name),
+        'Marque': asText(car.brand),
         'Catégorie': car.category,
         'Collection': car.collection,
-        'Plaque': l.plate,
-        'Propriétaire': `${owner.firstName} ${owner.lastName}`,
-        'Téléphone': owner.phone,
-        'Email / Discord': owner.email,
+        'Plaque': asText(l.plate),
+        'Propriétaire': asText(`${owner.firstName} ${owner.lastName}`),
+        'Téléphone': asText(owner.phone),
+        'Email / Discord': asText(owner.email),
         'Tarif / Jour': car.pricePerDay,
         'Taxes 20 %': share.taxes,
         'Part propriétaire 40 %': share.owner,
@@ -55,14 +59,14 @@ export function sheetRows(listings) {
     });
 }
 
-async function send(url, rows) {
+async function send(url, token, rows) {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   let res = await fetch(url, {
     method: 'POST',
     redirect: 'manual',
     signal,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rows }),
+    body: JSON.stringify(token ? { token, rows } : { rows }),
   });
   // Apps Script répond par une redirection vers la page qui contient le résultat
   if (res.status >= 300 && res.status < 400) {
@@ -80,6 +84,7 @@ async function send(url, rows) {
 export function createExternalSheet({ getListings }) {
   const raw = process.env.EXTERNAL_SHEET_SCRIPT_URL || '';
   const url = normalizeScriptUrl(raw);
+  const token = String(process.env.EXTERNAL_SHEET_TOKEN || '').trim(); // même valeur que la propriété JETON du script
   const status = {
     enabled: Boolean(url),
     lastSuccessAt: null,
@@ -101,7 +106,7 @@ export function createExternalSheet({ getListings }) {
     do {
       again = false;
       try {
-        await send(url, sheetRows(getListings()));
+        await send(url, token, sheetRows(getListings()));
         status.lastSuccessAt = new Date().toISOString();
         status.lastError = null;
       } catch (err) {

@@ -44,9 +44,11 @@ import {
   splitPrice,
   withOwner,
 } from './externalListings.mjs';
-import { createPhotoStore, withPhoto, MAX_PHOTO_BYTES } from './photos.mjs';
+import { busyConflict, busyPeriods, overlappingBookings, parisNow, wallMs } from './availability.mjs';
+import { createPhotoStore, withPhoto } from './photos.mjs';
+import { createDiscord, bookingAlert, cancelAlert, listingAlert, testAlert } from './discord.mjs';
 import { createExternalSheet } from './externalSheet.mjs';
-import { applyAccounting, buildAccounting, emptyLedger, setBookingStatus } from './accounting.mjs';
+import { applyAccounting, buildAccounting, emptyLedger, hasLedgerEntry, setBookingStatus } from './accounting.mjs';
 
 // Vérifie les variables d'environnement avant tout (bloque le démarrage en production si invalide)
 validateEnv();
@@ -193,7 +195,7 @@ async function initDb() {
   dbCache = db;
 }
 
-const photoStore = createPhotoStore({ get: (key) => store.get(key), set: persist });
+const photoStore = createPhotoStore({ get: (key) => store.get(key) });
 const photoCars = (db) => db.cars.map((car) => withPhoto(car, db.carPhotos));
 
 // Renvoie une copie : la modifier ne touche le cache qu'au moment de saveDb
@@ -287,6 +289,8 @@ function hasValidCsrf(req, session) {
 
 // --- Booking helpers (server is the source of truth for IDs, prices & status) ---
 const BOOKING_STATUSES = ['en_attente', 'confirmée', 'clés_remises', 'terminée', 'annulée'];
+const CANCEL_NOTICE_MS = 2 * 60 * 60 * 1000; // annulation en ligne jusqu'à 2 h avant le départ
+const frenchWall = (wall) => `${wall.slice(8, 10)}/${wall.slice(5, 7)}/${wall.slice(0, 4)} à ${wall.slice(11, 16)}`;
 const PAYMENT_METHODS = ['cash_los_santos', 'maze_bank', 'facture_entreprise'];
 const ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BOOKING_ID_RE = /^BW-\d{4}-[A-Z0-9]{5,8}$/i;
@@ -378,7 +382,11 @@ function buildBookingFromRequest(body, db) {
 
 // Dossier complet pour l'admin (avis + propriétaire du véhicule de particulier)
 function adminBooking(booking, db) {
-  return withOwner(withReview(booking, db.reviews), db.externalListings);
+  const open = ['en_attente', 'confirmée', 'clés_remises'].includes(booking.status);
+  return {
+    ...withOwner(withReview(booking, db.reviews), db.externalListings),
+    overlaps: open ? overlappingBookings(db.bookings, booking) : [],
+  };
 }
 
 // A client can only see / cancel a booking if they know both its reference and the driver's email
@@ -397,6 +405,8 @@ const staticLimiter = new RateLimiter(1200, 5 * 60 * 1000); // fichiers du site
 const loginIpLimiter = new RateLimiter(5, 15 * 60 * 1000); // 5 essais / 15 min / IP (remis à zéro si connexion réussie)
 const loginAccountLimiter = new RateLimiter(20, 15 * 60 * 1000); // 20 essais / 15 min, toutes IP inconnues confondues
 const createBookingLimiter = new RateLimiter(20, 60 * 60 * 1000);
+// Une demande bloque les dates 24 h : on limite combien une même personne peut en bloquer
+const holdDatesLimiter = new RateLimiter(6, 60 * 60 * 1000);
 const lookupLimiter = new RateLimiter(30, 15 * 60 * 1000);
 const createListingLimiter = new RateLimiter(5, 60 * 60 * 1000); // véhicules proposés par des particuliers
 const adminWriteLimiter = new RateLimiter(120, 5 * 60 * 1000);
@@ -585,6 +595,7 @@ await initDb();
 // Catalogue piloté par Google Sheets si GOOGLE_SHEET_CSV_URL est définie (voir server/sheetSync.mjs)
 const sheetSync = createSheetSync({ getDb: loadDb, saveDb });
 const externalSheet = createExternalSheet({ getListings: () => dbCache.externalListings });
+const discord = createDiscord();
 const SHEET_LOCKED_MSG = 'Le catalogue est géré depuis Google Sheets : modifie la feuille, le site se met à jour tout seul.';
 
 const server = http.createServer(async (req, res) => {
@@ -671,6 +682,11 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // Dates déjà prises, sans nom ni référence de dossier
+    if (method === 'GET' && pathname === '/api/public/availability') {
+      return sendJson(res, 200, { busy: busyPeriods(dbCache.bookings) });
+    }
+
     if (method === 'POST' && pathname === '/api/public/bookings') {
       const rl = createBookingLimiter.hit(clientIp);
       if (!rl.allowed) {
@@ -681,8 +697,16 @@ const server = http.createServer(async (req, res) => {
       const db = loadDb();
       const result = buildBookingFromRequest(body, db);
       if (result.error) return sendJson(res, 400, { error: result.error });
+      const taken = busyConflict(db.bookings, result.booking);
+      if (taken) return sendJson(res, 409, { error: `Ce véhicule est déjà réservé du ${frenchWall(taken.from)} au ${frenchWall(taken.to)}. Choisissez d’autres dates.` });
+      const hold = holdDatesLimiter.hit(clientIp);
+      if (!hold.allowed) {
+        logSecurity('rate_limit_booking', { ip: clientIp });
+        return tooMany(res, hold.retryAfterSec, 'Trop de réservations depuis cet appareil. Réessayez plus tard.');
+      }
       db.bookings.unshift(result.booking);
       await saveDb(db);
+      discord.notify(bookingAlert(result.booking)); // en arrière-plan : la réponse n'attend pas Discord
       return sendJson(res, 201, { booking: result.booking });
     }
 
@@ -702,8 +726,13 @@ const server = http.createServer(async (req, res) => {
       const { id, carId } = newListingIds(db.externalListings);
       const { data, error } = validateListing(body, { carId, categories: db.categories, collections: db.collections });
       if (error) return sendJson(res, 400, { error });
-      db.externalListings.unshift(buildListing(id, data));
+      if (db.externalListings.some((l) => l.status === 'en_attente' && l.owner.email === data.owner.email)) {
+        return sendJson(res, 409, { error: 'Vous avez déjà une demande en attente. Nous vous répondons avant que vous puissiez en envoyer une autre.' });
+      }
+      const listing = buildListing(id, data);
+      db.externalListings.unshift(listing);
       await saveDb(db);
+      discord.notify(listingAlert(listing));
       return sendJson(res, 201, { id });
     }
 
@@ -746,8 +775,13 @@ const server = http.createServer(async (req, res) => {
       if (!['en_attente', 'confirmée'].includes(db.bookings[idx].status)) {
         return sendJson(res, 409, { error: 'Cette réservation ne peut plus être annulée en ligne.' });
       }
+      const { status, pickupDate, pickupTime } = db.bookings[idx];
+      if (status === 'confirmée' && wallMs(`${pickupDate}T${pickupTime}`) - wallMs(parisNow()) < CANCEL_NOTICE_MS) {
+        return sendJson(res, 409, { error: 'Le départ est dans moins de 2 heures : appelez-nous pour annuler.' });
+      }
       setBookingStatus(db.bookings[idx], 'annulée');
       await saveDb(db);
+      discord.notify(cancelAlert(db.bookings[idx]));
       return sendJson(res, 200, { booking: withReview(db.bookings[idx], db.reviews) });
     }
 
@@ -959,12 +993,6 @@ const server = http.createServer(async (req, res) => {
       };
 
       // Photos : modifiables ici même quand la feuille Google fait foi pour le reste
-      if (method === 'POST' && pathname === '/api/admin/photos') {
-        const body = await readJsonBody(req, Math.ceil(MAX_PHOTO_BYTES * 1.4));
-        const { url: photo, error } = await photoStore.add(body.data);
-        if (error) return sendJson(res, 400, { error });
-        return sendJson(res, 201, { url: photo });
-      }
       const carPhotoMatch = pathname.match(/^\/api\/admin\/car-photos\/([^/]+)$/);
       if (method === 'PUT' && carPhotoMatch) {
         const id = decodeId(carPhotoMatch);
@@ -989,6 +1017,13 @@ const server = http.createServer(async (req, res) => {
           method !== 'GET')
       ) {
         return sendJson(res, 409, { error: SHEET_LOCKED_MSG });
+      }
+
+      // Alertes Discord : état, puis message d'essai
+      if (method === 'GET' && pathname === '/api/admin/alerts') return sendJson(res, 200, discord.status());
+      if (method === 'POST' && pathname === '/api/admin/alerts/test') {
+        await discord.notify(testAlert());
+        return sendJson(res, 200, discord.status());
       }
 
       // Bookings management
@@ -1026,7 +1061,17 @@ const server = http.createServer(async (req, res) => {
         const db = loadDb();
         const idx = db.bookings.findIndex((b) => b.id === id);
         if (idx === -1) return sendJson(res, 404, { error: 'Dossier introuvable.' });
-        setBookingStatus(db.bookings[idx], body.status);
+        // Prévenir l'admin avant de promettre un véhicule déjà pris ; il peut confirmer quand même (force)
+        const promised = ['confirmée', 'clés_remises'];
+        const current = db.bookings[idx];
+        if (promised.includes(body.status) && !promised.includes(current.status) && body.force !== true) {
+          const overlaps = overlappingBookings(db.bookings, { ...current, status: body.status });
+          if (overlaps.length) {
+            const list = overlaps.map((o) => `${o.id} (${o.client}, du ${frenchWall(o.from)} au ${frenchWall(o.to)})`).join(', ');
+            return sendJson(res, 409, { error: `Ce véhicule est déjà pris sur ces dates : ${list}.`, overlaps });
+          }
+        }
+        setBookingStatus(current, body.status);
         await saveDb(db);
         return sendJson(res, 200, { booking: adminBooking(db.bookings[idx], db) });
       }
@@ -1034,6 +1079,9 @@ const server = http.createServer(async (req, res) => {
       if (method === 'DELETE' && bookingMatch) {
         const id = decodeId(bookingMatch);
         const db = loadDb();
+        if (hasLedgerEntry(db.accounting, id)) {
+          return sendJson(res, 409, { error: 'Ce dossier a un paiement, une caution ou une écriture en comptabilité : passez-le à « Annulée » au lieu de le supprimer.' });
+        }
         db.bookings = db.bookings.filter((b) => b.id !== id);
         await saveDb(db);
         logSecurity('admin_delete_booking', { ip: clientIp, id, severity: 'info' });
@@ -1063,6 +1111,15 @@ const server = http.createServer(async (req, res) => {
       // Véhicules de particuliers : validation, modification, retrait
       if (method === 'GET' && pathname === '/api/admin/listings') {
         return sendJson(res, 200, { listings: dbCache.externalListings, sheet: externalSheet.status() });
+      }
+
+      if (method === 'POST' && pathname === '/api/admin/listings/refuse-pending') {
+        const db = loadDb();
+        const pending = db.externalListings.filter((l) => l.status === 'en_attente');
+        for (const l of pending) l.status = 'refusée';
+        await saveDb(db);
+        logSecurity('admin_refuse_pending_listings', { ip: clientIp, count: pending.length, severity: 'info' });
+        return sendJson(res, 200, { listings: db.externalListings, externalCars: publishedCars(db.externalListings) });
       }
 
       const listingMatch = pathname.match(/^\/api\/admin\/listings\/([^/]+)$/);

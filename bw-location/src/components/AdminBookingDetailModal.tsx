@@ -3,7 +3,8 @@ import { useBackToClose } from '../utils/useBackToClose';
 import React from 'react';
 import { selectedOptionLabels } from '../data/rentalOptions';
 import { bookingDurationLabel } from '../utils/pricing';
-import { Booking } from '../types';
+import { Booking, BOOKING_STATUS_LABELS } from '../types';
+import { formatWall } from '../utils/availability';
 import { locationLabel } from '../data/agencies';
 import { GtaTuningBadge } from './GtaTuningBadge';
 import { 
@@ -101,7 +102,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
   };
 
   const handleDelete = () => {
-    const ok = window.confirm(`Supprimer définitivement la réservation ${booking.id} du registre ? Les paiements déjà confirmés restent dans la comptabilité, ceux à venir disparaissent.`);
+    const ok = window.confirm(`Supprimer définitivement la réservation ${booking.id} du registre ? Un dossier déjà payé ne peut pas être supprimé, seulement annulé.`);
     if (ok) {
       onDeleteBooking(booking.id);
       onClose();
@@ -194,6 +195,17 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               </button>
             </div>
           </div>
+
+          {Boolean(booking.overlaps?.length) && (
+            <div role="alert" className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1">
+              <h3 className="font-bold text-sm">Même véhicule, mêmes dates</h3>
+              {booking.overlaps?.map((o) => (
+                <p key={o.id}>
+                  {o.id} · {o.client} · du {formatWall(o.from)} au {formatWall(o.to)} · {BOOKING_STATUS_LABELS[o.status]}
+                </p>
+              ))}
+            </div>
+          )}
 
           {/* Section 1 : Client Info (Formulaire rempli par le client) */}
           <div className="bg-white rounded-2xl border border-sand-200 p-4 sm:p-5 shadow-2xs space-y-3">

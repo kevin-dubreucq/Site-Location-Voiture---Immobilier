@@ -1,6 +1,6 @@
 // Petit client HTTP pour l'API B & W (server/index.mjs).
 // Toutes les écritures passent par ici : le serveur reste la source de vérité.
-import type { Accounting, AdminReview, Booking, BookingRequest, Car, ExternalListing, ListingInput, PublicReviews, ReviewInput } from './types';
+import type { Accounting, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ExternalListing, ListingInput, PublicReviews, ReviewInput } from './types';
 
 export class ApiError extends Error {
   status: number;
@@ -42,6 +42,9 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
 export const createBooking = (payload: BookingRequest) =>
   request<{ booking: Booking }>('POST', '/api/public/bookings', payload).then((d) => d.booking);
 
+export const getAvailability = () =>
+  request<{ busy: Record<string, BusyPeriod[]> }>('GET', '/api/public/availability').then((d) => d.busy);
+
 export const lookupBooking = (id: string, email: string) =>
   request<{ booking: Booking }>('POST', '/api/public/bookings/lookup', { id, email }).then((d) => d.booking);
 
@@ -76,6 +79,8 @@ export const adminPatchListing = (id: string, patch: { status?: ExternalListing[
 
 export const adminUpdateListing = (id: string, input: ListingInput) =>
   request<ListingsChanged>('PUT', `/api/admin/listings/${encodeURIComponent(id)}`, input);
+
+export const adminRefusePendingListings = () => request<ListingsChanged>('POST', '/api/admin/listings/refuse-pending');
 
 export const adminDeleteListing = (id: string) =>
   request<ListingsChanged>('DELETE', `/api/admin/listings/${encodeURIComponent(id)}`);
@@ -114,10 +119,19 @@ export const adminSetReviewHidden = (id: string, hidden: boolean) =>
 export const adminDeleteReview = (id: string) =>
   request<{ adminReviews: AdminReview[] } & PublicReviews>('DELETE', `/api/admin/reviews/${encodeURIComponent(id)}`);
 
+export interface AlertStatus {
+  enabled: boolean;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+}
+
+export const adminAlertStatus = () => request<AlertStatus>('GET', '/api/admin/alerts');
+export const adminTestAlert = () => request<AlertStatus>('POST', '/api/admin/alerts/test');
+
 export const adminLogout = () => request<{ authenticated: false }>('POST', '/api/admin/logout');
 
-export const adminUpdateBookingStatus = (id: string, status: Booking['status']) =>
-  request<{ booking: Booking }>('PATCH', `/api/admin/bookings/${encodeURIComponent(id)}`, { status }).then(
+export const adminUpdateBookingStatus = (id: string, status: Booking['status'], force = false) =>
+  request<{ booking: Booking }>('PATCH', `/api/admin/bookings/${encodeURIComponent(id)}`, { status, force }).then(
     (d) => d.booking
   );
 
@@ -129,9 +143,6 @@ export const adminCreateCar = (car: Car) =>
 
 export const adminUpdateCar = (car: Car) =>
   request<{ cars: Car[]; collections: string[] }>('PUT', `/api/admin/cars/${encodeURIComponent(car.id)}`, car);
-
-// Photo déjà réduite, en base64
-export const adminUploadPhoto = (data: string) => request<{ url: string }>('POST', '/api/admin/photos', { data }).then((d) => d.url);
 
 // null : remet la photo d'origine
 export const adminSetCarPhoto = (carId: string, url: string | null) =>

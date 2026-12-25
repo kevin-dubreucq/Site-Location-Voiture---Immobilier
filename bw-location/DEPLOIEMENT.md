@@ -141,8 +141,25 @@ Le site sait écrire les véhicules validés dans l'onglet **Location Externe** 
 3. Copie l'URL de l'application Web (elle finit par `/exec`). **C'est un secret** : qui l'a peut écrire dans cet onglet.
 4. Sur Render → ton service → *Environment* : ajoute `EXTERNAL_SHEET_SCRIPT_URL` = cette URL. Sauvegarde.
 
+**Protéger le script avec un jeton (conseillé)**
+1. Invente un long mot de passe (30 caractères au hasard), sans le réutiliser ailleurs.
+2. Sur Render → *Environment* : ajoute `EXTERNAL_SHEET_TOKEN` = ce mot de passe. Sauvegarde.
+3. Dans Apps Script → *Paramètres du projet → Propriétés du script* : ajoute la propriété `JETON` avec la même valeur. À partir de là, le script refuse tout envoi sans ce jeton.
+
+**Mettre le script à jour** : colle le nouveau code, enregistre, puis *Déployer → Gérer les déploiements → crayon → Version : Nouvelle version → Déployer*. L'URL ne change pas.
+
 **Bon à savoir**
 - Ne publie jamais l'onglet « Location Externe » sur le Web : il contient les coordonnées des propriétaires.
 - Ne renomme ni l'onglet, ni les titres de colonnes, et garde « Référence » en colonne A. Tu peux ajouter tes propres colonnes, le site n'y touche pas.
 - C'est le site qui remplit l'onglet, pas l'inverse : pour changer un tarif ou retirer un véhicule, passe par l'admin.
 - Si l'envoi échoue, l'admin l'affiche et le site réessaie toutes les 10 minutes.
+
+## Alertes Discord
+
+Le site peut écrire dans un salon Discord à chaque réservation, annulation par un client ou véhicule proposé par un particulier. Le message donne le véhicule, les dates et le montant, jamais le nom ni le téléphone.
+
+1. Dans Discord, sur un salon **privé** : *Modifier le salon → Intégrations → Webhooks → Nouveau webhook*, puis **Copier l'URL du webhook**. **C'est un secret** : qui l'a peut écrire dans le salon.
+2. Sur Render → ton service → *Environment* : ajoute `DISCORD_WEBHOOK_URL` = cette URL. Sauvegarde.
+3. Dans l'admin, onglet *Dossiers Réservations* : clique sur **Envoyer un test**.
+
+Si Discord est en panne, la réservation passe quand même et l'admin affiche l'erreur.

@@ -8,7 +8,9 @@ import {
   DriverInfo 
 } from '../types';
 import { LOCATION_TBD_ID } from '../data/agencies';
-import { RATE_LABELS, type RateType } from '../types';
+import { RATE_LABELS, type BusyPeriod, type RateType } from '../types';
+import { daysUntilFree, findConflict, formatWall, shiftDate } from '../utils/availability';
+import { AvailabilityCalendar } from './AvailabilityCalendar';
 import { RENTAL_OPTIONS, computeOptionsPrice, optionPrice } from '../data/rentalOptions';
 import { computeCarPrice, computePeriods, periodLabel, unitPrice } from '../utils/pricing';
 import { 
@@ -32,6 +34,7 @@ import {
 
 interface BookingModalProps {
   car: Car | null;
+  busy: BusyPeriod[];
   initialParams?: {
     pickupAgency: string;
     returnAgency: string;
@@ -51,6 +54,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({ car, ...rest }) =>
 
 const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car }> = ({
   car,
+  busy,
   initialParams,
   onClose,
   onConfirmBooking
@@ -98,6 +102,15 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
     if (!val) return;
     setPickupDate(val);
     if (dayReturnDate <= val) setDayReturnDate(addDays(val, 1));
+  };
+
+  // Dates déjà prises : on propose la même durée, aux mêmes heures, au premier jour libre
+  const wanted = { from: `${pickupDate}T${pickupTime}`, to: `${returnDate}T${returnTime}` };
+  const conflict = findConflict(busy, wanted);
+  const freeShift = conflict ? daysUntilFree(busy, wanted) : null;
+  const moveTrip = (days: number) => {
+    setPickupDate(shiftDate(pickupDate, days));
+    setDayReturnDate(shiftDate(dayReturnDate, days));
   };
 
   const handleRateTypeChange = (t: RateType) => {
@@ -394,6 +407,31 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                 )}
               </div>
 
+              {conflict && (
+                <div role="alert" className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-2.5">
+                  <p>
+                    <strong>Déjà réservé</strong> du {formatWall(conflict.from)} au {formatWall(conflict.to)}.
+                  </p>
+                  {freeShift !== null && (
+                    <button
+                      type="button"
+                      onClick={() => moveTrip(freeShift)}
+                      className="max-sm:min-h-11 px-3.5 py-2 rounded-xl bg-petrol-900 hover:bg-petrol-800 text-white font-semibold cursor-pointer"
+                    >
+                      Prendre le prochain créneau libre : départ le {formatWall(`${shiftDate(pickupDate, freeShift)}T${pickupTime}`)}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <AvailabilityCalendar
+                busy={busy}
+                today={todayIso}
+                pickupDate={pickupDate}
+                returnDate={returnDate}
+                onPickDay={(date) => moveTrip((Date.parse(date) - Date.parse(pickupDate)) / 86400000)}
+              />
+
               <div className="p-3.5 rounded-xl bg-petrol-900/5 border border-petrol-900/10 flex items-center justify-between text-xs">
                 <span className="font-medium text-petrol-950">Durée : <strong className="text-terracotta-600">{durationLabel}</strong></span>
                 <span className="font-semibold text-petrol-950">Sous-total véhicule : {baseCarPrice} €</span>
@@ -650,7 +688,8 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
           {step < 4 ? (
             <button
               onClick={handleNext}
-              className="px-6 py-2.5 rounded-xl bg-petrol-900 hover:bg-petrol-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
+              disabled={step === 1 && Boolean(conflict)}
+              className="px-6 py-2.5 rounded-xl bg-petrol-900 hover:bg-petrol-800 disabled:bg-stone-300 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
             >
               <span>Continuer</span>
               <ArrowRight className="w-3.5 h-3.5" />

@@ -41,6 +41,21 @@
 - `App.tsx` remplace `rating` / `reviewsCount` de chaque véhicule par la moyenne des avis (0 = « Pas encore noté »). La section « Avis clients » de l'accueil reste masquée tant qu'aucun vrai avis commenté n'existe.
 - Modération : onglet admin « Avis clients » (`AdminReviewsPanel`).
 
+## 2a ter. Dates prises, alertes et bon (23/12/2026)
+- **Doubles réservations :** `server/availability.mjs` (règle de chevauchement copiée dans `src/utils/availability.ts`, garder les deux identiques). Marge de 1 h entre deux locations. Une demande `en_attente` bloque les dates 24 h, `confirmée` et `clés_remises` toujours ; un véhicule pas encore rendu reste pris après la date prévue. Heures = heure de Paris.
+- `GET /api/public/availability` : périodes prises par véhicule, sans nom ni référence. `POST /api/public/bookings` répond 409 si les dates sont prises, et limite à 6 réservations / h / IP. Départ refusé s'il est passé ou à plus d'un an.
+- Admin : confirmer un dossier qui en chevauche un autre renvoie 409 avec la liste ; `force: true` passe outre. `booking.overlaps` alimente l'encadré rouge.
+- Annulation client d'un dossier `confirmée` refusée à moins de 2 h du départ.
+- **Discord :** `server/discord.mjs`, variable `DISCORD_WEBHOOK_URL` (secret). Jamais de nom ni de téléphone dans le message.
+- **Bon :** texte selon le statut ; QR code = `/#dossier=<référence>`, qui ouvre le dossier dans l'admin après connexion.
+- **Tableur :** textes jamais lus comme des formules ; jeton facultatif `EXTERNAL_SHEET_TOKEN` = propriété `JETON` du script.
+
+## 2a quater. Petites failles fermées (23/12/2026)
+- **Photos des véhicules :** un lien https, sans envoi, copie ni stockage (choix de Kevin, 25/12/2026). Dans l'admin, la photo d'une demande pas encore validée ne s'affiche qu'après un clic, car le lien vient d'un inconnu.
+- **Demandes :** une seule en attente par email, bouton « Refuser les demandes en attente ».
+- **Montants :** `MAX_AMOUNT` = 100 millions.
+- **Comptabilité :** aucun versement ajouté ou annulé dans une semaine clôturée. Un dossier qui a une écriture ne se supprime pas, il s'annule.
+
 ## 2b. Front ↔ API
 - Toutes les écritures passent par `src/api.ts` (une fonction par route). `App.tsx` met à jour son état **avec la réponse serveur**, jamais avant.
 - Une erreur 401 sur une action admin déconnecte l'admin côté front (session expirée).
@@ -107,7 +122,7 @@
 
 ## 8. Photos modifiables depuis l'admin (23/12/2026)
 - Flotte : bouton « Photo » (`CarPhotoModal`) → `PUT /api/admin/car-photos/:id` (`url` ou `null`), autorisé même quand la feuille Google fait foi. Les choix sont dans `db.carPhotos` (id → adresse), **à part de `db.cars`**, et appliqués à la lecture par `photoCars` / `withPhoto`. La photo choisie passe avant la colonne Photo de la feuille ; « Remettre la photo d'origine » la supprime.
-- Fichier de l'appareil : réduit à 1600 px dans le navigateur (`src/data/photo.ts`), `POST /api/admin/photos` (JPG, PNG, WebP, 1,5 Mo max), rangé dans le stockage sous `photo-<id>`, servi par `GET /photos/<id>`.
+- Pas d'envoi de fichier. Les photos envoyées avant le 25/12/2026 restent dans le stockage (`photo-<id>`) et lisibles sur `GET /photos/<id>`.
 - Véhicules de particuliers : même champ (`PhotoField`) dans « Modifier ». Le formulaire public n'accepte qu'un lien, pas d'envoi de fichier.
 
 ## 9. Comptabilité (23/12/2026)

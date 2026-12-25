@@ -34,6 +34,7 @@ const level = (n: number) => (n <= 1 ? 'origine' : n >= 5 ? 'max' : `niv. ${n}`)
 export const AdminListingsPanel: React.FC<AdminListingsPanelProps> = ({ data, categories, collections, onChanged, onError }) => {
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [shownPhotos, setShownPhotos] = useState<string[]>([]);
 
   if (!data) return <p className="text-sm text-stone-500">Chargement des demandes…</p>;
   const { listings, sheet } = data;
@@ -50,6 +51,7 @@ export const AdminListingsPanel: React.FC<AdminListingsPanelProps> = ({ data, ca
   };
   const setStatus = (l: ExternalListing, status: ExternalListing['status']) => run(() => api.adminPatchListing(l.id, { status }));
 
+  const pending = listings.filter((l) => l.status === 'en_attente').length;
   const sorted = [...listings].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
 
   return (
@@ -68,6 +70,20 @@ export const AdminListingsPanel: React.FC<AdminListingsPanelProps> = ({ data, ca
       {sorted.length === 0 && (
         <div className="bg-white rounded-2xl border border-sand-200 p-8 text-center text-sm text-stone-600">
           Aucune demande pour l’instant. Les particuliers proposent leur véhicule depuis la page « Louer mon véhicule ».
+        </div>
+      )}
+
+      {pending > 1 && (
+        <div className="flex justify-end">
+          <button
+            disabled={busy}
+            onClick={() => {
+              if (window.confirm(`Refuser les ${pending} demandes en attente ? Chacune reste dans la liste et peut encore être mise en ligne.`)) run(api.adminRefusePendingListings);
+            }}
+            className={danger}
+          >
+            <X className="w-3.5 h-3.5" /> Refuser les {pending} demandes en attente
+          </button>
         </div>
       )}
 
@@ -91,7 +107,18 @@ export const AdminListingsPanel: React.FC<AdminListingsPanelProps> = ({ data, ca
         const share = splitPrice(car.pricePerDay);
         return (
           <article key={l.id} className="bg-white rounded-2xl border border-sand-200 p-4 sm:p-5 flex flex-col md:flex-row gap-5">
-            <CarImage src={car.image} alt={car.name} className="w-full md:w-44 h-40 md:h-28 rounded-xl shrink-0" />
+            {l.status === 'validée' || car.image.startsWith('/') || shownPhotos.includes(l.id) ? (
+              <CarImage src={car.image} alt={car.name} className="w-full md:w-44 h-40 md:h-28 rounded-xl shrink-0" />
+            ) : (
+              // Lien choisi par le particulier : l'ouvrir donne l'adresse IP de l'admin au site qui l'héberge
+              <button
+                onClick={() => setShownPhotos([...shownPhotos, l.id])}
+                className="w-full md:w-44 h-40 md:h-28 rounded-xl shrink-0 border border-dashed border-sand-300 bg-sand-50 text-xs text-stone-600 p-3 cursor-pointer hover:bg-sand-100"
+              >
+                <strong className="block text-petrol-950">Afficher la photo</strong>
+                hébergée sur {new URL(car.image).hostname}
+              </button>
+            )}
             <div className="flex-1 min-w-0 text-xs text-stone-600 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-bold font-serif text-petrol-950 break-words">{car.name}</h3>

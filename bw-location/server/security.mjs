@@ -1,6 +1,7 @@
 // Briques de sécurité du serveur B & W : variables d'environnement, en-têtes HTTP,
 // journal des activités suspectes, limites de requêtes, CSRF, hachage des mots de passe
 // et validation stricte des données envoyées par les formulaires.
+import { parisNow } from './availability.mjs';
 import crypto from 'crypto';
 import { promisify } from 'util';
 
@@ -237,8 +238,8 @@ export function cleanStr(value, max = 120) {
   return String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 }
 
-// Pas de plafond sur les prix : seulement la limite des nombres entiers exacts
-export const MAX_AMOUNT = Number.MAX_SAFE_INTEGER;
+// Bien au-dessus de tout prix réel : évite seulement qu'un montant absurde fausse la comptabilité
+export const MAX_AMOUNT = 100_000_000;
 
 function num(value, min, max, { integer = false } = {}) {
   const n = Number(value);
@@ -422,6 +423,9 @@ export function validateBookingRequest(body) {
   const span = new Date(`${returnDate}T${returnTime}:00Z`) - new Date(`${pickupDate}T${pickupTime}:00Z`);
   if (span < 0) return { error: 'La date de restitution doit être après la date de départ.' };
   if (span > 365 * DAY_MS) return { error: 'Durée de location trop longue (1 an maximum).' };
+  const today = parisNow().slice(0, 10);
+  if (pickupDate < today) return { error: 'La date de départ est déjà passée.' };
+  if (Date.parse(pickupDate) - Date.parse(today) > 365 * DAY_MS) return { error: 'Réservation possible jusqu’à 1 an à l’avance.' };
 
   const rateType = RATE_TYPES.includes(body.rateType) ? body.rateType : 'jour';
 
