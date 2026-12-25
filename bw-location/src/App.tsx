@@ -3,6 +3,7 @@ import { CARS } from './data/cars';
 import { Car, CarCategory, Booking, BookingRequest, BusyPeriod, Property, PublicReviews, ReviewInput, DEFAULT_CATEGORIES, DEFAULT_COLLECTIONS } from './types';
 import * as api from './api';
 import { findConflict } from './utils/availability';
+import { LOGIN_MESSAGES, readDiscordReturn, startDiscordLogin, type TripDates } from './utils/discordLogin';
 
 // Réservations créées / retrouvées sur cet appareil : la référence ET l'email
 // sont nécessaires pour relire un dossier côté serveur.
@@ -122,12 +123,29 @@ export const App: React.FC = () => {
     }
   };
 
-  const loadMyBookings = () => {
-    const refs = readMyBookings();
-    if (refs.length === 0) return;
-    Promise.all(refs.map((r) => api.lookupBooking(r.id, r.email).catch(() => null))).then((results) => {
-      setBookings(results.filter((b): b is Booking => b !== null));
-    });
+  // Client connecté avec Discord (null tant que le serveur n'a pas répondu)
+  const [discord, setDiscord] = useState<api.ClientSession | null>(null);
+  const [discordReturn] = useState(readDiscordReturn);
+
+  const loadDiscord = async (): Promise<Booking[]> => {
+    try {
+      const session = await api.getClientSession();
+      setDiscord(session);
+      return session.bookings;
+    } catch (e) {
+      console.error('Failed to load client session', e);
+      return [];
+    }
+  };
+
+  // Dossiers du compte Discord, puis ceux gardés sur cet appareil
+  const loadMyBookings = async () => {
+    const [mine, ...local] = await Promise.all([
+      loadDiscord(),
+      ...readMyBookings().map((r) => api.lookupBooking(r.id, r.email).catch(() => null)),
+    ]);
+    const known = new Set(mine.map((b) => b.id));
+    setBookings([...mine, ...local.filter((b): b is Booking => b !== null && !known.has(b.id))]);
   };
 
   useEffect(() => {
@@ -157,6 +175,7 @@ export const App: React.FC = () => {
         if (data?.authenticated) {
           setIsAdminLoggedIn(true);
           loadAdminBookings();
+          loadDiscord();
           if (scannedBookingId) setIsAdminDashboardOpen(true);
         } else {
           loadMyBookings();
@@ -173,9 +192,10 @@ export const App: React.FC = () => {
   const [carToBook, setCarToBook] = useState<Car | null>(null);
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
   const [isManageBookingOpen, setIsManageBookingOpen] = useState(false);
+  const [carIdToReopen, setCarIdToReopen] = useState(discordReturn?.context.carId);
   const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
   const [comparedCarIds, setComparedCarIds] = useState<string[]>([]);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(discordReturn ? LOGIN_MESSAGES[discordReturn.result] : null);
 
   const openBooking = (car: Car) => {
     loadAvailability();
@@ -183,14 +203,33 @@ export const App: React.FC = () => {
   };
 
   // Search parameters from Hero
-  const [searchParams, setSearchParams] = useState<{
-    pickupAgency: string;
-    returnAgency: string;
-    pickupDate: string;
-    pickupTime: string;
-    returnDate: string;
-    returnTime: string;
-  } | undefined>(undefined);
+  const [searchParams, setSearchParams] = useState<TripDates | undefined>(discordReturn?.context.trip);
+
+  // Retour de Discord : rouvre la réservation ou « Mes réservations », une fois le compte et le catalogue chargés
+  useEffect(() => {
+    if (!discord || catalogCars === CARS || !carIdToReopen) return;
+    const car = cars.find((c) => c.id === carIdToReopen);
+    setCarIdToReopen(undefined);
+    if (car?.available) setCarToBook(car);
+  }, [discord, catalogCars, cars, carIdToReopen]);
+
+  useEffect(() => {
+    if (discord && discordReturn?.context.manage) setIsManageBookingOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(discord)]);
+
+  const handleDiscordLogout = async () => {
+    try {
+      await api.clientLogout();
+    } catch (e) {
+      setToastMessage(e instanceof Error ? e.message : 'Déconnexion impossible.');
+      return;
+    }
+    setIsManageBookingOpen(false);
+    if (isAdminLoggedIn) await loadDiscord();
+    else await loadMyBookings();
+    setToastMessage('Vous êtes déconnecté de Discord.');
+  };
 
   // Pages du site public : accueil (réservation directe), résultats d'une recherche, catalogue complet.
   // Le hash (#resultats, #catalogue, #immobilier, #proposer) permet d'utiliser le bouton Retour du navigateur.
@@ -297,7 +336,8 @@ export const App: React.FC = () => {
   const handleConfirmBooking = async (request: BookingRequest) => {
     // Refusée ou acceptée, les dates prises ont pu changer
     const booking = await api.createBooking(request).finally(loadAvailability);
-    rememberMyBooking(booking);
+    // Un dossier rattaché au compte Discord n'est pas gardé sur l'appareil : il disparaît à la déconnexion
+    if (!booking.discord) rememberMyBooking(booking);
     setBookings((prev) => upsertBooking(prev, booking));
     setCarToBook(null);
     setConfirmedBooking(booking);
@@ -544,6 +584,8 @@ export const App: React.FC = () => {
         bookingCount={bookings.filter(b => b.status === 'confirmée').length}
         isAdminLoggedIn={isAdminLoggedIn}
         onOpenAdmin={handleOpenAdmin}
+        discord={discord}
+        onDiscordLogin={() => startDiscordLogin()}
       />
 
       <main className="flex-1">
@@ -631,6 +673,8 @@ export const App: React.FC = () => {
       <BookingModal
         car={carToBook}
         busy={busyByCar[carToBook?.id ?? ''] ?? []}
+        discord={discord}
+        onDiscordLogin={() => startDiscordLogin({ carId: carToBook?.id, trip: searchParams })}
         initialParams={searchParams}
         onClose={() => setCarToBook(null)}
         onConfirmBooking={handleConfirmBooking}
@@ -648,6 +692,9 @@ export const App: React.FC = () => {
         <ManageBookingModal
           bookings={bookings}
           onClose={() => setIsManageBookingOpen(false)}
+          discord={discord}
+          onDiscordLogin={() => startDiscordLogin({ manage: true })}
+          onDiscordLogout={handleDiscordLogout}
           onLookupBooking={handleLookupBooking}
           onCancelBooking={handleClientCancelBooking}
           onSubmitReview={handleSubmitReview}

@@ -7,6 +7,8 @@ import {
   BookingRequest,
   DriverInfo 
 } from '../types';
+import type { ClientSession } from '../api';
+import { DiscordAccount } from './DiscordAccount';
 import { LOCATION_TBD_ID } from '../data/agencies';
 import { RATE_LABELS, type BusyPeriod, type RateType } from '../types';
 import { daysUntilFree, findConflict, formatWall, shiftDate } from '../utils/availability';
@@ -35,6 +37,8 @@ import {
 interface BookingModalProps {
   car: Car | null;
   busy: BusyPeriod[];
+  discord: ClientSession | null;
+  onDiscordLogin: () => void;
   initialParams?: {
     pickupAgency: string;
     returnAgency: string;
@@ -55,6 +59,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({ car, ...rest }) =>
 const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car }> = ({
   car,
   busy,
+  discord,
+  onDiscordLogin,
   initialParams,
   onClose,
   onConfirmBooking
@@ -126,7 +132,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
     civility: 'M.',
     firstName: '',
     lastName: '',
-    email: '',
+    email: discord?.user ? `${discord.user.username}@discord` : '',
     phone: '',
     birthDate: '1992-05-15',
     licenseNumber: '',
@@ -280,6 +286,13 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
           {/* STEP 1: Trajet & Durée */}
           {step === 1 && (
             <div className="space-y-5">
+              {discord?.discordEnabled && (
+                <DiscordAccount
+                  user={discord.user}
+                  invite="Connectez-vous pour rattacher la réservation à votre compte Discord (facultatif)."
+                  onLogin={onDiscordLogin}
+                />
+              )}
               <div className="flex items-center gap-4 bg-sand-100/70 p-3.5 rounded-2xl border border-sand-200">
                 <img src={car.image} alt={car.name} className="w-20 h-14 object-cover rounded-xl" />
                 <div className="text-xs">
