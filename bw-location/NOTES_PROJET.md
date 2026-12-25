@@ -134,6 +134,7 @@
 - Clôture : semaines terminées seulement ; aucune écriture ne peut plus y être datée ni annulée. Réouverture possible, tracée dans le journal de sécurité.
 - Routes : `GET /api/admin/accounting` ; `POST|DELETE …/payments`, `…/entries`, `…/payouts` ; `POST|PATCH|DELETE …/deposits` ; `PUT …/weeks/:lundi`. Chaque écriture renvoie toute la comptabilité.
 - Le nom de l'employé est déclaratif (un seul compte admin). Pas de paiement partiel. Les retards de restitution et les prolongations ne sont pas facturés (choix de Kevin).
+- **Deux activités** (25/12/2026) : chaque écriture a un `sector`, `vehicules` ou `immobilier` (absent des anciennes = véhicules). `loyer` et `vente` sont toujours immobilier ; remises, amendes, etc. au choix. L'onglet Semaine affiche `caVehicles`, `caProperty` et `ca`, leur somme.
 - Tout changement de statut passe par `setBookingStatus` (enregistre `keysAt` et `endedAt`).
 
 ## 10. Téléphones (22/12/2026)
@@ -151,7 +152,7 @@
 - Statuts : `brouillon` et `conclu` (loué ou vendu) invisibles, `disponible` et `réservé` en ligne. `privateNote` ne sort que des routes admin.
 - `price` = loyer par semaine en location, prix total en vente. `deposit` = caution, location seulement.
 - Admin : onglet « Immobilier » (`AdminPropertiesPanel` + `PropertyForm`), routes `GET|POST /api/admin/properties`, `PUT|DELETE /api/admin/properties/:id`. Le catalogue public renvoie `properties`.
-- Pas relié à la comptabilité : elle n'a pas encore de type d'écriture pour un loyer ou une commission.
+- Comptabilité : loyers, ventes et commissions se saisissent à la main avec « Encaissement immobilier » (voir §9). Pas de loyers attendus ni de cautions.
 - Menu du haut : sous 1280 px, « Engagements » et « Comment ça marche » sont masqués, faute de place.
 
 ## 12. Connexion des clients avec Discord (25/12/2026)
