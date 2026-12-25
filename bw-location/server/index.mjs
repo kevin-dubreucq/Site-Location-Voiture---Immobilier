@@ -44,10 +44,10 @@ import {
   withOwner,
 } from './externalListings.mjs';
 import { busyConflict, busyPeriods, overlappingBookings, parisNow, wallMs } from './availability.mjs';
-import { createPhotoStore, withPhoto, MAX_PHOTO_BYTES } from './photos.mjs';
+import { createPhotoStore, withPhoto } from './photos.mjs';
 import { createDiscord, bookingAlert, cancelAlert, listingAlert, testAlert } from './discord.mjs';
 import { createExternalSheet } from './externalSheet.mjs';
-import { applyAccounting, buildAccounting, emptyLedger, setBookingStatus } from './accounting.mjs';
+import { applyAccounting, buildAccounting, emptyLedger, hasLedgerEntry, setBookingStatus } from './accounting.mjs';
 
 // Vérifie les variables d'environnement avant tout (bloque le démarrage en production si invalide)
 validateEnv();
@@ -204,7 +204,7 @@ async function initDb() {
   dbCache = db;
 }
 
-const photoStore = createPhotoStore({ get: (key) => store.get(key), set: persist });
+const photoStore = createPhotoStore({ get: (key) => store.get(key) });
 const photoCars = (db) => db.cars.map((car) => withPhoto(car, db.carPhotos));
 
 // Renvoie une copie : la modifier ne touche le cache qu'au moment de saveDb
@@ -737,6 +737,9 @@ const server = http.createServer(async (req, res) => {
       const { id, carId } = newListingIds(db.externalListings);
       const { data, error } = validateListing(body, { carId, categories: db.categories, collections: db.collections });
       if (error) return sendJson(res, 400, { error });
+      if (db.externalListings.some((l) => l.status === 'en_attente' && l.owner.email === data.owner.email)) {
+        return sendJson(res, 409, { error: 'Vous avez déjà une demande en attente. Nous vous répondons avant que vous puissiez en envoyer une autre.' });
+      }
       const listing = buildListing(id, data);
       db.externalListings.unshift(listing);
       await saveDb(db);
@@ -961,12 +964,6 @@ const server = http.createServer(async (req, res) => {
       };
 
       // Photos : modifiables ici même quand la feuille Google fait foi pour le reste
-      if (method === 'POST' && pathname === '/api/admin/photos') {
-        const body = await readJsonBody(req, Math.ceil(MAX_PHOTO_BYTES * 1.4));
-        const { url: photo, error } = await photoStore.add(body.data);
-        if (error) return sendJson(res, 400, { error });
-        return sendJson(res, 201, { url: photo });
-      }
       const carPhotoMatch = pathname.match(/^\/api\/admin\/car-photos\/([^/]+)$/);
       if (method === 'PUT' && carPhotoMatch) {
         const id = decodeId(carPhotoMatch);
@@ -1053,6 +1050,9 @@ const server = http.createServer(async (req, res) => {
       if (method === 'DELETE' && bookingMatch) {
         const id = decodeId(bookingMatch);
         const db = loadDb();
+        if (hasLedgerEntry(db.accounting, id)) {
+          return sendJson(res, 409, { error: 'Ce dossier a un paiement, une caution ou une écriture en comptabilité : passez-le à « Annulée » au lieu de le supprimer.' });
+        }
         db.bookings = db.bookings.filter((b) => b.id !== id);
         await saveDb(db);
         logSecurity('admin_delete_booking', { ip: clientIp, id, severity: 'info' });
@@ -1082,6 +1082,15 @@ const server = http.createServer(async (req, res) => {
       // Véhicules de particuliers : validation, modification, retrait
       if (method === 'GET' && pathname === '/api/admin/listings') {
         return sendJson(res, 200, { listings: dbCache.externalListings, sheet: externalSheet.status() });
+      }
+
+      if (method === 'POST' && pathname === '/api/admin/listings/refuse-pending') {
+        const db = loadDb();
+        const pending = db.externalListings.filter((l) => l.status === 'en_attente');
+        for (const l of pending) l.status = 'refusée';
+        await saveDb(db);
+        logSecurity('admin_refuse_pending_listings', { ip: clientIp, count: pending.length, severity: 'info' });
+        return sendJson(res, 200, { listings: db.externalListings, externalCars: publishedCars(db.externalListings) });
       }
 
       const listingMatch = pathname.match(/^\/api\/admin\/listings\/([^/]+)$/);
