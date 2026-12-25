@@ -263,6 +263,18 @@ const CLEAR_COOKIES = [
   `${CSRF_COOKIE}=; SameSite=Strict; Path=/; Max-Age=0${COOKIE_SECURE}`,
 ];
 
+// Client connecté avec Discord, obligatoire pour réserver, proposer un véhicule et gérer ses dossiers.
+// Sinon, répond à la requête et renvoie null.
+function requireClient(req, res) {
+  if (!discordLogin.enabled) {
+    sendJson(res, 503, { error: 'La connexion Discord est indisponible pour le moment. Appelez-nous.' });
+    return null;
+  }
+  const user = discordLogin.user(parseCookies(req));
+  if (!user) sendJson(res, 401, { error: 'Connectez-vous avec Discord pour continuer.' });
+  return user;
+}
+
 function parseCookies(req) {
   const header = String(req.headers.cookie || '').slice(0, 8192);
   const cookies = {};
@@ -342,7 +354,7 @@ function computeTotalPrice(car, days, options, rateType = 'jour') {
 }
 
 function buildBookingFromRequest(body, db, discordUser) {
-  const v = validateBookingRequest(body, discordUser);
+  const v = validateBookingRequest(body);
   if (v.error) return { error: v.error };
   const { carId, pickupDate, returnDate, pickupTime, returnTime, rateType, pickupAgency, returnAgency, driver } = v.data;
 
@@ -381,8 +393,7 @@ function buildBookingFromRequest(body, db, discordUser) {
       amountPaidOnline: 0,
       createdAt: new Date().toISOString(),
       status: 'en_attente',
-      // Compte Discord vérifié : rattache le dossier au client connecté
-      ...(discordUser ? { discord: discordIdentity(discordUser) } : {}),
+      discord: discordIdentity(discordUser), // compte vérifié : rattache le dossier au client
     },
   };
 }
@@ -396,17 +407,18 @@ function adminBooking(booking, db) {
   };
 }
 
-// Un client accède à un dossier avec sa référence ET l'email du conducteur, ou avec le compte Discord qui l'a créé
-const BOOKING_NOT_FOUND = 'Réservation introuvable pour cette référence et cet email. Si elle a été faite avec Discord, connectez-vous.';
-function findClientBooking(db, id, email, discordUser) {
+// Un client n'accède qu'aux dossiers de son compte Discord
+function findClientBooking(db, id, client) {
+  return db.bookings.findIndex((b) => b.id === id && b.discord?.id === client.id);
+}
+
+// Dossier d'avant Discord : il faut la référence ET l'email du conducteur. Un dossier déjà rattaché reste à son compte.
+function findClaimableBooking(db, id, email, client) {
   const ref = cleanStr(id, 40).toLowerCase();
   const mail = cleanStr(email, 120).toLowerCase();
-  if (!BOOKING_ID_RE.test(ref) || (!mail && !discordUser)) return -1;
-  return db.bookings.findIndex(
-    (b) =>
-      b.id.toLowerCase() === ref &&
-      ((mail && String(b.driver?.email || '').toLowerCase() === mail) || (discordUser && b.discord?.id === discordUser.id))
-  );
+  if (!mail || !BOOKING_ID_RE.test(ref)) return null;
+  const booking = db.bookings.find((b) => b.id.toLowerCase() === ref && String(b.driver?.email || '').toLowerCase() === mail);
+  return booking && (!booking.discord || booking.discord.id === client.id) ? booking : null;
 }
 
 // --- Limites de requêtes ---
@@ -741,6 +753,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (method === 'POST' && pathname === '/api/public/bookings') {
+      const client = requireClient(req, res);
+      if (!client) return;
       const rl = createBookingLimiter.hit(clientIp);
       if (!rl.allowed) {
         logSecurity('rate_limit_booking', { ip: clientIp });
@@ -748,7 +762,7 @@ const server = http.createServer(async (req, res) => {
       }
       const body = await readJsonBody(req);
       const db = loadDb();
-      const result = buildBookingFromRequest(body, db, discordLogin.user(parseCookies(req)));
+      const result = buildBookingFromRequest(body, db, client);
       if (result.error) return sendJson(res, 400, { error: result.error });
       const taken = busyConflict(db, result.booking);
       if (taken) return sendJson(res, 409, { error: `Ce véhicule n’est pas disponible du ${frenchWall(taken.from)} au ${frenchWall(taken.to)}. Choisissez d’autres dates.` });
@@ -765,6 +779,8 @@ const server = http.createServer(async (req, res) => {
 
     // Un particulier propose son véhicule : rien n'est publié avant la validation d'un admin
     if (method === 'POST' && pathname === '/api/public/listings') {
+      const client = requireClient(req, res);
+      if (!client) return;
       const rl = createListingLimiter.hit(clientIp);
       if (!rl.allowed) {
         logSecurity('rate_limit_listing', { ip: clientIp });
@@ -777,12 +793,11 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 503, { error: 'Trop de demandes en attente. Réessayez dans quelques jours.' });
       }
       const { id, carId } = newListingIds(db.externalListings);
-      const client = discordLogin.user(parseCookies(req));
       const { data, error } = validateListing(body, {
         carId,
         categories: db.categories,
         collections: db.collections,
-        discord: client && discordIdentity(client),
+        discord: discordIdentity(client),
       });
       if (error) return sendJson(res, 400, { error });
       if (db.externalListings.some((l) => l.status === 'en_attente' && ownerKey(l.owner) === ownerKey(data.owner))) {
@@ -795,24 +810,33 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 201, { id });
     }
 
-    // Lookup a single booking: reference + driver email required (never returns all bookings)
-    if (method === 'POST' && pathname === '/api/public/bookings/lookup') {
+    // Dossier fait par email, avant Discord : la référence et l'email le rattachent au compte connecté
+    if (method === 'POST' && pathname === '/api/public/bookings/claim') {
+      const client = requireClient(req, res);
+      if (!client) return;
       const rl = lookupLimiter.hit(clientIp);
       if (!rl.allowed) {
         logSecurity('rate_limit_lookup', { ip: clientIp });
         return tooMany(res, rl.retryAfterSec, 'Trop de recherches. Réessayez dans quelques minutes.');
       }
       const body = await readJsonBody(req);
-      const idx = findClientBooking(dbCache, body.id, body.email, discordLogin.user(parseCookies(req)));
-      if (idx === -1) {
-        logSecurity('booking_lookup_failed', { ip: clientIp, severity: 'info' });
-        return sendJson(res, 404, { error: BOOKING_NOT_FOUND });
+      const db = loadDb();
+      const booking = findClaimableBooking(db, body.id, body.email, client);
+      if (!booking) {
+        logSecurity('booking_claim_failed', { ip: clientIp, severity: 'info' });
+        return sendJson(res, 404, { error: 'Réservation introuvable pour cette référence et cet email.' });
       }
-      return sendJson(res, 200, { booking: withReview(dbCache.bookings[idx], dbCache.reviews) });
+      if (!booking.discord) {
+        booking.discord = discordIdentity(client);
+        await saveDb(db);
+      }
+      return sendJson(res, 200, { booking: withReview(booking, db.reviews) });
     }
 
     const cancelMatch = pathname.match(/^\/api\/public\/bookings\/([^/]+)\/cancel$/);
     if (method === 'POST' && cancelMatch) {
+      const client = requireClient(req, res);
+      if (!client) return;
       const rl = lookupLimiter.hit(clientIp);
       if (!rl.allowed) {
         logSecurity('rate_limit_lookup', { ip: clientIp });
@@ -824,12 +848,11 @@ const server = http.createServer(async (req, res) => {
       } catch {
         return sendJson(res, 400, { error: 'Référence invalide.' });
       }
-      const body = await readJsonBody(req);
       const db = loadDb();
-      const idx = findClientBooking(db, id, body.email, discordLogin.user(parseCookies(req)));
+      const idx = findClientBooking(db, id, client);
       if (idx === -1) {
         logSecurity('booking_cancel_failed', { ip: clientIp, severity: 'info' });
-        return sendJson(res, 404, { error: BOOKING_NOT_FOUND });
+        return sendJson(res, 404, { error: 'Réservation introuvable sur votre compte Discord.' });
       }
       if (!['en_attente', 'confirmée'].includes(db.bookings[idx].status)) {
         return sendJson(res, 409, { error: 'Cette réservation ne peut plus être annulée en ligne.' });
@@ -844,9 +867,11 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { booking: withReview(db.bookings[idx], db.reviews) });
     }
 
-    // Avis client : même accès que le dossier (référence + email), location terminée, un seul avis
+    // Avis client : compte Discord du dossier, location terminée, un seul avis
     const reviewMatch = pathname.match(/^\/api\/public\/bookings\/([^/]+)\/review$/);
     if (method === 'POST' && reviewMatch) {
+      const client = requireClient(req, res);
+      if (!client) return;
       const rl = lookupLimiter.hit(clientIp);
       if (!rl.allowed) {
         logSecurity('rate_limit_lookup', { ip: clientIp });
@@ -860,10 +885,10 @@ const server = http.createServer(async (req, res) => {
       }
       const body = await readJsonBody(req, 8 * 1024);
       const db = loadDb();
-      const idx = findClientBooking(db, id, body.email, discordLogin.user(parseCookies(req)));
+      const idx = findClientBooking(db, id, client);
       if (idx === -1) {
         logSecurity('booking_review_failed', { ip: clientIp, severity: 'info' });
-        return sendJson(res, 404, { error: BOOKING_NOT_FOUND });
+        return sendJson(res, 404, { error: 'Réservation introuvable sur votre compte Discord.' });
       }
       const booking = db.bookings[idx];
       if (booking.status !== 'terminée') {
