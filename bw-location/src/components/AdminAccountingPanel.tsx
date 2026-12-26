@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Lock, LockOpen, Plus } from 'lucide-react';
-import { Accounting, AccountingWeek, Booking, JournalRow, Payout, UnpaidInstallment } from '../types';
+import { Accounting, AccountingWeek, Booking, JournalRow, PaymentMethod, Payout, UnpaidInstallment } from '../types';
 import * as api from '../api';
 import { JOURNAL_LABELS, SECTOR_LABELS, addDays, downloadJournal, dollars, formatDay, weekLabel } from '../utils/accounting';
+import { PAYMENT_LABELS } from '../utils/receipt';
 import { ActionDialog, DialogConfig, DialogField } from './accounting/ActionDialog';
 import { StatsView } from './accounting/StatsView';
 import { Button, Card, Row, Rows, Section } from './accounting/ui';
@@ -12,7 +13,7 @@ interface AdminAccountingPanelProps {
   failed: boolean;
   bookings: Booking[];
   onChange: (data: Accounting) => void;
-  /** Une remise modifie un dossier, pas seulement la comptabilité */
+  /** Une remise ou un paiement modifie un dossier, pas seulement la comptabilité */
   onBookingsChanged?: () => void;
   onOpenBooking: (booking: Booking) => void;
   onError?: (e: unknown) => void;
@@ -55,6 +56,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
     if (!window.confirm(question)) return;
     try {
       onChange(await api.adminUndoAccounting(kind, id));
+      if (kind === 'payments') onBookingsChanged?.();
     } catch (e) {
       onError?.(e);
     }
@@ -65,9 +67,17 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
       title: 'Confirmer le paiement',
       description: `${items[0].client} a payé ${dollars(sumOf(items))}${items.length > 1 ? ` (${items.length} locations)` : ''}.`,
       submitLabel: 'Marquer comme payé',
-      fields: [dateField('Date du paiement')],
-      onSubmit: async (v) =>
-        onChange(await api.adminPayInstallments(items.map(({ bookingId, number }) => ({ bookingId, number })), v.date)),
+      fields: [
+        {
+          name: 'method', label: 'Moyen de paiement', type: 'select',
+          options: [{ value: '', label: 'Choisir…' }, ...Object.entries(PAYMENT_LABELS).map(([value, label]) => ({ value, label }))],
+        },
+        dateField('Date du paiement'),
+      ],
+      onSubmit: async (v) => {
+        onChange(await api.adminPayInstallments(items.map(({ bookingId, number }) => ({ bookingId, number })), v.date, v.method as PaymentMethod));
+        onBookingsChanged?.();
+      },
     });
 
   const openEntry = (expense: boolean) => {

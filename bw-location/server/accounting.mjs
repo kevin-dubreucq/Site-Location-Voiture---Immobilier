@@ -9,6 +9,8 @@ import { ownerKey } from './externalListings.mjs';
 import { cleanStr } from './security.mjs';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// Mêmes valeurs que PAYMENT_LABELS (src/utils/receipt.ts)
+const PAYMENT_METHODS = { cash_los_santos: 'espèces', maze_bank: 'virement', facture_entreprise: 'facture entreprise' };
 const PICKED_UP = ['clés_remises', 'terminée'];
 const ENDED = ['terminée', 'annulée'];
 
@@ -122,7 +124,7 @@ function buildJournal(ledger) {
     rows.push({
       id: p.id, type: 'paiement', sector: 'vehicules', date: p.date, amount: p.amount, taxes: p.taxes, owner: p.owner, bw: p.bw, commission: p.commission || 0,
       bookingId: p.bookingId, client: p.client, carId: p.carId, carName: p.carName, by: p.by,
-      label: `${paymentLabel(p)}${p.discount ? `, remise de ${p.discount} $ déduite` : ''}`,
+      label: `${paymentLabel(p)}${p.method ? `, ${PAYMENT_METHODS[p.method]}` : ''}${p.discount ? `, remise de ${p.discount} $ déduite` : ''}`,
     });
   }
   for (const e of ledger.entries) {
@@ -299,6 +301,8 @@ export function applyAccounting(db, method, path, body, by, now = new Date()) {
     const bad = checkDated();
     if (bad) return bad;
     if (isClosed(date)) return fail(CLOSED, 409);
+    const { method: paidWith } = body;
+    if (!Object.hasOwn(PAYMENT_METHODS, String(paidWith))) return fail('Choisissez le moyen de paiement.');
     const items = Array.isArray(body.items) ? body.items.slice(0, 200) : [];
     if (items.length === 0) return fail('Aucun paiement choisi.');
     const added = [];
@@ -310,7 +314,7 @@ export function applyAccounting(db, method, path, body, by, now = new Date()) {
       added.push({
         id: newId(), bookingId: booking.id, number: p.number, dueDate: p.dueDate,
         amount: p.amount, taxes: p.taxes, owner: p.owner, bw: p.bw, commission: Math.round(p.bw * COMMISSION_RATE), ...(p.discount > 0 && { discount: p.discount }),
-        ...clientOf(booking), ...carOf(booking), date, by, at: now.toISOString(),
+        ...clientOf(booking), ...carOf(booking), date, by, at: now.toISOString(), method: paidWith,
         ...(p.owner > 0 && {
           ownerKey: listing ? ownerKey(listing.owner) : booking.car.id,
           ownerName: listing ? `${listing.owner.firstName} ${listing.owner.lastName}` : `Propriétaire de ${booking.car.name} (fiche supprimée)`,
@@ -319,6 +323,8 @@ export function applyAccounting(db, method, path, body, by, now = new Date()) {
       });
     }
     ledger.payments.push(...added);
+    // Copié sur le dossier : le client le voit sur son reçu
+    for (const { bookingId } of added) db.bookings.find((b) => b.id === bookingId).paidWith = paidWith;
     return {};
   }
 
@@ -330,6 +336,11 @@ export function applyAccounting(db, method, path, body, by, now = new Date()) {
       return fail('Une part de ce paiement a déjà été versée. Annulez d’abord ce versement.', 409);
     }
     ledger.payments = ledger.payments.filter((x) => x.id !== id);
+    const booking = db.bookings.find((b) => b.id === p.bookingId);
+    if (booking) {
+      booking.paidWith = ledger.payments.filter((x) => x.bookingId === booking.id).at(-1)?.method;
+      if (!booking.paidWith) delete booking.paidWith;
+    }
     return {};
   }
 

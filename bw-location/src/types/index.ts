@@ -28,6 +28,8 @@ export interface TuningSpecs {
   turbo?: boolean;           // Turbo installé
 }
 
+export type PaymentMethod = 'cash_los_santos' | 'maze_bank' | 'facture_entreprise';
+
 export type RateType = 'jour' | 'semaine' | 'mois';
 
 export const RATE_LABELS: Record<RateType, { unit: string; units: string; days: number }> = {
@@ -111,7 +113,7 @@ export interface Booking {
   periods?: number;
   options: BookingOptions;
   driver: DriverInfo;
-  paymentMethodAtCounter: 'cash_los_santos' | 'maze_bank' | 'facture_entreprise';
+  paidWith?: PaymentMethod; // choisi par l'employé en cliquant sur « Payé »
   totalEstimatedPrice: number; // prix avant remise
   discount?: number; // remise en $, accordée depuis la comptabilité
   amountPaidOnline: 0; // Toujours 0$ en ligne
@@ -411,7 +413,6 @@ export interface BookingRequest {
   returnTime: string;
   options: BookingOptions;
   driver: DriverInfo;
-  paymentMethodAtCounter: Booking['paymentMethodAtCounter'];
 }
 
 export const BOOKING_STATUS_LABELS: Record<Booking['status'], string> = {

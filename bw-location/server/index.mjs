@@ -175,7 +175,6 @@ function buildInitialDb() {
             licenseYear: '2010',
             flightOrTrainNumber: 'VOL LSIA 402',
           },
-          paymentMethodAtCounter: 'cash_los_santos',
           totalEstimatedPrice: 270,
           amountPaidOnline: 0,
           createdAt: '2026-12-03T14:30:00.000Z',
@@ -310,7 +309,6 @@ function hasValidCsrf(req, session) {
 const BOOKING_STATUSES = ['en_attente', 'confirmée', 'clés_remises', 'terminée', 'annulée'];
 const CANCEL_NOTICE_MS = 2 * 60 * 60 * 1000; // annulation en ligne jusqu'à 2 h avant le départ
 const frenchWall = (wall) => `${wall.slice(8, 10)}/${wall.slice(5, 7)}/${wall.slice(0, 4)} à ${wall.slice(11, 16)}`;
-const PAYMENT_METHODS = ['cash_los_santos', 'maze_bank', 'facture_entreprise'];
 const ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BOOKING_ID_RE = /^BW-\d{4}-[A-Z0-9]{5,8}$/i;
 
@@ -345,10 +343,6 @@ function buildBookingFromRequest(body, db, discordUser) {
   const options = {};
   for (const k of OPTION_KEYS) options[k] = Boolean(body.options && body.options[k] === true);
 
-  const paymentMethodAtCounter = PAYMENT_METHODS.includes(body.paymentMethodAtCounter)
-    ? body.paymentMethodAtCounter
-    : 'maze_bank'; // virement par défaut
-
   const days = computeDays(pickupDate, pickupTime, returnDate, returnTime);
   const rental = rentalPrice(car, days);
 
@@ -366,7 +360,6 @@ function buildBookingFromRequest(body, db, discordUser) {
       billed: rental.billed, // mois, semaines et jours facturés
       options,
       driver,
-      paymentMethodAtCounter,
       totalEstimatedPrice: rental.price + computeOptionsPrice(options, days),
       // Véhicule de particulier : partage du prix de location, hors options
       ...(car.external ? { split: splitPrice(rental.price) } : {}),

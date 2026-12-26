@@ -1,6 +1,6 @@
 import { DEPOSIT_AMOUNT } from '../data/deposit';
 import { RENTAL_OPTIONS, computeOptionsPrice, optionPrice, selectedOptionLabels } from '../data/rentalOptions';
-import type { Booking } from '../types';
+import type { Booking, PaymentMethod } from '../types';
 import { bookingDurationLabel, bookingCarPrice } from './pricing';
 
 // Contenu du reçu, commun à la fenêtre (BookingConfirmationModal) et au PDF (receiptPdf)
@@ -34,12 +34,11 @@ export const RECEIPT_STATES: Record<Booking['status'], { badge: string; title: (
   },
 };
 
-const PAYMENT_LABELS: Record<Booking['paymentMethodAtCounter'], string> = {
+export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   cash_los_santos: 'Espèces',
   maze_bank: 'Virement',
   facture_entreprise: 'Facture entreprise',
 };
-export const paymentLabel = (b: Booking) => PAYMENT_LABELS[b.paymentMethodAtCounter] ?? PAYMENT_LABELS.cash_los_santos;
 
 /** AAAA-MM-JJ + HH:MM → « 28/12/2026 à 10:00 » */
 export const formatDateTime = (date: string, time: string) => `${date.split('-').reverse().join('/')} à ${time}`;

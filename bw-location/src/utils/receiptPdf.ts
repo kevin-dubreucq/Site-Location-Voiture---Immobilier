@@ -3,7 +3,7 @@ import { locationLabel } from '../data/agencies';
 import { CONTACTS } from '../data/contacts';
 import type { Booking } from '../types';
 import { amountDue, dollars } from './accounting';
-import { RECEIPT_STATES, formatDateTime, isUpcoming, paymentLabel, priceLines, receiptDeposit } from './receipt';
+import { RECEIPT_STATES, formatDateTime, isUpcoming, PAYMENT_LABELS, priceLines, receiptDeposit } from './receipt';
 
 // Reçu en PDF, une page A4 (en mm). Chargé seulement au clic : jsPDF est lourd.
 const PAGE_W = 210;
@@ -156,9 +156,11 @@ export async function buildReceiptPdf(booking: Booking, qrCode?: string): Promis
     style(10.5);
     doc.text('Caution, en plus du total', MARGIN, y);
     right(dollars(receiptDeposit(booking)), y);
-    y += 6.5;
-    doc.text('Moyen de paiement, sur place', MARGIN, y);
-    right(paymentLabel(booking), y);
+    if (booking.paidWith) {
+      y += 6.5;
+      doc.text('Payé par', MARGIN, y);
+      right(PAYMENT_LABELS[booking.paidWith], y);
+    }
     y += 7;
   }
 
