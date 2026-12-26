@@ -26,6 +26,16 @@ export const FAQ_ITEMS: FaqItem[] = [
     answer: 'Oui. Vous vous connectez avec votre compte Discord, sans créer de mot de passe ni donner d’email. Nous lisons seulement votre identifiant, votre pseudo et votre avatar. Vous avez déjà réservé par email ? Connectez-vous, puis ajoutez ce dossier dans « Mes réservations » avec sa référence et votre email.'
   },
   {
+    category: 'Réservation & Annulation',
+    question: 'Combien de temps faut-il attendre la réponse ?',
+    answer: 'Jusqu’à 3 jours, et nous vous gardons vos dates pendant ce temps. Si vous êtes pressé, appelez-nous. Si votre départ est passé quand nous répondons, nous le décalons avec vous, pour la même durée et au même prix, selon les disponibilités du véhicule.'
+  },
+  {
+    category: 'Prise en charge',
+    question: 'À quelles heures puis-je prendre ou rendre un véhicule ?',
+    answer: 'À toute heure, de jour comme de nuit, 7 jours sur 7. Choisissez l’heure en réservant : nous confirmons le rendez-vous avec vous au téléphone.'
+  },
+  {
     category: 'Prise en charge',
     question: 'Où et comment récupérer le véhicule ?',
     answer: 'Après votre demande, nous vous appelons pour convenir ensemble du lieu de retrait. Le jour J, présentez : 1) Votre reçu de réservation (sur smartphone ou imprimé), 2) Votre permis de conduire valide, et 3) Une pièce d’identité en cours de validité.'
