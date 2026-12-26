@@ -1020,8 +1020,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             data={accounting}
             failed={accountingFailed}
             bookings={bookings}
-            onChange={setAccounting}
-            onBookingsChanged={onBookingsChanged}
+            onChange={(d) => {
+              setAccounting(d);
+              onBookingsChanged?.(); // paiement, remise et caution s'affichent aussi sur le dossier et le reçu
+            }}
             onOpenBooking={(b) => setSelectedBookingId(b.id)}
             onError={onAdminError}
           />
