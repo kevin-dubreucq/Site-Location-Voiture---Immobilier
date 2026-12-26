@@ -297,9 +297,9 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                     Config GTA : Moteur Nv.{car.tuning?.engineLevel || 3} • Trans. Nv.{car.tuning?.transmissionLevel || 3} • Freins Nv.{car.tuning?.brakesLevel || 3} • Susp. Nv.{car.tuning?.suspensionLevel || 3}
                   </div>
                   <div className="text-terracotta-700 font-semibold">
-                    {car.pricePerDay} € / jour
-                    {car.pricePerWeek ? ` • ${car.pricePerWeek} € / semaine` : ''}
-                    {car.pricePerMonth ? ` • ${car.pricePerMonth} € / mois` : ''}
+                    {car.pricePerDay} $ / jour
+                    {car.pricePerWeek ? ` • ${car.pricePerWeek} $ / semaine` : ''}
+                    {car.pricePerMonth ? ` • ${car.pricePerMonth} $ / mois` : ''}
                   </div>
                 </div>
               </div>
@@ -327,7 +327,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                     >
                       <span className="block">Au {RATE_LABELS[t].unit}</span>
                       <span className="block text-[11px] font-semibold text-terracotta-700">
-                        {unitPrice(car, t)} € / {RATE_LABELS[t].unit}
+                        {unitPrice(car, t)} $ / {RATE_LABELS[t].unit}
                       </span>
                     </button>
                   ))}
@@ -442,11 +442,11 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
 
               <div className="p-3.5 rounded-xl bg-petrol-900/5 border border-petrol-900/10 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
                 <span className="font-medium text-petrol-950">Durée : <strong className="text-terracotta-600">{duration}</strong></span>
-                <span className="font-semibold text-petrol-950">Sous-total véhicule : {baseCarPrice} €</span>
+                <span className="font-semibold text-petrol-950">Sous-total véhicule : {baseCarPrice} $</span>
               </div>
               {saved > 0 && (
                 <p className="text-xs text-stone-600">
-                  Tarif {billed.mois > 0 ? 'mois' : 'semaine'} appliqué automatiquement : {saved} € de moins qu’au tarif jour.
+                  Tarif {billed.mois > 0 ? 'mois' : 'semaine'} appliqué automatiquement : {saved} $ de moins qu’au tarif jour.
                 </p>
               )}
             </div>
@@ -485,10 +485,10 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                   </div>
                   <div className="text-right shrink-0">
                     <span className="text-xs font-bold text-petrol-950">
-                      {o.per === 'jour' ? `+${o.price} € / jour` : `${o.price} € forfait`}
+                      {o.per === 'jour' ? `+${o.price} $ / jour` : `${o.price} $ forfait`}
                     </span>
                     {o.per === 'jour' && (
-                      <span className="block text-[10px] text-stone-400">({optionPrice(o, days)} € pour {days} j)</span>
+                      <span className="block text-[10px] text-stone-400">({optionPrice(o, days)} $ pour {days} j)</span>
                     )}
                   </div>
                 </label>
@@ -628,19 +628,19 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
               <div className="bg-sand-50 p-4 rounded-2xl border border-sand-200 text-xs space-y-2">
                 <div className="flex justify-between text-stone-600">
                   <span>Véhicule : {car.name} ({duration})</span>
-                  <span className="font-semibold text-petrol-950">{baseCarPrice} €</span>
+                  <span className="font-semibold text-petrol-950">{baseCarPrice} $</span>
                 </div>
 
                 {RENTAL_OPTIONS.filter((o) => options[o.key]).map((o) => (
                   <div key={o.key} className="flex justify-between text-stone-600">
                     <span>{o.label}</span>
-                    <span className="font-semibold text-petrol-950">+{optionPrice(o, days)} €</span>
+                    <span className="font-semibold text-petrol-950">+{optionPrice(o, days)} $</span>
                   </div>
                 ))}
 
                 <div className="pt-2 border-t border-sand-300 flex justify-between text-sm font-bold text-petrol-950">
                   <span>Total estimé à régler sur place :</span>
-                  <span className="text-base text-terracotta-600">{totalEstimatedPrice} €</span>
+                  <span className="text-base text-terracotta-600">{totalEstimatedPrice} $</span>
                 </div>
               </div>
 

@@ -225,7 +225,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
             <div className="flex items-center gap-4 w-full sm:w-auto">
               <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
               <span className="whitespace-nowrap">
-                Budget max <strong className="font-mono text-white font-medium ml-1">{maxPriceChoice === null ? 'sans limite' : `${maxPrice.toLocaleString('fr-FR')} € / jour`}</strong>
+                Budget max <strong className="font-mono text-white font-medium ml-1">{maxPriceChoice === null ? 'sans limite' : `${maxPrice.toLocaleString('fr-FR')} $ / jour`}</strong>
               </span>
               <input
                 type="range"
@@ -369,7 +369,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
                         <Check className="w-3.5 h-3.5 shrink-0" />
                         {car.includedKm}
                       </div>
-                      <div>Caution : <span className="font-mono text-white/70">{car.depositAmount} €</span></div>
+                      <div>Caution : <span className="font-mono text-white/70">{car.depositAmount} $</span></div>
                     </div>
 
                     {/* Prix + actions */}
@@ -387,10 +387,10 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
                           </span>
                         )}
                         <div className="flex flex-wrap items-baseline gap-x-2">
-                          <span className="font-mono text-2xl text-white whitespace-nowrap">{car.pricePerDay} €</span>
+                          <span className="font-mono text-2xl text-white whitespace-nowrap">{car.pricePerDay} $</span>
                           <span className="text-[11px] text-white/40 whitespace-nowrap">/ jour</span>
                           {car.originalPrice && (
-                            <span className="font-mono text-[12px] text-white/35 line-through whitespace-nowrap">{car.originalPrice} €</span>
+                            <span className="font-mono text-[12px] text-white/35 line-through whitespace-nowrap">{car.originalPrice} $</span>
                           )}
                         </div>
                       </div>

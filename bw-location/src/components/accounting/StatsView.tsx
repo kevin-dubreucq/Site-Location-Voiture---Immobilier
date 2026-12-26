@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Accounting } from '../../types';
-import { addDays, euros, formatDay, monthLabel, weekLabel } from '../../utils/accounting';
+import { addDays, dollars, formatDay, monthLabel, weekLabel } from '../../utils/accounting';
 import { Card, Section } from './ui';
 
 const WEEKS_SHOWN = 8;
@@ -28,15 +28,15 @@ export const StatsView: React.FC<{ data: Accounting; onSelectWeek: (start: strin
       <Section title="CA des 8 dernières semaines">
         <div className="p-4 sm:p-5">
           <p className="text-sm text-stone-600" aria-live="polite">
-            {weekLabel(shown.start)} : <strong className="text-petrol-950">{euros(shown.ca)}</strong>
-            {`, ${diff === 0 ? 'comme' : `${euros(Math.abs(diff))} de ${diff > 0 ? 'plus' : 'moins'} que`} la semaine d’avant`}
+            {weekLabel(shown.start)} : <strong className="text-petrol-950">{dollars(shown.ca)}</strong>
+            {`, ${diff === 0 ? 'comme' : `${dollars(Math.abs(diff))} de ${diff > 0 ? 'plus' : 'moins'} que`} la semaine d’avant`}
           </p>
           <div className="mt-4 flex items-end gap-1 h-44 border-b border-sand-300">
             {bars.map((b) => (
               <button
                 key={b.start}
                 type="button"
-                aria-label={`${weekLabel(b.start)} : ${euros(b.ca)}. Ouvrir la semaine`}
+                aria-label={`${weekLabel(b.start)} : ${dollars(b.ca)}. Ouvrir la semaine`}
                 onClick={() => onSelectWeek(b.start)}
                 onMouseEnter={() => setHovered(b.start)}
                 onMouseLeave={() => setHovered(null)}
@@ -70,9 +70,9 @@ export const StatsView: React.FC<{ data: Accounting; onSelectWeek: (start: strin
           period === 'all' ? data.months.reduce((t, m) => t + m[key], 0) : month?.[key] ?? 0;
         return (
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-            <Card label="CA encaissé" value={euros(sum('ca'))} />
-            <Card label="Dépenses" value={euros(sum('expenses'))} />
-            <Card label="Bénéfice" value={euros(sum('profit'))} note="Après taxes, propriétaires et dépenses" />
+            <Card label="CA encaissé" value={dollars(sum('ca'))} />
+            <Card label="Dépenses" value={dollars(sum('expenses'))} />
+            <Card label="Bénéfice" value={dollars(sum('profit'))} note="Après taxes, propriétaires et dépenses" />
           </div>
         );
       })()}
@@ -84,7 +84,7 @@ export const StatsView: React.FC<{ data: Accounting; onSelectWeek: (start: strin
               <span className="min-w-0 break-words text-stone-700">
                 <strong className="text-petrol-950">{i + 1}. {v.carName}</strong> · {v.payments} paiement{v.payments > 1 ? 's' : ''}
               </span>
-              <strong className="shrink-0 text-petrol-950">{euros(v.amount)}</strong>
+              <strong className="shrink-0 text-petrol-950">{dollars(v.amount)}</strong>
             </li>
           ))}
         </ol>

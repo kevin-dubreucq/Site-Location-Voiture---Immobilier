@@ -91,7 +91,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ cars, categories, 
       <div>
         <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40 mb-3">
           Budget / jour
-          <span className="font-mono text-[12px] normal-case tracking-normal text-white">{maxPriceChoice === null ? 'sans limite' : `≤ ${maxPrice.toLocaleString('fr-FR')} €`}</span>
+          <span className="font-mono text-[12px] normal-case tracking-normal text-white">{maxPriceChoice === null ? 'sans limite' : `≤ ${maxPrice.toLocaleString('fr-FR')} $`}</span>
         </div>
         <input
           type="range"
@@ -316,18 +316,18 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ cars, categories, 
 
                       <div className="flex items-center gap-1.5 text-[12px] text-emerald-300/90 mt-4">
                         <Check className="w-3.5 h-3.5" />
-                        {car.includedKm} · caution <span className="font-mono">{car.depositAmount} €</span>
+                        {car.includedKm} · caution <span className="font-mono">{car.depositAmount} $</span>
                       </div>
                     </div>
 
                     <div className="p-4 sm:p-5 md:border-l border-t md:border-t-0 border-white/10 flex max-sm:flex-col md:flex-col justify-between max-sm:items-stretch items-end md:items-stretch gap-4 bg-ink-950/40">
                       <div className="md:text-right">
                         <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">Total {days} j</div>
-                        <div className="font-mono text-3xl text-white mt-1">{total} €</div>
+                        <div className="font-mono text-3xl text-white mt-1">{total} $</div>
                         {converted && <div className="text-[12px] text-ember-400 mt-0.5">Tarif {converted}</div>}
                         <div className="text-[12px] text-white/45 mt-0.5">
-                          <span className="font-mono">{car.pricePerDay} €</span> / jour
-                          {car.originalPrice && <span className="font-mono line-through ml-1.5 text-white/30">{car.originalPrice} €</span>}
+                          <span className="font-mono">{car.pricePerDay} $</span> / jour
+                          {car.originalPrice && <span className="font-mono line-through ml-1.5 text-white/30">{car.originalPrice} $</span>}
                         </div>
                       </div>
                       <div className="flex max-sm:flex-row-reverse md:flex-col gap-2 max-sm:*:flex-1">

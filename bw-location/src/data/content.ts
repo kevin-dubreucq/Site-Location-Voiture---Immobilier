@@ -13,7 +13,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     category: 'Paiement & Caution',
     question: 'Comment fonctionne la caution / dépôt de garantie ?',
-    answer: 'Un dépôt de garantie est enregistré au moment de la signature du contrat, à la remise des clés. Il est de 16 150 €, le même pour tous les véhicules. Avec l’option « Assurance casse », rien n’est retenu dessus pour la casse.'
+    answer: 'Un dépôt de garantie est enregistré au moment de la signature du contrat, à la remise des clés. Il est de 16 150 $, le même pour tous les véhicules. Avec l’option « Assurance casse », rien n’est retenu dessus pour la casse.'
   },
   {
     category: 'Réservation & Annulation',

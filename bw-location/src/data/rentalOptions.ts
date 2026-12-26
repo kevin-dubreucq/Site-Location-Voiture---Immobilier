@@ -57,7 +57,7 @@ export const computeOptionsPrice = (options: Record<string, boolean>, days: numb
 
 // Libellés des options cochées (les anciennes réservations gardent leurs anciennes clés)
 const LEGACY_LABELS: Record<string, string> = {
-  zeroDeductible: 'Pack Sérénité 0 € franchise',
+  zeroDeductible: 'Pack Sérénité 0 $ franchise',
   extraDriver: 'Conducteur additionnel',
   childSeat: 'Siège enfant',
   snowChains: 'Chaînes neige',

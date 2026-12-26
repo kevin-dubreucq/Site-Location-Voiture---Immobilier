@@ -424,7 +424,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="text-[11px] font-semibold text-stone-700 block mb-1">Prix par jour (€) *</label>
+                <label className="text-[11px] font-semibold text-stone-700 block mb-1">Prix par jour ($) *</label>
                 <input
                   type="number"
                   min="1"
@@ -436,7 +436,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
               </div>
 
               <div>
-                <label className="text-[11px] font-semibold text-stone-700 block mb-1">Prix barré / d'origine (€)</label>
+                <label className="text-[11px] font-semibold text-stone-700 block mb-1">Prix barré / d'origine ($)</label>
                 <input
                   type="number"
                   min="0"

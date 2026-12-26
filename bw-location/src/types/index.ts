@@ -112,7 +112,7 @@ export interface Booking {
   driver: DriverInfo;
   paymentMethodAtCounter: 'cash_los_santos' | 'maze_bank' | 'facture_entreprise';
   totalEstimatedPrice: number; // prix avant remise
-  discount?: number; // remise en €, accordée depuis la comptabilité
+  discount?: number; // remise en $, accordée depuis la comptabilité
   amountPaidOnline: 0; // Toujours 0$ en ligne
   createdAt: string;
   status: 'en_attente' | 'confirmée' | 'clés_remises' | 'terminée' | 'annulée';

@@ -94,7 +94,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
 
             <div className="bg-white/10 backdrop-blur-md border border-white/20 p-2 sm:p-3 rounded-xl text-right shrink-0">
               <div className="text-xl sm:text-2xl font-bold font-serif text-white">
-                {car.pricePerDay} €
+                {car.pricePerDay} $
                 <span className="text-xs font-normal text-sand-300 font-sans ml-1">/ jour</span>
               </div>
               <span className="text-[11px] font-semibold text-terracotta-300 block">
@@ -249,7 +249,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
               </strong>
               <span>
                 En confirmant votre réservation, ce véhicule vous est garanti et bloqué avec un reçu de réservation. 
-                Le lieu de retrait est fixé par téléphone ; le règlement se fait à la remise des clés. Caution : {car.depositAmount} €.
+                Le lieu de retrait est fixé par téléphone ; le règlement se fait à la remise des clés. Caution : {car.depositAmount} $.
               </span>
             </div>
           </div>

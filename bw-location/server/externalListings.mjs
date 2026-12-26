@@ -130,8 +130,8 @@ export function publishedCars(listings) {
       external: true,
       features: [
         ...car.features,
-        ...(car.pricePerWeek ? [`Tarif semaine : ${car.pricePerWeek} €`] : []),
-        ...(car.pricePerMonth ? [`Tarif mois : ${car.pricePerMonth} €`] : []),
+        ...(car.pricePerWeek ? [`Tarif semaine : ${car.pricePerWeek} $`] : []),
+        ...(car.pricePerMonth ? [`Tarif mois : ${car.pricePerMonth} $`] : []),
       ],
     }));
 }

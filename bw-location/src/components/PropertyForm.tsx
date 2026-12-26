@@ -103,11 +103,11 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ property, onSubmit, 
           </select>
         </label>
         <label className={labelCls}>
-          {f.deal === 'location' ? 'Loyer par semaine (€)' : 'Prix de vente (€)'}
+          {f.deal === 'location' ? 'Loyer par semaine ($)' : 'Prix de vente ($)'}
           <input required type="number" min={1} step={1} {...text('price')} className={inputCls} />
         </label>
         {f.deal === 'location' && (
-          <label className={labelCls}>Caution (€, facultatif)<input type="number" min={0} step={1} {...text('deposit')} className={inputCls} /></label>
+          <label className={labelCls}>Caution ($, facultatif)<input type="number" min={0} step={1} {...text('deposit')} className={inputCls} /></label>
         )}
         <label className={labelCls}>
           Statut

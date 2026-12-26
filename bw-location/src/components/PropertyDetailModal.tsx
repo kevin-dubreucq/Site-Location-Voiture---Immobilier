@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { MapPin, X } from 'lucide-react';
 import { Property } from '../types';
 import { DEAL_LABELS, propertyFacts, propertyPrice } from '../data/properties';
-import { euros } from '../utils/accounting';
+import { dollars } from '../utils/accounting';
 import { useBackToClose } from '../utils/useBackToClose';
 import { Logo } from './ui/Logo';
 import { PropertyImage } from './ui/PropertyImage';
@@ -76,7 +76,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({ proper
 
             <div>
               <p className="text-2xl font-bold font-serif text-petrol-950">{propertyPrice(p)}</p>
-              {p.deposit > 0 && <p className="text-sm text-stone-600">Caution : {euros(p.deposit)}</p>}
+              {p.deposit > 0 && <p className="text-sm text-stone-600">Caution : {dollars(p.deposit)}</p>}
             </div>
 
             {propertyFacts(p).length > 0 && <p className="text-sm text-stone-700">{propertyFacts(p).join(' · ')}</p>}

@@ -1,6 +1,6 @@
 import type { Accounting, Booking, JournalRow } from '../types';
 
-export const euros = (n: number) => `${n.toLocaleString('fr-FR')} €`;
+export const dollars = (n: number) => `${n.toLocaleString('fr-FR')} $`;
 
 /** Prix d'un dossier, remise déduite. */
 export const amountDue = (b: Pick<Booking, 'totalEstimatedPrice' | 'discount'>) => b.totalEstimatedPrice - (b.discount ?? 0);

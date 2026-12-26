@@ -63,7 +63,7 @@ const clientOf = (booking) => ({
 });
 const carOf = (booking) => ({ carId: booking.car.id, carName: booking.car.name });
 
-// Remise sur un dossier : booking.discount (en €) baisse ce qu'il reste à payer.
+// Remise sur un dossier : booking.discount (en $) baisse ce qu'il reste à payer.
 // totalEstimatedPrice reste le prix avant remise. Chaque paiement garde la part de remise qu'il a déjà déduite.
 // Le motif et l'employé restent dans db.accounting.discounts : le client reçoit son dossier, pas la comptabilité.
 const usedDiscount = (ledger, bookingId) =>
@@ -118,7 +118,7 @@ function buildJournal(ledger) {
     rows.push({
       id: p.id, type: 'paiement', sector: 'vehicules', date: p.date, amount: p.amount, taxes: p.taxes, owner: p.owner, bw: p.bw,
       bookingId: p.bookingId, client: p.client, carId: p.carId, carName: p.carName, by: p.by,
-      label: `${paymentLabel(p)}${p.discount ? `, remise de ${p.discount} € déduite` : ''}`,
+      label: `${paymentLabel(p)}${p.discount ? `, remise de ${p.discount} $ déduite` : ''}`,
     });
   }
   for (const e of ledger.entries) {
@@ -302,21 +302,21 @@ export function applyAccounting(db, method, path, body, by, now = new Date()) {
     return {};
   }
 
-  // Remise sur ce qu'il reste à payer d'un dossier, en € ou en % du prix. 0 la retire.
+  // Remise sur ce qu'il reste à payer d'un dossier, en $ ou en % du prix. 0 la retire.
   if (resource === 'discounts' && method === 'PUT') {
     const booking = db.bookings.find((b) => b.id === id);
     if (!booking) return fail('Dossier introuvable.', 404);
     if (booking.status === 'annulée') return fail('Ce dossier est annulé.', 409);
     const percent = body.unit === 'percent';
-    if (!percent && body.unit !== 'euros') return fail('Choisissez une remise en € ou en %.');
+    if (!percent && body.unit !== 'dollars') return fail('Choisissez une remise en $ ou en %.');
     const value = percent ? Number(body.value) : amountOf(body.value, 0);
     if (value === null || !Number.isFinite(value) || value < 0 || (percent && value > 100)) return fail('Montant de la remise invalide.');
     const amount = percent ? Math.round((booking.totalEstimatedPrice * value) / 100) : value;
     const used = usedDiscount(ledger, id);
     const open = openBalance(booking, ledger)?.bw ?? 0;
-    if (amount < used) return fail(`${used} € de remise sont déjà déduits d’un paiement reçu. Annulez d’abord ce paiement.`, 409);
+    if (amount < used) return fail(`${used} $ de remise sont déjà déduits d’un paiement reçu. Annulez d’abord ce paiement.`, 409);
     if (amount > used && open === 0) return fail('Ce dossier est déjà payé. Utilisez un remboursement.', 409);
-    if (amount > used + open) return fail(`La remise ne peut pas dépasser ${used + open} €, ${booking.split ? 'la part de B & W sur ce véhicule de particulier' : 'ce qu’il reste à payer'}.`);
+    if (amount > used + open) return fail(`La remise ne peut pas dépasser ${used + open} $, ${booking.split ? 'la part de B & W sur ce véhicule de particulier' : 'ce qu’il reste à payer'}.`);
     if (amount === 0) {
       delete booking.discount;
       delete ledger.discounts[id];

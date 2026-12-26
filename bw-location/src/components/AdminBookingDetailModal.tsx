@@ -327,8 +327,8 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
                 <p>La fiche du propriétaire a été supprimée.</p>
               )}
               <p>
-                Location hors options : <strong>{booking.split.base.toLocaleString('fr-FR')} €</strong>, soit {booking.split.taxes.toLocaleString('fr-FR')} € de taxes,{' '}
-                <strong>{booking.split.owner.toLocaleString('fr-FR')} € au propriétaire</strong> et {booking.split.bw.toLocaleString('fr-FR')} € à B & W.
+                Location hors options : <strong>{booking.split.base.toLocaleString('fr-FR')} $</strong>, soit {booking.split.taxes.toLocaleString('fr-FR')} $ de taxes,{' '}
+                <strong>{booking.split.owner.toLocaleString('fr-FR')} $ au propriétaire</strong> et {booking.split.bw.toLocaleString('fr-FR')} $ à B & W.
               </p>
             </div>
           )}

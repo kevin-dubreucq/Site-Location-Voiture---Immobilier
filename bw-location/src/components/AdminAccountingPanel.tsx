@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Lock, LockOpen, Plus } from 'lucide-react';
 import { Accounting, AccountingWeek, Booking, JournalRow, UnpaidInstallment } from '../types';
 import * as api from '../api';
-import { JOURNAL_LABELS, SECTOR_LABELS, addDays, downloadJournal, euros, formatDay, weekLabel } from '../utils/accounting';
+import { JOURNAL_LABELS, SECTOR_LABELS, addDays, downloadJournal, dollars, formatDay, weekLabel } from '../utils/accounting';
 import { ActionDialog, DialogConfig, DialogField } from './accounting/ActionDialog';
 import { StatsView } from './accounting/StatsView';
 import { Button, Card, Row, Rows, Section } from './accounting/ui';
@@ -61,7 +61,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
   const openPay = (items: UnpaidInstallment[]) =>
     setDialog({
       title: 'Confirmer le paiement',
-      description: `${items[0].client} a payé ${euros(sumOf(items))}${items.length > 1 ? ` (${items.length} locations)` : ''}.`,
+      description: `${items[0].client} a payé ${dollars(sumOf(items))}${items.length > 1 ? ` (${items.length} locations)` : ''}.`,
       submitLabel: 'Marquer comme payé',
       fields: [dateField('Date du paiement')],
       onSubmit: async (v) =>
@@ -76,7 +76,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
       submitLabel: 'Ajouter',
       fields: [
         { name: 'kind', label: 'Type', type: 'select', value: kinds[0], options: kinds.map((k) => ({ value: k, label: JOURNAL_LABELS[k] })) },
-        { name: 'amount', label: 'Montant en €', type: 'number', min: 1 },
+        { name: 'amount', label: 'Montant en $', type: 'number', min: 1 },
         { name: 'label', label: 'Motif', type: 'text' },
         ...(expense ? [] : [{ name: 'sector', label: 'Activité', type: 'select' as const, value: 'vehicules', options: Object.entries(SECTOR_LABELS).map(([value, label]) => ({ value, label })) }]),
         {
@@ -101,7 +101,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
     setDialog({
       title: current ? 'Modifier la remise' : 'Faire une remise',
       description: [
-        booking && `${booking.driver.firstName} ${booking.driver.lastName} · ${booking.car.name}, ${euros(booking.totalEstimatedPrice)} avant remise.`,
+        booking && `${booking.driver.firstName} ${booking.driver.lastName} · ${booking.car.name}, ${dollars(booking.totalEstimatedPrice)} avant remise.`,
         current ? 'Indiquez la nouvelle remise totale, ou 0 pour la retirer.' : 'Elle baisse ce que le client doit payer au départ.',
         (!booking || booking.car.external) && 'Sur un véhicule de particulier, elle est prise sur la part de B & W.',
       ].filter(Boolean).join(' '),
@@ -113,7 +113,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
               name: 'bookingId', label: 'Dossier', type: 'select' as const,
               options: [{ value: '', label: 'Choisir…' }, ...payable.map((b) => ({ value: b.id, label: `${b.driver.firstName} ${b.driver.lastName} · ${b.car.name} · ${b.id}` }))],
             }]),
-        { name: 'unit', label: 'Remise en', type: 'select', value: 'euros', options: [{ value: 'euros', label: '€' }, { value: 'percent', label: '% du prix' }] },
+        { name: 'unit', label: 'Remise en', type: 'select', value: 'dollars', options: [{ value: 'dollars', label: '$' }, { value: 'percent', label: '% du prix' }] },
         { name: 'value', label: 'Valeur', type: 'number', value: current ? String(current.amount) : '', min: current ? 0 : 1 },
         { name: 'reason', label: 'Motif (le client ne le voit pas)', type: 'text', value: current?.reason ?? '' },
       ],
@@ -131,7 +131,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
       submitLabel: 'Ajouter',
       fields: [
         { name: 'kind', label: 'Type', type: 'select', value: 'loyer', options: (['loyer', 'vente'] as const).map((k) => ({ value: k, label: JOURNAL_LABELS[k] })) },
-        { name: 'amount', label: 'Montant en €', type: 'number', min: 1 },
+        { name: 'amount', label: 'Montant en $', type: 'number', min: 1 },
         { name: 'label', label: 'Bien et client', type: 'text' },
         dateField('Date'),
       ],
@@ -166,10 +166,10 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
               Voir le dossier {p.bookingId}
             </button>
           ),
-          p.discount > 0 && `Remise de ${euros(p.discount)} déduite`,
-          p.external && `Véhicule de particulier : ${euros(p.bw)} pour B & W`,
+          p.discount > 0 && `Remise de ${dollars(p.discount)} déduite`,
+          p.external && `Véhicule de particulier : ${dollars(p.bw)} pour B & W`,
         ]}
-        amount={euros(p.amount)}
+        amount={dollars(p.amount)}
         actions={
           <>
             <Button onClick={() => openDiscount(p.bookingId)}>Remise</Button>
@@ -188,14 +188,14 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
         [formatDay(r.date), r.sector === 'immobilier' && SECTOR_LABELS.immobilier, r.client && r.label, r.carName].filter(Boolean).join(' · '),
         `Saisi par ${r.by}${r.bookingId ? ` · ${r.bookingId}` : ''}`,
       ]}
-      amount={euros(r.amount)}
+      amount={dollars(r.amount)}
       actions={
         week.closed ? null : (
           <Button
             onClick={() =>
               r.type === 'caution_retenue'
                 ? undo('Annuler la restitution de cette caution ? Elle repassera « en main ».', 'deposits', r.id)
-                : undo(`Annuler « ${JOURNAL_LABELS[r.type]} » de ${euros(Math.abs(r.amount))} ?`, r.type === 'paiement' ? 'payments' : 'entries', r.id)
+                : undo(`Annuler « ${JOURNAL_LABELS[r.type]} » de ${dollars(Math.abs(r.amount))} ?`, r.type === 'paiement' ? 'payments' : 'entries', r.id)
             }
           >
             Annuler
@@ -259,23 +259,23 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <Card label="CA encaissé" value={euros(week.ca)} note={week.adjustments ? `Dont ${euros(week.adjustments)} d’ajustements` : 'Paiements confirmés'} />
-            <Card label="Reste à encaisser" value={euros(week.remaining)} note={`${weekUnpaid.length} paiement${weekUnpaid.length > 1 ? 's' : ''} prévu${weekUnpaid.length > 1 ? 's' : ''}`} />
-            <Card label="Dépenses" value={euros(week.expenses)} />
+            <Card label="CA encaissé" value={dollars(week.ca)} note={week.adjustments ? `Dont ${dollars(week.adjustments)} d’ajustements` : 'Paiements confirmés'} />
+            <Card label="Reste à encaisser" value={dollars(week.remaining)} note={`${weekUnpaid.length} paiement${weekUnpaid.length > 1 ? 's' : ''} prévu${weekUnpaid.length > 1 ? 's' : ''}`} />
+            <Card label="Dépenses" value={dollars(week.expenses)} />
             <Card
               label="Bénéfice"
-              value={euros(week.profit)}
-              note={week.owner + week.taxes > 0 ? `Après ${euros(week.owner)} aux propriétaires et ${euros(week.taxes)} de taxes` : 'CA moins dépenses'}
+              value={dollars(week.profit)}
+              note={week.owner + week.taxes > 0 ? `Après ${dollars(week.owner)} aux propriétaires et ${dollars(week.taxes)} de taxes` : 'CA moins dépenses'}
             />
           </div>
 
           <Section title="Total de la semaine">
             <Rows>
-              <Row title="Véhicules loués" details={[`${plural(rentedCars, 'véhicule')} avec un paiement reçu`, 'Remises, ajustements et cautions retenues compris']} amount={euros(week.caVehicles)} />
-              <Row title="Immobilier" details={[plural(propertyRows, 'encaissement')]} amount={euros(week.caProperty)} />
+              <Row title="Véhicules loués" details={[`${plural(rentedCars, 'véhicule')} avec un paiement reçu`, 'Remises, ajustements et cautions retenues compris']} amount={dollars(week.caVehicles)} />
+              <Row title="Immobilier" details={[plural(propertyRows, 'encaissement')]} amount={dollars(week.caProperty)} />
               <li className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-4 bg-sand-100 font-bold text-petrol-950">
                 <span className="text-sm">Total</span>
-                <span className="text-lg font-serif whitespace-nowrap">{euros(week.ca)}</span>
+                <span className="text-lg font-serif whitespace-nowrap">{dollars(week.ca)}</span>
               </li>
             </Rows>
           </Section>
@@ -304,8 +304,8 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
                   <Row
                     key={d.bookingId}
                     title={`${d.client} · ${d.carName}`}
-                    details={[d.reason, `Saisie par ${d.by} · ${d.bookingId}`, d.used > 0 && `${euros(d.used)} déjà déduits d’un paiement reçu`]}
-                    amount={euros(d.amount)}
+                    details={[d.reason, `Saisie par ${d.by} · ${d.bookingId}`, d.used > 0 && `${dollars(d.used)} déjà déduits d’un paiement reçu`]}
+                    amount={dollars(d.amount)}
                     actions={<Button onClick={() => openDiscount(d.bookingId)}>Modifier</Button>}
                   />
                 ))}
@@ -324,12 +324,12 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
 
       {view === 'late' && (
         <>
-          <Card label="Total dû par les clients en retard" value={euros(sumOf(late))} note={`${lateByClient.length} client${lateByClient.length > 1 ? 's' : ''}`} />
+          <Card label="Total dû par les clients en retard" value={dollars(sumOf(late))} note={`${lateByClient.length} client${lateByClient.length > 1 ? 's' : ''}`} />
           {lateByClient.length === 0 && <Section title="Impayés" empty="Aucun client en retard." />}
           {lateByClient.map((items) => (
             <Section
               key={items[0].clientKey}
-              title={`${items[0].client} doit ${euros(sumOf(items))}${items[0].phone ? ` · ${items[0].phone}` : ''}`}
+              title={`${items[0].client} doit ${dollars(sumOf(items))}${items[0].phone ? ` · ${items[0].phone}` : ''}`}
               action={items.length > 1 && <Button tone="gold" onClick={() => openPay(items)}>Tout est payé</Button>}
             >
               <Rows>{items.map(unpaidRow)}</Rows>
@@ -340,7 +340,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
 
       {view === 'deposits' && (
         <>
-          <Card label="Cautions en main" value={euros(sumOf(held))} note={`${held.length} caution${held.length > 1 ? 's' : ''} à rendre`} />
+          <Card label="Cautions en main" value={dollars(sumOf(held))} note={`${held.length} caution${held.length > 1 ? 's' : ''} à rendre`} />
           <Section title="À recevoir" empty={data.expectedDeposits.length === 0 ? 'Aucune caution attendue.' : undefined}>
             <Rows>
               {data.expectedDeposits.map((d) => (
@@ -348,14 +348,14 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
                   key={d.bookingId}
                   title={`${d.client} · ${d.carName}`}
                   details={[[d.phone, d.bookingId].filter(Boolean).join(' · ')]}
-                  amount={euros(d.amount)}
+                  amount={dollars(d.amount)}
                   actions={
                     <Button
                       tone="gold"
                       onClick={() =>
                         setDialog({
                           title: 'Caution reçue',
-                          description: `${d.client} a remis ${euros(d.amount)} de caution.`,
+                          description: `${d.client} a remis ${dollars(d.amount)} de caution.`,
                           submitLabel: 'Enregistrer',
                           fields: [dateField('Date de réception')],
                           onSubmit: async (v) => onChange(await api.adminReceiveDeposit(d.bookingId, v.date)),
@@ -376,7 +376,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
                   key={d.id}
                   title={`${d.client} · ${d.carName}`}
                   details={[`Reçue le ${formatDay(d.receivedOn)} par ${d.receivedBy} · ${d.bookingId}`]}
-                  amount={euros(d.amount)}
+                  amount={dollars(d.amount)}
                   actions={
                     <>
                       <Button onClick={() => undo('Annuler la réception de cette caution ?', 'deposits', d.id)}>Annuler</Button>
@@ -385,10 +385,10 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
                         onClick={() =>
                           setDialog({
                             title: 'Rendre la caution',
-                            description: `Caution de ${euros(d.amount)}. La somme retenue s’ajoute au CA : ne pas la saisir aussi en « Dégâts facturés ».`,
+                            description: `Caution de ${dollars(d.amount)}. La somme retenue s’ajoute au CA : ne pas la saisir aussi en « Dégâts facturés ».`,
                             submitLabel: 'Enregistrer',
                             fields: [
-                              { name: 'retained', label: 'Montant retenu en €', type: 'number', value: '0', min: 0, max: d.amount },
+                              { name: 'retained', label: 'Montant retenu en $', type: 'number', value: '0', min: 0, max: d.amount },
                               { name: 'reason', label: 'Motif de la retenue', type: 'text', optional: true },
                               dateField('Date de restitution'),
                             ],
@@ -414,9 +414,9 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
                     title={`${d.client} · ${d.carName}`}
                     details={[
                       `Rendue le ${formatDay(d.returnedOn!)} par ${d.returnedBy} · ${d.bookingId}`,
-                      d.retained > 0 && `${euros(d.retained)} retenus : ${d.reason}`,
+                      d.retained > 0 && `${dollars(d.retained)} retenus : ${d.reason}`,
                     ]}
-                    amount={euros(d.amount - d.retained)}
+                    amount={dollars(d.amount - d.retained)}
                     actions={<Button onClick={() => undo('Annuler cette restitution ? La caution repassera « en main ».', 'deposits', d.id)}>Annuler</Button>}
                   />
                 ))}
@@ -428,7 +428,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
 
       {view === 'payouts' && (
         <>
-          <Card label="Total à reverser" value={euros(sumOf(data.outstanding))} note="Sur les locations de véhicules de particuliers déjà payées" />
+          <Card label="Total à reverser" value={dollars(sumOf(data.outstanding))} note="Sur les locations de véhicules de particuliers déjà payées" />
           <Section title="À verser" empty={data.outstanding.length === 0 ? 'Rien à reverser pour l’instant.' : undefined}>
             <Rows>
               {data.outstanding.map((g) => (
@@ -436,14 +436,14 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
                   key={g.key}
                   title={g.name}
                   details={[[g.phone, `${g.paymentIds.length} paiement${g.paymentIds.length > 1 ? 's' : ''} reçu${g.paymentIds.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')]}
-                  amount={euros(g.amount)}
+                  amount={dollars(g.amount)}
                   actions={
                     <Button
                       tone="gold"
                       onClick={() =>
                         setDialog({
                           title: 'Confirmer le versement',
-                          description: `${g.name} : ${euros(g.amount)}.`,
+                          description: `${g.name} : ${dollars(g.amount)}.`,
                           submitLabel: 'Marquer comme versé',
                           fields: [dateField('Date du versement')],
                           onSubmit: async (v) => onChange(await api.adminAddPayout(g.key, g.paymentIds, v.date)),
@@ -465,7 +465,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
                     key={p.id}
                     title={p.name}
                     details={[`Versé le ${formatDay(p.date)} par ${p.by}`]}
-                    amount={euros(p.amount)}
+                    amount={dollars(p.amount)}
                     actions={<Button onClick={() => undo('Annuler ce versement ?', 'payouts', p.id)}>Annuler</Button>}
                   />
                 ))}

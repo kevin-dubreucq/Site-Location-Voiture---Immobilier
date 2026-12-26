@@ -38,7 +38,7 @@ const inputCls =
 const labelCls = 'block text-xs font-semibold text-petrol-950';
 const legendCls = 'text-lg font-bold font-serif text-petrol-950 mb-4';
 
-const euros = (n: number) => `${n.toLocaleString('fr-FR')} €`;
+const dollars = (n: number) => `${n.toLocaleString('fr-FR')} $`;
 const optionalNumber = (v: string) => (v.trim() === '' ? null : Number(v));
 
 /** Formulaire d'un véhicule de particulier, utilisé pour la proposition publique et la modification admin. */
@@ -265,12 +265,12 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {f.pricingMode === 'new'
-            ? text('newPrice', 'Prix neuf, sans la préparation (€)', { required: true, type: 'number', min: 1, step: 1 })
-            : text('pricePerDay', 'Par jour (€)', { required: true, type: 'number', min: 1, step: 1 })}
+            ? text('newPrice', 'Prix neuf, sans la préparation ($)', { required: true, type: 'number', min: 1, step: 1 })
+            : text('pricePerDay', 'Par jour ($)', { required: true, type: 'number', min: 1, step: 1 })}
           {f.pricingMode === 'manual' && (
             <>
-              {text('pricePerWeek', 'Par semaine (€)', { required: true, type: 'number', min: 1, step: 1 })}
-              {text('pricePerMonth', 'Par mois (€)', { required: true, type: 'number', min: 1, step: 1 })}
+              {text('pricePerWeek', 'Par semaine ($)', { required: true, type: 'number', min: 1, step: 1 })}
+              {text('pricePerMonth', 'Par mois ($)', { required: true, type: 'number', min: 1, step: 1 })}
             </>
           )}
         </div>
@@ -280,31 +280,31 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
               {([['Jour', computed.pricePerDay], ['Semaine', computed.pricePerWeek], ['Mois', computed.pricePerMonth]] as const).map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-xs text-stone-600">{label}</dt>
-                  <dd className="font-mono text-base sm:text-lg text-petrol-950">{euros(value)}</dd>
+                  <dd className="font-mono text-base sm:text-lg text-petrol-950">{dollars(value)}</dd>
                 </div>
               ))}
             </dl>
             {f.pricingMode === 'new' && (
               <p className="mt-2 text-xs text-stone-600">
                 {tuningPerDay > 0
-                  ? `Dont ${euros(tuningPerDay)} par jour pour la préparation.`
+                  ? `Dont ${dollars(tuningPerDay)} par jour pour la préparation.`
                   : 'Moteur, freins, transmission, suspension et turbo font monter le tarif.'}
                 {!f.category && ' Choisissez la catégorie plus haut : elle peut changer le tarif.'}
               </p>
             )}
           </div>
         )}
-        <p className="mt-3 text-xs text-stone-600">Caution demandée au client : {euros(DEPOSIT_AMOUNT)}, la même pour tous les véhicules.</p>
+        <p className="mt-3 text-xs text-stone-600">Caution demandée au client : {dollars(DEPOSIT_AMOUNT)}, la même pour tous les véhicules.</p>
         <div className="mt-4 rounded-xl bg-petrol-950 text-white p-4 sm:p-5" aria-live="polite">
           <div className="text-xs text-white/65 mb-3">
-            {price > 0 ? `Pour une journée louée ${euros(price)}` : f.pricingMode === 'new' ? 'Indiquez le prix neuf pour voir votre part' : 'Indiquez un tarif par jour pour voir votre part'}
+            {price > 0 ? `Pour une journée louée ${dollars(price)}` : f.pricingMode === 'new' ? 'Indiquez le prix neuf pour voir votre part' : 'Indiquez un tarif par jour pour voir votre part'}
           </div>
           <dl className="grid grid-cols-3 gap-3">
             {SHARE_PARTS.map((p) => (
               <div key={p.key}>
                 <dt className="text-[11px] sm:text-xs text-white/65">{p.label} ({p.percent} %)</dt>
                 <dd className={`font-mono text-lg sm:text-2xl ${p.key === 'owner' ? 'text-ember-400' : 'text-white'}`}>
-                  {price > 0 ? euros(share[p.key]) : '–'}
+                  {price > 0 ? dollars(share[p.key]) : '–'}
                 </dd>
               </div>
             ))}

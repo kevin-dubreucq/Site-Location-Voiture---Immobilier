@@ -3,7 +3,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { AdminProperty, Property, PropertyInput } from '../types';
 import * as api from '../api';
 import { DEAL_LABELS, propertyFacts, propertyPrice } from '../data/properties';
-import { euros } from '../utils/accounting';
+import { dollars } from '../utils/accounting';
 import { PropertyImage } from './ui/PropertyImage';
 import { PropertyForm } from './PropertyForm';
 
@@ -92,7 +92,7 @@ export const AdminPropertiesPanel: React.FC<AdminPropertiesPanelProps> = ({ onCh
             <p>{[p.id, DEAL_LABELS[p.deal], p.type, p.district, ...propertyFacts(p)].join(' · ')}</p>
             <p>
               <strong className="text-petrol-950">{propertyPrice(p)}</strong>
-              {p.deposit > 0 && ` · caution ${euros(p.deposit)}`}
+              {p.deposit > 0 && ` · caution ${dollars(p.deposit)}`}
             </p>
             {p.privateNote && <p className="text-stone-700 break-words"><strong>Note privée :</strong> {p.privateNote}</p>}
 

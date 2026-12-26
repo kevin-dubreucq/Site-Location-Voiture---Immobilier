@@ -28,7 +28,7 @@ const plain = `${btn} border border-sand-300 text-stone-700 hover:bg-sand-50`;
 const primary = `${btn} bg-emerald-700 hover:bg-emerald-800 text-white`;
 const danger = `${btn} border border-rose-300 text-rose-700 hover:bg-rose-50`;
 
-const euros = (n: number) => `${n.toLocaleString('fr-FR')} €`;
+const dollars = (n: number) => `${n.toLocaleString('fr-FR')} $`;
 const level = (n: number) => (n <= 1 ? 'origine' : n >= 5 ? 'max' : `niv. ${n}`);
 
 /** Véhicules de particuliers : valider, refuser, modifier ou retirer du site. */
@@ -141,11 +141,11 @@ export const AdminListingsPanel: React.FC<AdminListingsPanelProps> = ({ data, ca
                 )}
               </p>
               <p>
-                <strong className="text-petrol-950">{euros(car.pricePerDay)} par jour</strong> : {euros(share.taxes)} de taxes, {euros(share.owner)} au propriétaire, {euros(share.bw)} à B & W
-                {car.pricePerWeek ? ` · semaine ${euros(car.pricePerWeek)}` : ''}
-                {car.pricePerMonth ? ` · mois ${euros(car.pricePerMonth)}` : ''}
-                {` · caution ${euros(car.depositAmount)}`}
-                {l.pricing?.newPrice ? ` · calculé sur un prix neuf de ${euros(l.pricing.newPrice)}` : ''}
+                <strong className="text-petrol-950">{dollars(car.pricePerDay)} par jour</strong> : {dollars(share.taxes)} de taxes, {dollars(share.owner)} au propriétaire, {dollars(share.bw)} à B & W
+                {car.pricePerWeek ? ` · semaine ${dollars(car.pricePerWeek)}` : ''}
+                {car.pricePerMonth ? ` · mois ${dollars(car.pricePerMonth)}` : ''}
+                {` · caution ${dollars(car.depositAmount)}`}
+                {l.pricing?.newPrice ? ` · calculé sur un prix neuf de ${dollars(l.pricing.newPrice)}` : ''}
               </p>
               <p>
                 Moteur {level(car.tuning.engineLevel)}, freins {level(car.tuning.brakesLevel)}, transmission {level(car.tuning.transmissionLevel)}, suspension {level(car.tuning.suspensionLevel)}, {car.tuning.turbo ? 'turbo' : 'sans turbo'}

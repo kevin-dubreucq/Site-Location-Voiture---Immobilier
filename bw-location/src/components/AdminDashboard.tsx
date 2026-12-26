@@ -5,7 +5,7 @@ import { locationLabel } from '../data/agencies';
 import { bookingDurationLabel } from '../utils/pricing';
 import React, { useEffect, useState } from 'react';
 import { Accounting, Car, Booking, Property, PublicReviews } from '../types';
-import { amountDue, euros } from '../utils/accounting';
+import { amountDue, dollars } from '../utils/accounting';
 import { AdminReviewsPanel } from './AdminReviewsPanel';
 import { AdminPlanningPanel } from './AdminPlanningPanel';
 import { AdminAlertsBar } from './AdminAlertsBar';
@@ -399,10 +399,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
             </div>
             <div className="text-2xl sm:text-3xl font-bold font-serif text-petrol-950">
-              {accounting ? euros(currentWeek?.ca ?? 0) : '…'}
+              {accounting ? dollars(currentWeek?.ca ?? 0) : '…'}
             </div>
             <span className="text-[11px] text-terracotta-700 font-medium">
-              {accounting ? `${euros(currentWeek?.remaining ?? 0)} encore à encaisser` : 'Chargement…'}
+              {accounting ? `${dollars(currentWeek?.remaining ?? 0)} encore à encaisser` : 'Chargement…'}
             </span>
           </div>
         </div>

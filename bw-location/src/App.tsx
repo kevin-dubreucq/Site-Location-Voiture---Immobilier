@@ -685,7 +685,7 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* Booking Stepper Modal (0€ en ligne) */}
+      {/* Booking Stepper Modal (0$ en ligne) */}
       <BookingModal
         car={carToBook}
         busy={busyByCar[carToBook?.id ?? ''] ?? []}
