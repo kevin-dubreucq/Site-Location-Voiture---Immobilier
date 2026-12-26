@@ -40,8 +40,17 @@ export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   facture_entreprise: 'Facture entreprise',
 };
 
+const formatDate = (date: string) => date.split('-').reverse().join('/');
+
 /** AAAA-MM-JJ + HH:MM → « 28/12/2026 à 10:00 » */
-export const formatDateTime = (date: string, time: string) => `${date.split('-').reverse().join('/')} à ${time}`;
+export const formatDateTime = (date: string, time: string) => `${formatDate(date)} à ${time}`;
+
+/** Retour prévu au départ, si la location a été prolongée. */
+export const extensionNote = (b: Booking) => {
+  if (!b.originalReturn) return null;
+  const [date, time] = b.originalReturn.split('T');
+  return `Prolongée (retour initial : ${formatDateTime(date, time)})`;
+};
 
 /** Encore à venir : le client doit présenter son reçu et ses documents. */
 export const isUpcoming = (b: Booking) => b.status === 'en_attente' || b.status === 'confirmée';
@@ -51,6 +60,33 @@ export const NO_REFUND = 'Une fois les clés remises, la location n’est plus a
 export const showNoRefund = (b: Booking) => isUpcoming(b) || b.status === 'clés_remises';
 
 export const receiptDeposit = (b: Booking) => b.car.depositAmount || DEPOSIT_AMOUNT;
+
+/** Paiement et caution, sous le total. Un dossier annulé ne montre que l'argent vraiment reçu ou rendu. */
+export function settlementLines(b: Booking): { label: string; amount: number }[] {
+  const lines: { label: string; amount: number }[] = [];
+  const cancelled = b.status === 'annulée';
+  const s = b.settlement;
+  if (s && s.paid > 0 && s.paidOn) {
+    const how = b.paidWith ? ` ${b.paidWith === 'cash_los_santos' ? 'en' : 'par'} ${PAYMENT_LABELS[b.paidWith].toLowerCase()}` : '';
+    const partial = s.remaining > 0 && !cancelled;
+    lines.push({ label: `${partial ? 'Payé en partie, dernier paiement' : 'Payé'} le ${formatDate(s.paidOn)}${how}`, amount: s.paid });
+  }
+  if (s && s.remaining > 0 && !cancelled && b.status !== 'en_attente') lines.push({ label: 'Reste à payer', amount: s.remaining });
+  if (s && s.refunded > 0) lines.push({ label: 'Remboursé', amount: s.refunded });
+
+  const deposit = s?.deposit;
+  if (!deposit) {
+    if (!cancelled) lines.push({ label: 'Caution, en plus du total', amount: receiptDeposit(b) });
+    return lines;
+  }
+  lines.push({ label: `Caution reçue le ${formatDate(deposit.receivedOn)}`, amount: deposit.amount });
+  if (deposit.returnedOn) {
+    const returned = deposit.amount - deposit.retained;
+    if (returned > 0) lines.push({ label: `Caution rendue le ${formatDate(deposit.returnedOn)}`, amount: returned });
+    if (deposit.retained > 0) lines.push({ label: `Retenue sur la caution le ${formatDate(deposit.returnedOn)}`, amount: deposit.retained });
+  }
+  return lines;
+}
 
 export interface PriceLine {
   label: string;

@@ -3,7 +3,7 @@ import { useBackToClose } from '../utils/useBackToClose';
 import React, { useEffect, useRef, useState } from 'react';
 import { amountDue, dollars } from '../utils/accounting';
 import { bookingDurationLabel } from '../utils/pricing';
-import { NO_REFUND, RECEIPT_STATES, formatDateTime, isUpcoming, PAYMENT_LABELS, priceLines, receiptDeposit, showNoRefund } from '../utils/receipt';
+import { NO_REFUND, RECEIPT_STATES, formatDateTime, extensionNote, isUpcoming, priceLines, settlementLines, showNoRefund } from '../utils/receipt';
 import confetti from 'canvas-confetti';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Booking } from '../types';
@@ -192,6 +192,7 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
                 <Calendar className="w-3 h-3 text-stone-400" />
                 <span>{formatDateTime(booking.returnDate, booking.returnTime)}</span>
               </div>
+              {booking.originalReturn && <p className="text-emerald-700 text-[11px] font-semibold">{extensionNote(booking)}</p>}
             </div>
           </div>
 
@@ -252,20 +253,12 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
               <span>{booking.status === 'annulée' ? 'Total de la commande annulée' : 'Total de la location'}</span>
               <span className="whitespace-nowrap">{dollars(amountDue(booking))}</span>
             </div>
-            {booking.status !== 'annulée' && (
-              <>
-                <div className="flex justify-between gap-4">
-                  <span>Caution, en plus du total</span>
-                  <span className="font-semibold text-petrol-950 whitespace-nowrap">{dollars(receiptDeposit(booking))}</span>
-                </div>
-                {booking.paidWith && (
-                  <div className="flex justify-between gap-4">
-                    <span>Payé par</span>
-                    <span className="font-semibold text-petrol-950">{PAYMENT_LABELS[booking.paidWith]}</span>
-                  </div>
-                )}
-              </>
-            )}
+            {settlementLines(booking).map((line) => (
+              <div key={line.label} className="flex justify-between gap-4">
+                <span>{line.label}</span>
+                <span className="font-semibold text-petrol-950 whitespace-nowrap">{dollars(line.amount)}</span>
+              </div>
+            ))}
             {showNoRefund(booking) && <p className="pt-2 border-t border-sand-300">{NO_REFUND}</p>}
           </div>
         </div>
