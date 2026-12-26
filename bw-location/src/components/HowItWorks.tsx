@@ -14,8 +14,8 @@ const STEPS = [
     icon: CalendarCheck,
   },
   {
-    title: 'Recevez votre bon',
-    desc: 'Référence de dossier et bon de retrait avec QR code, à garder sur votre téléphone.',
+    title: 'Recevez votre reçu',
+    desc: 'Référence de dossier et reçu en PDF avec QR code, à garder sur votre téléphone.',
     icon: QrCode,
   },
   {

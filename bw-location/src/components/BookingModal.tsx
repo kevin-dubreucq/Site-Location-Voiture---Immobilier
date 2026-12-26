@@ -496,7 +496,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
           {step === 3 && (
             <div className="space-y-4">
               <p className="text-xs text-stone-600 mb-2">
-                Ces informations sont nécessaires pour éditer votre Bon de réservation officiel et bloquer le véhicule à votre nom.
+                Ces informations sont nécessaires pour éditer votre reçu de réservation et bloquer le véhicule à votre nom.
               </p>
 
               <div className="flex items-center gap-4">

@@ -18,7 +18,6 @@ import {
   MapPin, 
   CheckCircle2, 
   Clock, 
-  Printer, 
   Trash2, 
   XCircle, 
   Sparkles,
@@ -394,8 +393,8 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               onClick={() => onPrintVoucher(booking)}
               className="px-3.5 max-sm:px-2 py-2 rounded-xl border border-sand-300 bg-white hover:bg-sand-100 text-stone-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <Printer className="w-3.5 h-3.5 text-petrol-800" />
-              <span>Imprimer Bon officiel</span>
+              <FileText className="w-3.5 h-3.5 text-petrol-800" />
+              <span>Voir le reçu (PDF)</span>
             </button>
 
             <button

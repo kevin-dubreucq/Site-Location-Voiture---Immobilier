@@ -95,7 +95,7 @@ export const App: React.FC = () => {
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(false);
   const [isAdminLoginModalOpen, setIsAdminLoginModalOpen] = useState(false);
   const [isAdminDashboardOpen, setIsAdminDashboardOpen] = useState(false);
-  // QR code d'un bon (#dossier=BW-…) : ouvre ce dossier dans l'admin, après connexion si besoin
+  // QR code d'un reçu (#dossier=BW-…) : ouvre ce dossier dans l'admin, après connexion si besoin
   const [scannedBookingId, setScannedBookingId] = useState(() => window.location.hash.match(/^#dossier=(BW-\d{4}-[A-Z0-9]{5,8})$/)?.[1]);
   const [isAddCarModalOpen, setIsAddCarModalOpen] = useState(false);
   const [carToEdit, setCarToEdit] = useState<Car | null>(null);

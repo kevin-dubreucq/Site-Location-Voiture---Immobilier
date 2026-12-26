@@ -14,7 +14,7 @@ import {
   CheckCircle2, 
   XCircle, 
   AlertTriangle, 
-  Printer, 
+  FileText, 
   ArrowRight,
   ShieldCheck,
   RotateCcw
@@ -113,7 +113,7 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
                 Retrouver ou gérer votre dossier
               </h2>
               <p className="text-sand-300 text-xs mt-0.5">
-                Consultez votre bon de prise en charge, annulez sans frais ou notez une location terminée.
+                Consultez votre reçu, annulez sans frais ou notez une location terminée.
               </p>
             </div>
           </div>
@@ -265,8 +265,8 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
                       }}
                       className="max-sm:w-full max-sm:min-h-11 max-sm:justify-center px-3.5 py-2 rounded-xl bg-petrol-900 text-white text-xs font-semibold hover:bg-petrol-800 transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
-                      <Printer className="w-3.5 h-3.5 text-terracotta-400" />
-                      <span>Voir & Imprimer le Bon de retrait</span>
+                      <FileText className="w-3.5 h-3.5 text-terracotta-400" />
+                      <span>Voir le reçu (PDF)</span>
                     </button>
 
                     {(selectedBooking.status === 'confirmée' || selectedBooking.status === 'en_attente') && (

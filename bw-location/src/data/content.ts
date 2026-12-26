@@ -28,7 +28,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     category: 'Prise en charge',
     question: 'Où et comment récupérer le véhicule ?',
-    answer: 'Après votre demande, nous vous appelons pour convenir ensemble du lieu de retrait. Le jour J, présentez : 1) Votre bon de réservation (sur smartphone ou imprimé), 2) Votre permis de conduire valide, et 3) Une pièce d’identité en cours de validité.'
+    answer: 'Après votre demande, nous vous appelons pour convenir ensemble du lieu de retrait. Le jour J, présentez : 1) Votre reçu de réservation (sur smartphone ou imprimé), 2) Votre permis de conduire valide, et 3) Une pièce d’identité en cours de validité.'
   }
 ];
 
@@ -51,6 +51,6 @@ export const WHY_POINTS = [
   {
     number: '04',
     title: 'Prise en main express',
-    desc: 'Grâce à votre Bon de réservation muni de son QR Code, vos formalités sont réglées en moins de 5 minutes.'
+    desc: 'Grâce à votre reçu de réservation muni de son QR Code, vos formalités sont réglées en moins de 5 minutes.'
   }
 ];
