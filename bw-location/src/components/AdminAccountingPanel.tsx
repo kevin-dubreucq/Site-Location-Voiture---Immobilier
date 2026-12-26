@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Lock, LockOpen, Plus } from 'lucide-react';
-import { Accounting, AccountingWeek, Booking, JournalRow, UnpaidInstallment } from '../types';
+import { Accounting, AccountingWeek, Booking, JournalRow, Payout, UnpaidInstallment } from '../types';
 import * as api from '../api';
 import { JOURNAL_LABELS, SECTOR_LABELS, addDays, downloadJournal, dollars, formatDay, weekLabel } from '../utils/accounting';
 import { ActionDialog, DialogConfig, DialogField } from './accounting/ActionDialog';
@@ -26,9 +26,11 @@ const STATE_LABELS: Record<UnpaidInstallment['state'], { text: string; className
   keys: { text: 'Clés non remises', className: 'text-stone-600' },
 };
 
+const PAYOUT_LABELS: Record<Payout['kind'], string> = { owner: 'Propriétaire', commission: 'Commission', taxes: '' };
+
 const sumOf = (list: { amount: number }[]) => list.reduce((t, x) => t + x.amount, 0);
 const emptyWeek = (start: string): AccountingWeek => ({
-  start, ca: 0, caVehicles: 0, caProperty: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, profit: 0, remaining: 0, closed: null,
+  start, ca: 0, caVehicles: 0, caProperty: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, commissions: 0, profit: 0, remaining: 0, closed: null,
 });
 
 /** Comptabilité : le CA d'une semaine est l'argent reçu cette semaine-là, confirmé par un employé. */
@@ -72,7 +74,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
     const kinds: JournalRow['type'][] = expense ? ['salaire', 'reparation', 'achat', 'autre'] : ['ajustement_plus', 'ajustement_moins', 'remboursement', 'amende', 'degats'];
     setDialog({
       title: expense ? 'Ajouter une dépense' : 'Ajouter un ajustement',
-      description: expense ? undefined : 'Un ajustement en moins ou un remboursement baisse le CA. Les autres l’augmentent. Pour baisser un prix pas encore payé, utilisez « Remise ».',
+      description: expense ? 'Les commissions des employés sont déjà comptées : ne les ajoutez pas ici en salaire.' : 'Un ajustement en moins ou un remboursement baisse le CA. Les autres l’augmentent. Pour baisser un prix pas encore payé, utilisez « Remise ».',
       submitLabel: 'Ajouter',
       fields: [
         { name: 'kind', label: 'Type', type: 'select', value: kinds[0], options: kinds.map((k) => ({ value: k, label: JOURNAL_LABELS[k] })) },
@@ -213,6 +215,11 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
     { id: 'stats', label: 'Analyse' },
   ];
 
+  const deducted = [
+    week.commissions > 0 && `${dollars(week.commissions)} de commissions`,
+    week.owner > 0 && `${dollars(week.owner)} aux propriétaires`,
+    week.taxes > 0 && `${dollars(week.taxes)} de taxes`,
+  ].filter(Boolean);
   const weekUnpaid = data.unpaid.filter((p) => p.week === start);
   const weekJournal = data.journal.filter((r) => r.week === start);
   const rentedCars = new Set(weekJournal.filter((r) => r.type === 'paiement').map((r) => r.carId)).size;
@@ -265,7 +272,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
             <Card
               label="Bénéfice"
               value={dollars(week.profit)}
-              note={week.owner + week.taxes > 0 ? `Après ${dollars(week.owner)} aux propriétaires et ${dollars(week.taxes)} de taxes` : 'CA moins dépenses'}
+              note={deducted.length ? `Après ${deducted.join(', ')}` : 'CA moins dépenses'}
             />
           </div>
 
@@ -428,14 +435,14 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
 
       {view === 'payouts' && (
         <>
-          <Card label="Total à reverser" value={dollars(sumOf(data.outstanding))} note="Sur les locations de véhicules de particuliers déjà payées" />
+          <Card label="Total à reverser" value={dollars(sumOf(data.outstanding))} note="Commissions, propriétaires et taxes, sur les locations déjà payées" />
           <Section title="À verser" empty={data.outstanding.length === 0 ? 'Rien à reverser pour l’instant.' : undefined}>
             <Rows>
               {data.outstanding.map((g) => (
                 <Row
                   key={g.key}
                   title={g.name}
-                  details={[[g.phone, `${g.paymentIds.length} paiement${g.paymentIds.length > 1 ? 's' : ''} reçu${g.paymentIds.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')]}
+                  details={[[PAYOUT_LABELS[g.kind], g.phone, `${g.paymentIds.length} paiement${g.paymentIds.length > 1 ? 's' : ''} reçu${g.paymentIds.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')]}
                   amount={dollars(g.amount)}
                   actions={
                     <Button
@@ -464,7 +471,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
                   <Row
                     key={p.id}
                     title={p.name}
-                    details={[`Versé le ${formatDay(p.date)} par ${p.by}`]}
+                    details={[[`Versé le ${formatDay(p.date)} par ${p.by}`, PAYOUT_LABELS[p.kind]].filter(Boolean).join(' · ')]}
                     amount={dollars(p.amount)}
                     actions={<Button onClick={() => undo('Annuler ce versement ?', 'payouts', p.id)}>Annuler</Button>}
                   />

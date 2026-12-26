@@ -157,7 +157,8 @@ export interface AccountingTotals {
   expenses: number;
   taxes: number;
   owner: number;
-  profit: number; // CA − taxes − part des propriétaires − dépenses
+  commissions: number;
+  profit: number; // CA − taxes − part des propriétaires − commissions − dépenses
 }
 
 export interface AccountingWeek extends AccountingTotals {
@@ -173,6 +174,14 @@ export interface VehicleRevenue {
   payments: number;
 }
 
+// Locations encaissées par un employé
+export interface EmployeeRevenue {
+  name: string;
+  amount: number;
+  payments: number;
+  commission: number;
+}
+
 export interface JournalRow {
   id: string;
   type: 'paiement' | 'caution_retenue' | 'loyer' | 'vente' | AdjustmentKind | ExpenseKind;
@@ -184,6 +193,7 @@ export interface JournalRow {
   taxes: number;
   owner: number;
   bw: number;
+  commission?: number; // paiements de location seulement
   bookingId: string;
   client: string;
   carId: string;
@@ -228,7 +238,7 @@ export interface Deposit extends ExpectedDeposit {
 
 export interface OutstandingShare {
   key: string;
-  kind: 'owner' | 'taxes';
+  kind: 'owner' | 'taxes' | 'commission';
   name: string;
   phone: string;
   amount: number;
@@ -237,7 +247,7 @@ export interface OutstandingShare {
 
 export interface Payout {
   id: string;
-  kind: 'owner' | 'taxes';
+  kind: 'owner' | 'taxes' | 'commission';
   name: string;
   amount: number;
   date: string;
@@ -259,8 +269,9 @@ export interface Accounting {
   today: string;
   currentWeek: string;
   weeks: AccountingWeek[];
-  months: (AccountingTotals & { month: string; vehicles: VehicleRevenue[] })[];
+  months: (AccountingTotals & { month: string; vehicles: VehicleRevenue[]; employees: EmployeeRevenue[] })[];
   vehicles: VehicleRevenue[];
+  employees: EmployeeRevenue[];
   journal: JournalRow[];
   unpaid: UnpaidInstallment[];
   expectedDeposits: ExpectedDeposit[];
