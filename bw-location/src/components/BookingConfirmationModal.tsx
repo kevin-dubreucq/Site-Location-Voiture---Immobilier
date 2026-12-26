@@ -1,16 +1,17 @@
 import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
-import React, { useEffect } from 'react';
-import { selectedOptionLabels } from '../data/rentalOptions';
+import React, { useEffect, useRef, useState } from 'react';
+import { euros } from '../utils/accounting';
 import { bookingDurationLabel } from '../utils/pricing';
+import { RECEIPT_STATES, formatDateTime, isUpcoming, paymentLabel, priceLines, receiptDeposit } from '../utils/receipt';
 import confetti from 'canvas-confetti';
-import { QRCodeSVG } from 'qrcode.react';
+import { QRCodeCanvas } from 'qrcode.react';
 import { Booking } from '../types';
 import { locationLabel } from '../data/agencies';
 import { CONTACTS } from '../data/contacts';
 import { 
   CheckCircle, 
-  Printer, 
+  Download, 
   Copy, 
   X, 
   Calendar, 
@@ -18,7 +19,6 @@ import {
   Phone, 
   ShieldCheck, 
   AlertCircle,
-  FileText,
   Clock,
   Sparkles
 } from 'lucide-react';
@@ -29,38 +29,12 @@ interface BookingConfirmationModalProps {
   onCopySuccess: () => void;
 }
 
-// Le bon dit où en est vraiment le dossier : une demande n'est confirmée qu'après l'appel de l'équipe
-const STATES: Record<Booking['status'], { badge: string; tone: string; title: (name: string) => string; text: string }> = {
-  en_attente: {
-    badge: 'DEMANDE ENVOYÉE',
-    tone: 'bg-amber-100 text-amber-800',
-    title: (name) => `Merci ${name} !`,
-    text: 'Votre demande est bien reçue, elle reste à valider. Nous vous gardons ces dates 24 heures, le temps de vous appeler pour confirmer et fixer le lieu de retrait.',
-  },
-  'confirmée': {
-    badge: 'RÉSERVATION CONFIRMÉE',
-    tone: 'bg-emerald-100 text-emerald-800',
-    title: (name) => `C’est confirmé, ${name} !`,
-    text: 'Le véhicule est réservé à votre nom. Présentez ce bon pour récupérer les clés et régler sur place.',
-  },
-  'clés_remises': {
-    badge: 'LOCATION EN COURS',
-    tone: 'bg-sky-100 text-sky-800',
-    title: (name) => `Bonne route, ${name} !`,
-    text: 'Les clés vous ont été remises. Pensez à la date et à l’heure de restitution ci-dessous.',
-  },
-  'terminée': {
-    badge: 'LOCATION TERMINÉE',
-    tone: 'bg-stone-100 text-stone-700',
-    title: (name) => `Merci ${name} !`,
-    text: 'Le véhicule a été restitué. Vous pouvez laisser un avis depuis « Mes réservations ».',
-  },
-  'annulée': {
-    badge: 'RÉSERVATION ANNULÉE',
-    tone: 'bg-rose-100 text-rose-800',
-    title: () => 'Réservation annulée',
-    text: 'Ce bon n’est plus valable. Aucun montant n’est dû.',
-  },
+const TONES: Record<Booking['status'], string> = {
+  en_attente: 'bg-amber-100 text-amber-800',
+  'confirmée': 'bg-emerald-100 text-emerald-800',
+  'clés_remises': 'bg-sky-100 text-sky-800',
+  'terminée': 'bg-stone-100 text-stone-700',
+  'annulée': 'bg-rose-100 text-rose-800',
 };
 
 export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> = ({
@@ -69,6 +43,8 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
   onCopySuccess
 }) => {
   useBackToClose(booking !== null, onClose);
+  const qrRef = useRef<HTMLCanvasElement>(null);
+  const [download, setDownload] = useState<'idle' | 'busy' | 'failed'>('idle');
 
   useEffect(() => {
     if (booking && (booking.status === 'en_attente' || booking.status === 'confirmée')) {
@@ -88,12 +64,18 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
 
   if (!booking) return null;
 
-  const state = STATES[booking.status];
-  const isOpen = booking.status === 'en_attente' || booking.status === 'confirmée';
+  const state = RECEIPT_STATES[booking.status];
+  const isOpen = isUpcoming(booking);
 
-
-  const handlePrint = () => {
-    window.print();
+  const handleDownload = async () => {
+    setDownload('busy');
+    try {
+      const { downloadReceipt } = await import('../utils/receiptPdf');
+      await downloadReceipt(booking, qrRef.current?.toDataURL('image/png'));
+      setDownload('idle');
+    } catch {
+      setDownload('failed');
+    }
   };
 
   const handleCopyCode = () => {
@@ -113,21 +95,20 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
           <X className="w-4 h-4" />
         </button>
 
-        {/* Printable Area Wrapper */}
-        <div id="printable-voucher" className="p-4 sm:p-8 space-y-4 sm:space-y-6 m-body m-read">
+        <div className="p-4 sm:p-8 space-y-4 sm:space-y-6 m-body m-read">
           
           {/* Header Brand & Voucher Status */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-sand-200">
             <div>
-              {/* Logo clair : il lui faut son fond noir, imprimé aussi */}
-              <div className="inline-block rounded-xl bg-ink-950 px-4 py-2 [print-color-adjust:exact]">
+              {/* Logo clair : il lui faut son fond noir */}
+              <div className="inline-block rounded-xl bg-ink-950 px-4 py-2">
                 <Logo />
               </div>
-              <p className="text-xs text-stone-500 mt-0.5">Bon de réservation officiel B & W</p>
+              <p className="text-xs text-stone-500 mt-0.5">Reçu de réservation B & W</p>
             </div>
 
             <div className="text-left sm:text-right">
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${state.tone}`}>
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${TONES[booking.status]}`}>
                 {booking.status === 'en_attente' ? <Clock className="w-3.5 h-3.5" /> : booking.status === 'annulée' ? <AlertCircle className="w-3.5 h-3.5" /> : <CheckCircle className="w-3.5 h-3.5" />}
                 {state.badge}
               </span>
@@ -179,11 +160,6 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
                 <span className="bg-white px-2 py-0.5 rounded border border-sand-200 font-mono text-[10px] text-terracotta-800 font-bold">
                   Config GTA : Moteur Nv.{booking.car.tuning?.engineLevel || 3} • Trans. Nv.{booking.car.tuning?.transmissionLevel || 3} • Freins Nv.{booking.car.tuning?.brakesLevel || 3} • Susp. Nv.{booking.car.tuning?.suspensionLevel || 3}
                 </span>
-                {selectedOptionLabels(booking.options).map((l) => (
-                  <span key={l} className="bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded font-medium">
-                    {l}
-                  </span>
-                ))}
               </div>
             </div>
           </div>
@@ -198,7 +174,7 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
               <p className="font-semibold text-stone-800">{locationLabel(booking.pickupAgency)}</p>
               <div className="flex items-center gap-1.5 text-stone-600 pt-1">
                 <Calendar className="w-3 h-3 text-stone-400" />
-                <span>{booking.pickupDate} à {booking.pickupTime}</span>
+                <span>{formatDateTime(booking.pickupDate, booking.pickupTime)}</span>
               </div>
               <div className="flex items-center gap-1.5 text-stone-500 text-[11px]">
                 <Phone className="w-3 h-3 text-stone-400" />
@@ -214,7 +190,7 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
               <p className="font-semibold text-stone-800">{locationLabel(booking.returnAgency)}</p>
               <div className="flex items-center gap-1.5 text-stone-600 pt-1">
                 <Calendar className="w-3 h-3 text-stone-400" />
-                <span>{booking.returnDate} à {booking.returnTime}</span>
+                <span>{formatDateTime(booking.returnDate, booking.returnTime)}</span>
               </div>
             </div>
           </div>
@@ -232,12 +208,12 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
             </div>
 
             <div className="bg-white p-2 rounded-xl border border-sand-300 shrink-0">
-              <QRCodeSVG value={`${window.location.origin}/#dossier=${booking.id}`} size={104} title={`QR code du dossier ${booking.id}`} />
+              <QRCodeCanvas ref={qrRef} value={`${window.location.origin}/#dossier=${booking.id}`} size={416} style={{ width: 104, height: 104 }} title={`QR code du dossier ${booking.id}`} />
             </div>
           </div>}
 
           {/* Documents required checklist */}
-          <div className="bg-sand-50 p-4 rounded-2xl border border-sand-200 text-xs">
+          {isOpen && <div className="bg-sand-50 p-4 rounded-2xl border border-sand-200 text-xs">
             <span className="font-bold text-petrol-950 block mb-2">
               📋 Documents à présenter le jour du retrait :
             </span>
@@ -252,15 +228,36 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
               </li>
               <li className="flex items-center gap-1.5">
                 <CheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>Moyen de paiement pour régler {booking.totalEstimatedPrice} €</span>
+                <span>De quoi régler la location et la caution</span>
               </li>
             </ul>
-          </div>
+          </div>}
 
-          {/* Pricing summary banner */}
-          <div className="p-3 bg-stone-100 rounded-xl flex items-center justify-between text-xs">
-            <span className="text-stone-600">Montant total à régler sur place :</span>
-            <span className="font-bold text-petrol-950 text-sm">{booking.totalEstimatedPrice} €</span>
+          {/* Détail de la commande, comme dans le PDF */}
+          <div className="p-4 bg-stone-100 rounded-2xl text-xs text-stone-600 space-y-2">
+            <span className="font-bold text-petrol-950 block">Détail de la commande</span>
+            {priceLines(booking).map((line) => (
+              <div key={line.label} className="flex justify-between gap-4">
+                <span>{line.label}</span>
+                {line.amount !== null && <span className="font-semibold text-petrol-950 whitespace-nowrap">{euros(line.amount)}</span>}
+              </div>
+            ))}
+            <div className="pt-2 border-t border-sand-300 flex justify-between gap-4 font-bold text-petrol-950 text-sm">
+              <span>{booking.status === 'annulée' ? 'Total de la commande annulée' : 'Total de la location'}</span>
+              <span className="whitespace-nowrap">{euros(booking.totalEstimatedPrice)}</span>
+            </div>
+            {booking.status !== 'annulée' && (
+              <>
+                <div className="flex justify-between gap-4">
+                  <span>Caution, en plus du total</span>
+                  <span className="font-semibold text-petrol-950 whitespace-nowrap">{euros(receiptDeposit(booking))}</span>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <span>Moyen de paiement, sur place</span>
+                  <span className="font-semibold text-petrol-950">{paymentLabel(booking)}</span>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -276,11 +273,12 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
             </button>
 
             <button
-              onClick={handlePrint}
-              className="px-3.5 py-2 rounded-xl border border-sand-300 bg-white hover:bg-sand-100 text-stone-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+              onClick={handleDownload}
+              disabled={download === 'busy'}
+              className="disabled:opacity-60 px-3.5 py-2 rounded-xl border border-sand-300 bg-white hover:bg-sand-100 text-stone-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <Printer className="w-3.5 h-3.5 text-petrol-700" />
-              <span>Imprimer le Bon</span>
+              <Download className="w-3.5 h-3.5 text-petrol-700" />
+              <span>{download === 'busy' ? 'Création du PDF…' : 'Télécharger le PDF'}</span>
             </button>
           </div>
 
@@ -288,8 +286,12 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
             onClick={onClose}
             className="max-sm:w-full px-6 py-2.5 rounded-xl bg-petrol-900 hover:bg-petrol-800 text-white text-xs font-semibold transition-colors cursor-pointer"
           >
-            Fermer et conserver le bon
+            Fermer
           </button>
+
+          {download === 'failed' && (
+            <p role="alert" className="w-full text-xs text-rose-700">Le PDF n’a pas pu être créé. Vérifiez votre connexion et réessayez.</p>
+          )}
         </div>
 
       </div>

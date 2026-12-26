@@ -77,7 +77,7 @@ interface AdminDashboardProps {
   onRenameCollection: (oldName: string, newName: string) => void;
   onDeleteCollection: (name: string) => void;
   managedBySheet?: boolean;
-  initialBookingId?: string; // dossier à ouvrir tout de suite (QR code du bon)
+  initialBookingId?: string; // dossier à ouvrir tout de suite (QR code du reçu)
   onSheetSynced?: (data: { cars: Car[]; categories: string[]; collections: string[] }) => void;
   onAdminError?: (e: unknown) => void;
   onReviewsChanged?: (data: PublicReviews) => void;
@@ -956,7 +956,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <button
                                 onClick={() => onViewBookingVoucher(booking)}
                                 className="p-1.5 rounded-lg border border-sand-300 text-stone-700 hover:bg-sand-100 transition-colors cursor-pointer"
-                                title="Imprimer le bon"
+                                title="Voir le reçu (PDF)"
                               >
                                 <Printer className="w-3.5 h-3.5" />
                               </button>
