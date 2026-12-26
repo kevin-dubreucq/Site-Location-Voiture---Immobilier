@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Calendar, Check, Fuel, MapPin, PencilLine, SlidersHorizontal, Users, Briefcase, DoorOpen, Zap, Star, X, LayoutGrid } from 'lucide-react';
 import { Car } from '../types';
+import { billedLabel, rentalPrice } from '../utils/pricing';
 import { CarImage } from './ui/CarImage';
 import { SearchForm, TripSearch, formatDate, tripDays } from './SearchForm';
 
@@ -255,7 +256,8 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ cars, categories, 
             <div className="space-y-3">
               {results.map((car) => {
                 const t = car.tuning;
-                const total = car.pricePerDay * days;
+                const { billed, price: total } = rentalPrice(car, days);
+                const converted = billedLabel(billed);
                 return (
                   <article
                     key={car.id}
@@ -322,6 +324,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ cars, categories, 
                       <div className="md:text-right">
                         <div className="text-[10px] uppercase tracking-[0.16em] text-white/40">Total {days} j</div>
                         <div className="font-mono text-3xl text-white mt-1">{total} €</div>
+                        {converted && <div className="text-[12px] text-ember-400 mt-0.5">Tarif {converted}</div>}
                         <div className="text-[12px] text-white/45 mt-0.5">
                           <span className="font-mono">{car.pricePerDay} €</span> / jour
                           {car.originalPrice && <span className="font-mono line-through ml-1.5 text-white/30">{car.originalPrice} €</span>}
