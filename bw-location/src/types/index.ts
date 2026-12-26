@@ -97,6 +97,15 @@ export interface DriverInfo {
   specialRequests?: string;
 }
 
+// Paiement et caution d'un dossier, d'après la comptabilité. Dates : AAAA-MM-JJ
+export interface BookingSettlement {
+  paid: number;
+  paidOn: string | null;
+  remaining: number; // remise déduite
+  refunded: number;
+  deposit: { amount: number; receivedOn: string; returnedOn: string | null; retained: number } | null;
+}
+
 export interface Booking {
   id: string;
   car: Car;
@@ -114,6 +123,7 @@ export interface Booking {
   options: BookingOptions;
   driver: DriverInfo;
   paidWith?: PaymentMethod; // choisi par l'employé en cliquant sur « Payé »
+  settlement?: BookingSettlement; // calculé par le serveur, absent juste après la demande
   totalEstimatedPrice: number; // prix avant remise
   discount?: number; // remise en $, accordée depuis la comptabilité
   amountPaidOnline: 0; // Toujours 0$ en ligne

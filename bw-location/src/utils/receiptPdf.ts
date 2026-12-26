@@ -3,9 +3,9 @@ import { locationLabel } from '../data/agencies';
 import { CONTACTS } from '../data/contacts';
 import type { Booking } from '../types';
 import { amountDue, dollars } from './accounting';
-import { NO_REFUND, RECEIPT_STATES, formatDateTime, isUpcoming, PAYMENT_LABELS, priceLines, receiptDeposit, showNoRefund } from './receipt';
+import { NO_REFUND, RECEIPT_STATES, extensionNote, formatDateTime, isUpcoming, priceLines, settlementLines, showNoRefund } from './receipt';
 
-// Reçu en PDF, une page A4 (en mm). Chargé seulement au clic : jsPDF est lourd.
+// Reçu en PDF, une page A4 (en mm), deux s'il est très chargé. Chargé seulement au clic : jsPDF est lourd.
 const PAGE_W = 210;
 const PAGE_H = 297;
 const MARGIN = 16;
@@ -121,6 +121,11 @@ export async function buildReceiptPdf(booking: Booking, qrCode?: string): Promis
   style(10, GREY);
   write(locationLabel(booking.pickupAgency), MARGIN, y, COL_W);
   write(locationLabel(booking.returnAgency), MARGIN + COL, y, COL_W);
+  const extension = extensionNote(booking);
+  if (extension) {
+    y += 5;
+    write(extension, MARGIN + COL, y, COL_W);
+  }
   y += 7;
 
   // Prix
@@ -148,27 +153,25 @@ export async function buildReceiptPdf(booking: Booking, qrCode?: string): Promis
   style(14, INK, true);
   doc.text(clean(dollars(amountDue(booking))), RIGHT - 4, y + 6, { align: 'right' });
   y += 18;
-  if (cancelled) {
-    style(10, GREY);
-    doc.text('Aucun montant n’est dû.', MARGIN, y);
-    y += 7;
-  } else {
+  for (const line of settlementLines(booking)) {
     style(10.5);
-    doc.text('Caution, en plus du total', MARGIN, y);
-    right(dollars(receiptDeposit(booking)), y);
-    if (booking.paidWith) {
-      y += 6.5;
-      doc.text('Payé par', MARGIN, y);
-      right(PAYMENT_LABELS[booking.paidWith], y);
-    }
-    y += 7;
-    if (showNoRefund(booking)) {
-      style(10, GREY);
-      y += write(NO_REFUND, MARGIN, y, WIDTH, 2) + 2;
-    }
+    doc.text(clean(line.label), MARGIN, y);
+    right(dollars(line.amount), y);
+    y += 6.5;
+  }
+  if (showNoRefund(booking)) {
+    style(10, GREY);
+    y += write(NO_REFUND, MARGIN, y, WIDTH, 2) + 2;
   }
 
+  // Reçu très chargé : la suite passe sur une deuxième page
+  const room = (height: number) => {
+    if (y + height <= PAGE_H - 22) return;
+    doc.addPage();
+    y = 16;
+  };
   if (driver.specialRequests?.trim()) {
+    room(24);
     rule(y);
     y += 8;
     heading('Votre demande particulière', MARGIN, y);
@@ -179,6 +182,7 @@ export async function buildReceiptPdf(booking: Booking, qrCode?: string): Promis
 
   // Le jour du retrait
   if (isUpcoming(booking)) {
+    room(36);
     rule(y);
     y += 8;
     heading('Le jour du retrait', MARGIN, y);

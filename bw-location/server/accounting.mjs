@@ -88,21 +88,39 @@ function openBalance(booking, ledger) {
   return { number: Math.max(0, ...paid.map((p) => p.number)) + 1, dueDate: booking.pickupDate, amount, taxes, owner, bw: amount - taxes - owner };
 }
 
+// Même chose, remise déduite
+function discountedBalance(booking, ledger) {
+  const p = openBalance(booking, ledger);
+  if (!p) return null;
+  // Prise sur la part de B & W seulement : les taxes et la part du propriétaire ne baissent pas
+  const discount = Math.min(p.bw, Math.max(0, (booking.discount || 0) - usedDiscount(ledger, booking.id)));
+  return p.amount === discount ? null : { ...p, discount, amount: p.amount - discount, bw: p.bw - discount };
+}
+
+// Ce que le client voit sur son reçu : montants et dates seulement, jamais l'employé ni le motif d'une retenue
+export function settlementOf(booking, ledger) {
+  const payments = ledger.payments.filter((p) => p.bookingId === booking.id);
+  const deposit = ledger.deposits.find((d) => d.bookingId === booking.id);
+  return {
+    paid: payments.reduce((sum, p) => sum + p.amount, 0),
+    paidOn: payments.map((p) => p.date).sort().at(-1) ?? null,
+    remaining: discountedBalance(booking, ledger)?.amount ?? 0,
+    refunded: ledger.entries.filter((e) => e.bookingId === booking.id && e.kind === 'remboursement').reduce((sum, e) => sum + e.amount, 0),
+    deposit: deposit
+      ? { amount: deposit.amount, receivedOn: deposit.receivedOn, returnedOn: deposit.returnedOn, retained: deposit.retained }
+      : null,
+  };
+}
+
 // Paiement attendu d'un dossier, remise déduite. state : late (en retard), due (à encaisser), keys (clés non remises)
 function unpaidPayment(booking, ledger, today) {
   if (booking.status === 'en_attente') return null;
   const pickedUp = Boolean(booking.keysAt) || PICKED_UP.includes(booking.status);
   if (booking.status === 'annulée' && !pickedUp) return null;
-  const p = openBalance(booking, ledger);
+  const p = discountedBalance(booking, ledger);
   if (!p) return null;
-  // Prise sur la part de B & W seulement : les taxes et la part du propriétaire ne baissent pas
-  const discount = Math.min(p.bw, Math.max(0, (booking.discount || 0) - usedDiscount(ledger, booking.id)));
-  if (p.amount === discount) return null;
   return {
     ...p,
-    discount,
-    amount: p.amount - discount,
-    bw: p.bw - discount,
     bookingId: booking.id,
     ...clientOf(booking),
     ...carOf(booking),

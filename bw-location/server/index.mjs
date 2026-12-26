@@ -55,7 +55,7 @@ import { createDiscord, bookingAlert, cancelAlert, lateAlert, listingAlert, MAX_
 import { MAX_PROPERTIES, newPropertyId, publishedProperties, validateProperty } from './properties.mjs';
 import { createExternalSheet } from './externalSheet.mjs';
 import { buildWeekPdf, pendingWeekReports, weekName } from './weekReport.mjs';
-import { applyAccounting, buildAccounting, emptyLedger, hasLedgerEntry, newLatePayments, setBookingStatus } from './accounting.mjs';
+import { applyAccounting, buildAccounting, emptyLedger, hasLedgerEntry, newLatePayments, setBookingStatus, settlementOf } from './accounting.mjs';
 
 // Vérifie les variables d'environnement avant tout (bloque le démarrage en production si invalide)
 validateEnv();
@@ -373,11 +373,14 @@ function buildBookingFromRequest(body, db, discordUser) {
   };
 }
 
+// Dossier avec son avis et l'état du paiement et de la caution (reçu)
+const clientBooking = (booking, db) => ({ ...withReview(booking, db.reviews), settlement: settlementOf(booking, db.accounting) });
+
 // Dossier complet pour l'admin (avis + propriétaire du véhicule de particulier)
 function adminBooking(booking, db) {
   const open = ['en_attente', 'confirmée', 'clés_remises'].includes(booking.status);
   return {
-    ...withOwner(withReview(booking, db.reviews), db.externalListings),
+    ...withOwner(clientBooking(booking, db), db.externalListings),
     overlaps: open ? overlappingBookings(db.bookings, booking) : [],
   };
 }
@@ -748,7 +751,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         discordEnabled: discordLogin.enabled,
         user,
-        bookings: mine.map((b) => withReview(b, dbCache.reviews)),
+        bookings: mine.map((b) => clientBooking(b, dbCache)),
       });
     }
 
@@ -858,7 +861,7 @@ const server = http.createServer(async (req, res) => {
         booking.discord = discordIdentity(client);
         await saveDb(db);
       }
-      return sendJson(res, 200, { booking: withReview(booking, db.reviews) });
+      return sendJson(res, 200, { booking: clientBooking(booking, db) });
     }
 
     const cancelMatch = pathname.match(/^\/api\/public\/bookings\/([^/]+)\/cancel$/);
@@ -892,7 +895,7 @@ const server = http.createServer(async (req, res) => {
       setBookingStatus(db.bookings[idx], 'annulée');
       await saveDb(db);
       discord.notify(cancelAlert(db.bookings[idx]));
-      return sendJson(res, 200, { booking: withReview(db.bookings[idx], db.reviews) });
+      return sendJson(res, 200, { booking: clientBooking(db.bookings[idx], db) });
     }
 
     // Avis client : compte Discord du dossier, location terminée, un seul avis
@@ -929,7 +932,7 @@ const server = http.createServer(async (req, res) => {
       if (error) return sendJson(res, 400, { error });
       db.reviews.unshift(buildReview(booking, data));
       await saveDb(db);
-      return sendJson(res, 201, { booking: withReview(booking, db.reviews), ...publicReviews(db.reviews) });
+      return sendJson(res, 201, { booking: clientBooking(booking, db), ...publicReviews(db.reviews) });
     }
 
     // --- ADMIN AUTH ROUTES ---

@@ -13,8 +13,6 @@ interface AdminAccountingPanelProps {
   failed: boolean;
   bookings: Booking[];
   onChange: (data: Accounting) => void;
-  /** Une remise ou un paiement modifie un dossier, pas seulement la comptabilité */
-  onBookingsChanged?: () => void;
   onOpenBooking: (booking: Booking) => void;
   onError?: (e: unknown) => void;
 }
@@ -35,7 +33,7 @@ const emptyWeek = (start: string): AccountingWeek => ({
 });
 
 /** Comptabilité : le CA d'une semaine est l'argent reçu cette semaine-là, confirmé par un employé. */
-export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data, failed, bookings, onChange, onBookingsChanged, onOpenBooking, onError }) => {
+export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data, failed, bookings, onChange, onOpenBooking, onError }) => {
   const [view, setView] = useState<View>('week');
   const [selected, setSelected] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogConfig | null>(null);
@@ -56,7 +54,6 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
     if (!window.confirm(question)) return;
     try {
       onChange(await api.adminUndoAccounting(kind, id));
-      if (kind === 'payments') onBookingsChanged?.();
     } catch (e) {
       onError?.(e);
     }
@@ -76,7 +73,6 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
       ],
       onSubmit: async (v) => {
         onChange(await api.adminPayInstallments(items.map(({ bookingId, number }) => ({ bookingId, number })), v.date, v.method as PaymentMethod));
-        onBookingsChanged?.();
       },
     });
 
@@ -145,7 +141,6 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
       ],
       onSubmit: async (v) => {
         onChange(await api.adminSetDiscount(bookingId ?? v.bookingId, { unit: v.unit, value: Number(v.value), reason: v.reason }));
-        onBookingsChanged?.();
       },
     });
   };
