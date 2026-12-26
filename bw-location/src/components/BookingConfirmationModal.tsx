@@ -1,7 +1,7 @@
 import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
 import React, { useEffect, useRef, useState } from 'react';
-import { euros } from '../utils/accounting';
+import { amountDue, euros } from '../utils/accounting';
 import { bookingDurationLabel } from '../utils/pricing';
 import { RECEIPT_STATES, formatDateTime, isUpcoming, paymentLabel, priceLines, receiptDeposit } from '../utils/receipt';
 import confetti from 'canvas-confetti';
@@ -242,9 +242,15 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
                 {line.amount !== null && <span className="font-semibold text-petrol-950 whitespace-nowrap">{euros(line.amount)}</span>}
               </div>
             ))}
+            {booking.discount && (
+              <div className="flex justify-between gap-4">
+                <span>Remise</span>
+                <span className="font-semibold text-petrol-950 whitespace-nowrap">−{euros(booking.discount)}</span>
+              </div>
+            )}
             <div className="pt-2 border-t border-sand-300 flex justify-between gap-4 font-bold text-petrol-950 text-sm">
               <span>{booking.status === 'annulée' ? 'Total de la commande annulée' : 'Total de la location'}</span>
-              <span className="whitespace-nowrap">{euros(booking.totalEstimatedPrice)}</span>
+              <span className="whitespace-nowrap">{euros(amountDue(booking))}</span>
             </div>
             {booking.status !== 'annulée' && (
               <>

@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf';
 import { locationLabel } from '../data/agencies';
 import { CONTACTS } from '../data/contacts';
 import type { Booking } from '../types';
-import { euros } from './accounting';
+import { amountDue, euros } from './accounting';
 import { RECEIPT_STATES, formatDateTime, isUpcoming, paymentLabel, priceLines, receiptDeposit } from './receipt';
 
 // Reçu en PDF, une page A4 (en mm). Chargé seulement au clic : jsPDF est lourd.
@@ -134,13 +134,19 @@ export async function buildReceiptPdf(booking: Booking, qrCode?: string): Promis
     if (line.amount !== null) right(euros(line.amount), y);
     y += 6.5;
   }
+  if (booking.discount) {
+    style(10.5);
+    doc.text('Remise', MARGIN, y);
+    right(`-${euros(booking.discount)}`, y);
+    y += 6.5;
+  }
   const cancelled = booking.status === 'annulée';
   doc.setFillColor(PAPER);
   doc.rect(MARGIN, y - 2, WIDTH, 13, 'F');
   style(12, INK, true);
   doc.text(cancelled ? 'Total de la commande annulée' : 'Total de la location', MARGIN + 4, y + 6);
   style(14, INK, true);
-  doc.text(clean(euros(booking.totalEstimatedPrice)), RIGHT - 4, y + 6, { align: 'right' });
+  doc.text(clean(euros(amountDue(booking))), RIGHT - 4, y + 6, { align: 'right' });
   y += 18;
   if (cancelled) {
     style(10, GREY);

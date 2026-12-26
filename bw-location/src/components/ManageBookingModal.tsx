@@ -5,6 +5,7 @@ import type { ClientSession } from '../api';
 import { Booking, ReviewInput, BOOKING_STATUS_LABELS } from '../types';
 import { DiscordAccount } from './DiscordAccount';
 import { ReviewForm } from './ReviewForm';
+import { amountDue, euros } from '../utils/accounting';
 import { locationLabel } from '../data/agencies';
 import { 
   X, 
@@ -243,8 +244,9 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
                   {/* Financial Recap */}
                   <div className="flex items-center justify-between text-xs pt-1">
                     <span className="text-stone-600">Montant à régler sur place :</span>
-                    <span className="font-bold text-petrol-950 text-sm">
-                      {selectedBooking.totalEstimatedPrice} €
+                    <span className="font-bold text-petrol-950 text-sm text-right">
+                      {euros(amountDue(selectedBooking))}
+                      {selectedBooking.discount && <span className="block text-xs font-normal text-stone-600">Remise de {euros(selectedBooking.discount)} déduite</span>}
                     </span>
                   </div>
 
