@@ -1126,9 +1126,9 @@ const server = http.createServer(async (req, res) => {
         const { error, status } = applyAccounting(db, method, path, body);
         if (error) return sendJson(res, status, { error });
         await saveDb(db);
-        // Les annulations et réouvertures laissent une trace dans le journal de sécurité
-        if (method === 'DELETE' || (path[0] === 'weeks' && body.closed === false)) {
-          logSecurity('admin_accounting_undo', { ip: clientIp, path: pathname.slice(0, 200), severity: 'info' });
+        // Les annulations, réouvertures et remises laissent une trace dans le journal de sécurité
+        if (method === 'DELETE' || path[0] === 'discounts' || (path[0] === 'weeks' && body.closed === false)) {
+          logSecurity(path[0] === 'discounts' ? 'admin_accounting_discount' : 'admin_accounting_undo', { ip: clientIp, path: pathname.slice(0, 200), severity: 'info' });
         }
         return sendJson(res, 200, buildAccounting(db));
       }

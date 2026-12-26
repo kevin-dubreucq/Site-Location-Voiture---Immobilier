@@ -65,6 +65,8 @@ const ENTRY_KINDS = {
   remboursement: { sign: -1 },
   amende: { sign: 1 },
   degats: { sign: 1 },
+  ajustement_plus: { sign: 1 },
+  ajustement_moins: { sign: -1 },
   loyer: { sign: 1, sector: 'immobilier' },
   vente: { sign: 1, sector: 'immobilier' },
   salaire: { expense: true },
@@ -75,7 +77,7 @@ const ENTRY_KINDS = {
 const MAX_ENTRY = 1_000_000_000;
 
 export function emptyLedger() {
-  return { payments: [], entries: [], deposits: [], payouts: [], closedWeeks: {} };
+  return { payments: [], entries: [], deposits: [], payouts: [], closedWeeks: {}, discounts: {} };
 }
 
 const clientOf = (booking) => ({
@@ -85,18 +87,36 @@ const clientOf = (booking) => ({
 });
 const carOf = (booking) => ({ carId: booking.car.id, carName: booking.car.name });
 
-// Échéances d'un dossier pas encore payées. state : late (en retard), due (à venir), keys (clés non remises)
-function unpaidInstallments(booking, paidKeys, today) {
-  if (booking.status === 'en_attente') return [];
-  const pickedUp = Boolean(booking.keysAt) || PICKED_UP.includes(booking.status);
-  if (booking.status === 'annulée' && !pickedUp) return [];
+// Remise sur un dossier : booking.discount (en €) baisse les paiements pas encore reçus, en commençant par le plus ancien.
+// totalEstimatedPrice reste le prix avant remise. Chaque paiement garde la part de remise qu'il a déjà déduite.
+// Le motif et l'employé restent dans db.accounting.discounts : le client reçoit son dossier, pas la comptabilité.
+const usedDiscount = (ledger, bookingId) =>
+  ledger.payments.filter((p) => p.bookingId === bookingId).reduce((sum, p) => sum + (p.discount || 0), 0);
+
+// Échéances sans paiement, au prix avant remise
+function openInstallments(booking, paidKeys) {
   let list = bookingInstallments(booking);
   if (ENDED.includes(booking.status) && booking.endedAt) {
     const end = dayOf(new Date(booking.endedAt));
     list = list.filter((p) => p.number === 1 || p.dueDate <= end);
   }
-  return list
-    .filter((p) => p.amount > 0 && !paidKeys.has(`${booking.id}#${p.number}`))
+  return list.filter((p) => p.amount > 0 && !paidKeys.has(`${booking.id}#${p.number}`));
+}
+
+// Échéances d'un dossier pas encore payées. state : late (en retard), due (à venir), keys (clés non remises)
+function unpaidInstallments(booking, ledger, paidKeys, today) {
+  if (booking.status === 'en_attente') return [];
+  const pickedUp = Boolean(booking.keysAt) || PICKED_UP.includes(booking.status);
+  if (booking.status === 'annulée' && !pickedUp) return [];
+  let left = (booking.discount || 0) - usedDiscount(ledger, booking.id);
+  return openInstallments(booking, paidKeys)
+    .map((p) => {
+      // Prise sur la part de B & W seulement : les taxes et la part du propriétaire ne baissent pas
+      const discount = Math.min(p.bw, Math.max(0, left));
+      left -= discount;
+      return { ...p, discount, amount: p.amount - discount, bw: p.bw - discount };
+    })
+    .filter((p) => p.amount > 0)
     .map((p) => ({
       ...p,
       bookingId: booking.id,
@@ -118,7 +138,7 @@ function buildJournal(ledger) {
     rows.push({
       id: p.id, type: 'paiement', sector: 'vehicules', date: p.date, amount: p.amount, taxes: p.taxes, owner: p.owner, bw: p.bw,
       bookingId: p.bookingId, client: p.client, carId: p.carId, carName: p.carName, by: p.by,
-      label: p.count > 1 ? `Semaine ${p.number} sur ${p.count}` : 'Location',
+      label: `${p.count > 1 ? `Semaine ${p.number} sur ${p.count}` : 'Location'}${p.discount ? `, remise de ${p.discount} € déduite` : ''}`,
     });
   }
   for (const e of ledger.entries) {
@@ -190,7 +210,7 @@ export function buildAccounting(db, now = new Date()) {
   const paidKeys = paidKeysOf(ledger);
   const journal = buildJournal(ledger);
   const unpaid = db.bookings
-    .flatMap((b) => unpaidInstallments(b, paidKeys, today))
+    .flatMap((b) => unpaidInstallments(b, ledger, paidKeys, today))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
   const weeks = new Map();
@@ -229,6 +249,9 @@ export function buildAccounting(db, now = new Date()) {
     deposits: ledger.deposits,
     outstanding: buildOutstanding(ledger),
     payouts: ledger.payouts,
+    discounts: db.bookings
+      .filter((b) => b.discount > 0)
+      .map((b) => ({ bookingId: b.id, ...clientOf(b), ...carOf(b), amount: b.discount, used: usedDiscount(ledger, b.id), ...ledger.discounts[b.id] })),
   };
 }
 
@@ -271,15 +294,18 @@ export function applyAccounting(db, method, path, body, now = new Date()) {
     if (items.length === 0) return fail('Aucun paiement choisi.');
     const paidKeys = paidKeysOf(ledger);
     const added = [];
+    // Montants vus par l'employé : la remise se répartit sur l'ensemble, pas paiement par paiement
+    const open = new Map();
     for (const item of items) {
       const booking = db.bookings.find((b) => b.id === item?.bookingId);
-      const p = booking && unpaidInstallments(booking, paidKeys, today).find((x) => x.number === item.number);
+      if (booking && !open.has(booking.id)) open.set(booking.id, unpaidInstallments(booking, ledger, paidKeys, today));
+      const p = booking && !paidKeys.has(`${booking.id}#${item.number}`) && open.get(booking.id).find((x) => x.number === item.number);
       if (!p) return fail('Ce paiement n’est plus à encaisser. Rechargez la page.', 409);
       paidKeys.add(`${booking.id}#${p.number}`);
       const listing = booking.car.external && db.externalListings.find((l) => l.car.id === booking.car.id);
       added.push({
         id: newId(), bookingId: booking.id, number: p.number, count: p.count, dueDate: p.dueDate,
-        amount: p.amount, taxes: p.taxes, owner: p.owner, bw: p.bw,
+        amount: p.amount, taxes: p.taxes, owner: p.owner, bw: p.bw, ...(p.discount > 0 && { discount: p.discount }),
         ...clientOf(booking), ...carOf(booking), date, by, at: now.toISOString(),
         ...(p.owner > 0 && {
           ownerKey: listing ? ownerKey(listing.owner) : booking.car.id,
@@ -300,6 +326,35 @@ export function applyAccounting(db, method, path, body, now = new Date()) {
       return fail('Une part de ce paiement a déjà été versée. Annulez d’abord ce versement.', 409);
     }
     ledger.payments = ledger.payments.filter((x) => x.id !== id);
+    return {};
+  }
+
+  // Remise sur ce qu'il reste à payer d'un dossier, en € ou en % du prix. 0 la retire.
+  if (resource === 'discounts' && method === 'PUT') {
+    const bad = checkSigned();
+    if (bad) return bad;
+    const booking = db.bookings.find((b) => b.id === id);
+    if (!booking) return fail('Dossier introuvable.', 404);
+    if (booking.status === 'annulée') return fail('Ce dossier est annulé.', 409);
+    const percent = body.unit === 'percent';
+    if (!percent && body.unit !== 'euros') return fail('Choisissez une remise en € ou en %.');
+    const value = percent ? Number(body.value) : amountOf(body.value, 0);
+    if (value === null || !Number.isFinite(value) || value < 0 || (percent && value > 100)) return fail('Montant de la remise invalide.');
+    const amount = percent ? Math.round((booking.totalEstimatedPrice * value) / 100) : value;
+    const used = usedDiscount(ledger, id);
+    const open = openInstallments(booking, paidKeysOf(ledger)).reduce((sum, p) => sum + p.bw, 0);
+    if (amount < used) return fail(`${used} € de remise sont déjà déduits d’un paiement reçu. Annulez d’abord ce paiement.`, 409);
+    if (amount > used && open === 0) return fail('Ce dossier est déjà payé. Utilisez un remboursement.', 409);
+    if (amount > used + open) return fail(`La remise ne peut pas dépasser ${used + open} €, ${booking.split ? 'la part de B & W sur ce véhicule de particulier' : 'ce qu’il reste à payer'}.`);
+    if (amount === 0) {
+      delete booking.discount;
+      delete ledger.discounts[id];
+      return {};
+    }
+    const reason = cleanStr(body.reason, 200);
+    if (!reason) return fail('Indiquez le motif.');
+    booking.discount = amount;
+    ledger.discounts[id] = { reason, by, at: now.toISOString() };
     return {};
   }
 

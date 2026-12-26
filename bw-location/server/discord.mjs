@@ -22,7 +22,7 @@ const bookingFields = (b) => [
   field('Véhicule', plain(b.car.name)),
   field('Départ', `${day(b.pickupDate)} à ${b.pickupTime}`),
   field('Retour', `${day(b.returnDate)} à ${b.returnTime}`),
-  field('Montant', euros(b.totalEstimatedPrice)),
+  field('Montant', euros(b.totalEstimatedPrice - (b.discount || 0))),
   ...(b.car.external ? [field('Véhicule de particulier', 'Oui')] : []),
 ];
 
