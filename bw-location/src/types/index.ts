@@ -36,6 +36,9 @@ export const RATE_LABELS: Record<RateType, { unit: string; units: string; days: 
   mois: { unit: 'mois', units: 'mois', days: 30 },
 };
 
+/** Durée facturée, convertie en mois de 30 jours, semaines et jours. */
+export type BilledPeriods = Record<RateType, number>;
+
 export interface Car {
   id: string;
   name: string;
@@ -102,7 +105,8 @@ export interface Booking {
   returnDate: string;
   returnTime: string;
   days: number;
-  rateType?: RateType;
+  billed?: BilledPeriods; // découpage facturé, fixé par le serveur
+  rateType?: RateType; // dossiers d'avant la conversion automatique : formule choisie
   periods?: number;
   options: BookingOptions;
   driver: DriverInfo;
@@ -373,7 +377,6 @@ export interface BookingRequest {
   pickupTime: string;
   returnDate: string;
   returnTime: string;
-  rateType: RateType;
   options: BookingOptions;
   driver: DriverInfo;
   paymentMethodAtCounter: Booking['paymentMethodAtCounter'];

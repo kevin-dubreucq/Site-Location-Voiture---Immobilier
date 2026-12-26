@@ -42,7 +42,7 @@ export const defaultTripSearch = (): TripSearch => {
 
 /** Durée en jours, même calcul que la fenêtre de réservation. */
 export const tripDays = (s: Pick<TripSearch, 'pickupDate' | 'pickupTime' | 'returnDate' | 'returnTime'>) => {
-  const diff = new Date(`${s.returnDate}T${s.returnTime}`).getTime() - new Date(`${s.pickupDate}T${s.pickupTime}`).getTime();
+  const diff = new Date(`${s.returnDate}T${s.returnTime}Z`).getTime() - new Date(`${s.pickupDate}T${s.pickupTime}Z`).getTime();
   if (!(diff > 0)) return 1;
   return Math.max(1, Math.ceil(diff / 86400000));
 };
