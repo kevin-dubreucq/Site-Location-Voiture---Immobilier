@@ -51,6 +51,7 @@
 - Admin : confirmer un dossier qui en chevauche un autre renvoie 409 avec la liste ; `force: true` passe outre. `booking.overlaps` alimente l'encadré rouge.
 - Annulation client d'un dossier `confirmée` refusée à moins de 2 h du départ.
 - **Discord :** `server/discord.mjs`, variable `DISCORD_WEBHOOK_URL` (secret). Jamais de nom ni de téléphone dans le message.
+- **Rappel des demandes sans réponse** (26/12/2026) : `server/reminders.mjs`, vérifié au démarrage puis toutes les 15 min. Au plus deux messages par demande : à moins de 6 h du départ, et 24 h avant la libération des dates (`booking.reminders`). Site en veille sur Render = rappel envoyé au réveil.
 - **Reçu (ex-« bon ») :** texte selon le statut ; QR code = `/#dossier=<référence>`, qui ouvre le dossier dans l'admin après connexion. Fenêtre `BookingConfirmationModal`, PDF d'une page A4 dans `src/utils/receiptPdf.ts` (jsPDF, chargé au clic), contenu commun dans `src/utils/receipt.ts`. Le détail du prix n'est affiché que s'il tombe juste avec `totalEstimatedPrice`. Le PDF est fait dans le navigateur, le serveur ne stocke rien.
 - **Tableur :** textes jamais lus comme des formules ; jeton facultatif `EXTERNAL_SHEET_TOKEN` = propriété `JETON` du script.
 

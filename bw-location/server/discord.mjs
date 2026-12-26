@@ -18,7 +18,7 @@ const dollars = (n) => `${n.toLocaleString('fr-FR')} $`;
 const day = (iso) => iso.split('-').reverse().join('/');
 const field = (name, value) => ({ name, value, inline: true });
 
-const bookingFields = (b) => [
+export const bookingFields = (b) => [
   field('Véhicule', plain(b.car.name)),
   field('Départ', `${day(b.pickupDate)} à ${b.pickupTime}`),
   field('Retour', `${day(b.returnDate)} à ${b.returnTime}`),

@@ -33,6 +33,7 @@ import {
   photoUrl,
   PHOTO_PATH_RE,
 } from './security.mjs';
+import { startReminders } from './reminders.mjs';
 import { validateReview, buildReview, withReview, publicReviews } from './reviews.mjs';
 import { rentalPrice } from './pricing.mjs';
 import { OPTION_KEYS, computeOptionsPrice } from './rentalOptions.mjs';
@@ -1421,6 +1422,8 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 500, { error: 'Erreur interne du serveur.' });
   }
 });
+
+startReminders({ discord, getDb: loadDb, saveDb });
 
 // Délais réseau stricts (protège contre les connexions lentes volontaires)
 server.headersTimeout = 15_000;

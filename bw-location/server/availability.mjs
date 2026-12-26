@@ -3,7 +3,7 @@
 // Marge et règle de chevauchement identiques à src/utils/availability.ts : garder les deux identiques.
 const HOUR_MS = 60 * 60 * 1000;
 export const TURNAROUND_MS = HOUR_MS; // temps de préparation entre deux locations
-const PENDING_HOLD_MS = 3 * 24 * HOUR_MS; // une demande sans réponse libère les dates après ce délai
+export const PENDING_HOLD_MS = 3 * 24 * HOUR_MS; // une demande sans réponse libère les dates après ce délai
 // Une demande pas encore validée ne bloque que ses 14 premiers jours : une seule personne ne peut pas
 // rendre un véhicule indisponible pendant des mois avec une fausse demande.
 const PENDING_HOLD_MAX_MS = 14 * 24 * HOUR_MS;
