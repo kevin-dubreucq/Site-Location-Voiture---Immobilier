@@ -41,8 +41,8 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
 }
 
 // --- Public ---
-export const createBooking = (payload: BookingRequest) =>
-  request<{ booking: Booking }>('POST', '/api/public/bookings', payload).then((d) => d.booking);
+export const createBookings = (payload: BookingRequest) =>
+  request<{ bookings: Booking[] }>('POST', '/api/public/bookings', payload).then((d) => d.bookings);
 
 export const getAvailability = () =>
   request<{ busy: Record<string, BusyPeriod[]> }>('GET', '/api/public/availability').then((d) => d.busy);

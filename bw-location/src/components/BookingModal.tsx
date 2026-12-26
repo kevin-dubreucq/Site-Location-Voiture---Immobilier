@@ -10,9 +10,11 @@ import {
 import type { ClientSession } from '../api';
 import { DiscordAccount } from './DiscordAccount';
 import { LOCATION_TBD_ID } from '../data/agencies';
+import { ACCEPT_DISCLOSURE, ACCEPT_LIABILITY, CONTRACT_NOTICE, CURRENT_ARTICLES } from '../data/contract';
 import { DEPOSIT_AMOUNT } from '../data/deposit';
 import { RATE_LABELS, type BusyPeriod, type RateType } from '../types';
 import { HOURS, daysUntilFree, findConflict, firstPickup, formatWall, pickupHours, shiftDate } from '../utils/availability';
+import { BookingVehicles } from './BookingVehicles';
 import { AvailabilityCalendar } from './AvailabilityCalendar';
 import { RENTAL_OPTIONS, computeOptionsPrice, optionPrice } from '../data/rentalOptions';
 import { durationLabel, periodLabel, rentalPrice, unitPrice } from '../utils/pricing';
@@ -36,10 +38,11 @@ import {
 } from 'lucide-react';
 
 interface BookingModalProps {
-  car: Car | null;
-  busy: BusyPeriod[];
+  cars: Car[]; // véhicules choisis à l'ouverture, vide si la fenêtre est fermée
+  fleet: Car[];
+  busyByCar: Record<string, BusyPeriod[]>;
   discord: ClientSession | null;
-  onDiscordLogin: () => void;
+  onDiscordLogin: (carIds: string[]) => void;
   initialParams?: {
     pickupAgency: string;
     returnAgency: string;
@@ -52,14 +55,27 @@ interface BookingModalProps {
   onConfirmBooking: (request: BookingRequest) => Promise<void>;
 }
 
-// Le wrapper évite d'appeler des hooks après un `return null` (règle des hooks React) :
-// le formulaire est remonté à neuf pour chaque véhicule.
-export const BookingModal: React.FC<BookingModalProps> = ({ car, ...rest }) =>
-  car ? <BookingModalContent key={car.id} car={car} {...rest} /> : null;
+const TermsCheckbox: React.FC<{ checked: boolean; onChange: (checked: boolean) => void; children: React.ReactNode }> = ({ checked, onChange, children }) => (
+  <label className="flex items-start gap-3 text-xs text-stone-700 cursor-pointer select-none">
+    <input
+      type="checkbox"
+      checked={checked}
+      onChange={(e) => onChange(e.target.checked)}
+      className="w-4 h-4 mt-0.5 shrink-0 rounded text-terracotta-600 focus:ring-terracotta-500 border-sand-300"
+    />
+    <span>{children}</span>
+  </label>
+);
 
-const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car }> = ({
-  car,
-  busy,
+// Le wrapper évite d'appeler des hooks après un `return null` (règle des hooks React) :
+// le formulaire est remonté à neuf à chaque ouverture sur un autre véhicule.
+export const BookingModal: React.FC<BookingModalProps> = ({ cars, ...rest }) =>
+  cars.length > 0 ? <BookingModalContent key={cars[0].id} cars={cars} {...rest} /> : null;
+
+const BookingModalContent: React.FC<BookingModalProps> = ({
+  cars: initialCars,
+  fleet,
+  busyByCar,
   discord,
   onDiscordLogin,
   initialParams,
@@ -68,6 +84,11 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
 }) => {
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+
+  // Tous les véhicules partagent les dates, les options et le conducteur
+  const [cars, setCars] = useState(initialCars);
+  const several = cars.length > 1;
+  const busy = cars.flatMap((car) => busyByCar[car.id] ?? []);
 
   const toIso = (dt: Date) => {
     const y = dt.getFullYear();
@@ -117,6 +138,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
   // Dates déjà prises : on propose la même durée, aux mêmes heures, au premier jour libre
   const wanted = { from: `${pickupDate}T${pickupTime}`, to: `${returnDate}T${returnTime}` };
   const conflict = findConflict(busy, wanted);
+  const conflictCar = cars.find((car) => findConflict(busyByCar[car.id] ?? [], wanted));
   const freeShift = conflict ? daysUntilFree(busy, wanted) : null;
   const moveTrip = (days: number) => {
     setPickupDate(shiftDate(pickupDate, days));
@@ -145,7 +167,8 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
     specialRequests: ''
   });
 
-  const [agreedTerms, setAgreedTerms] = useState(false);
+  const [agreed, setAgreed] = useState({ terms: false, liability: false, disclosure: false });
+  const allAgreed = agreed.terms && agreed.liability && agreed.disclosure;
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Durée en jours, comme le serveur (Z : le changement d’heure n’ajoute pas de jour)
@@ -161,10 +184,12 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
   const days = calculateDays();
 
   // Price calculation
-  const { billed, price: baseCarPrice } = rentalPrice(car, days);
-  const duration = durationLabel(days, billed);
-  const saved = car.pricePerDay * days - baseCarPrice;
-  const optionsPrice = computeOptionsPrice(options, days);
+  const rentals = cars.map((car) => ({ car, ...rentalPrice(car, days) }));
+  const baseCarPrice = rentals.reduce((sum, r) => sum + r.price, 0);
+  const duration = several ? periodLabel('jour', days) : durationLabel(days, rentals[0].billed);
+  const saved = cars.reduce((sum, car) => sum + car.pricePerDay * days, 0) - baseCarPrice;
+  const optionsPrice = computeOptionsPrice(options, days) * cars.length;
+  const deposits = cars.reduce((sum, car) => sum + (car.depositAmount || DEPOSIT_AMOUNT), 0);
 
   const totalEstimatedPrice = baseCarPrice + optionsPrice;
 
@@ -205,18 +230,14 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const handleConfirm = async () => {
-    if (!agreedTerms) {
-      alert('Veuillez accepter les conditions de réservation.');
-      return;
-    }
-    if (isSubmitting) return;
+    if (!allAgreed || isSubmitting) return;
 
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      // L'ID, la durée, le prix et le statut sont calculés par le serveur
+      // Les références, la durée, les prix et le statut sont calculés par le serveur
       await onConfirmBooking({
-        carId: car.id,
+        carIds: cars.map((car) => car.id),
         pickupAgency,
         returnAgency,
         pickupDate,
@@ -225,6 +246,8 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
         returnTime,
         options,
         driver,
+        acceptLiability: agreed.liability,
+        acceptDisclosure: agreed.disclosure,
       });
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : 'La réservation a échoué.');
@@ -252,10 +275,10 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
           </div>
 
           <h2 className="pr-12 sm:pr-0 text-xl sm:text-2xl font-serif font-bold text-sand-50">
-            Réservation : {car.name}
+            Réservation : {several ? `${cars.length} véhicules` : cars[0].name}
           </h2>
           <p className="hidden sm:block text-sand-300 text-xs mt-0.5">
-            Bloquez votre tarif et votre véhicule en toute sérénité.
+            {several ? cars.map((car) => car.name).join(', ') : 'Bloquez votre tarif et votre véhicule en toute sérénité.'}
           </p>
 
           {/* Stepper Progress Bar */}
@@ -283,27 +306,13 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
         <div ref={bodyRef} className="p-4 sm:p-7 max-h-[62vh] overflow-y-auto m-body m-read">
           
           <div className="mb-5">
-            <DiscordAccount session={discord} invite="Pour réserver, connectez-vous avec votre compte Discord." onLogin={onDiscordLogin} />
+            <DiscordAccount session={discord} invite="Pour réserver, connectez-vous avec votre compte Discord." onLogin={() => onDiscordLogin(cars.map((car) => car.id))} />
           </div>
 
           {/* STEP 1: Trajet & Durée */}
           {step === 1 && (
             <div className="space-y-5">
-              <div className="flex items-center gap-4 bg-sand-100/70 p-3.5 rounded-2xl border border-sand-200">
-                <img src={car.image} alt={car.name} className="w-20 h-14 object-cover rounded-xl" />
-                <div className="text-xs">
-                  <span className="font-bold text-petrol-950 text-sm">{car.name}</span>
-  <div className="text-stone-500">{car.fuelType} • {car.seats} places</div>
-                  <div className="text-[10px] text-terracotta-800 font-mono font-bold mt-0.5">
-                    Config GTA : Moteur Nv.{car.tuning?.engineLevel || 3} • Trans. Nv.{car.tuning?.transmissionLevel || 3} • Freins Nv.{car.tuning?.brakesLevel || 3} • Susp. Nv.{car.tuning?.suspensionLevel || 3}
-                  </div>
-                  <div className="text-terracotta-700 font-semibold">
-                    {car.pricePerDay} $ / jour
-                    {car.pricePerWeek ? <> • <span className="whitespace-nowrap">{car.pricePerWeek} $ / semaine</span></> : ''}
-                    {car.pricePerMonth ? <> • <span className="whitespace-nowrap">{car.pricePerMonth} $ / mois</span></> : ''}
-                  </div>
-                </div>
-              </div>
+              <BookingVehicles selected={cars} fleet={fleet} busyByCar={busyByCar} wanted={wanted} days={days} onChange={setCars} />
 
               <div className="flex items-start gap-2.5 p-3.5 rounded-xl border border-sand-300 bg-sand-50 text-xs text-stone-700">
                 <MapPin className="w-4 h-4 text-terracotta-600 shrink-0 mt-0.5" />
@@ -328,7 +337,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                     >
                       <span className="block">{t === 'semaine' ? 'À la semaine' : `Au ${RATE_LABELS[t].unit}`}</span>
                       <span className="block text-[11px] font-semibold text-terracotta-700">
-                        {unitPrice(car, t)} $ / {RATE_LABELS[t].unit}
+                        {cars.reduce((sum, car) => sum + unitPrice(car, t), 0)} $ / {RATE_LABELS[t].unit}
                       </span>
                     </button>
                   ))}
@@ -407,7 +416,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
               {conflict && (
                 <div role="alert" className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-2.5">
                   <p>
-                    <strong>Pas disponible</strong> du {formatWall(conflict.from)} au {formatWall(conflict.to)}.
+                    <strong>{several && conflictCar ? `${conflictCar.name} : pas disponible` : 'Pas disponible'}</strong> du {formatWall(conflict.from)} au {formatWall(conflict.to)}.
                   </p>
                   {freeShift !== null && (
                     <button
@@ -431,11 +440,11 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
 
               <div className="p-3.5 rounded-xl bg-petrol-900/5 border border-petrol-900/10 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
                 <span className="font-medium text-petrol-950">Durée : <strong className="text-terracotta-600">{duration}</strong></span>
-                <span className="font-semibold text-petrol-950">Sous-total véhicule : {baseCarPrice} $</span>
+                <span className="font-semibold text-petrol-950">{several ? `Sous-total des ${cars.length} véhicules` : 'Sous-total véhicule'} : {baseCarPrice} $</span>
               </div>
               {saved > 0 && (
                 <p className="text-xs text-stone-600">
-                  Tarif {billed.mois > 0 ? 'mois' : 'semaine'} appliqué automatiquement : {saved} $ de moins qu’au tarif jour.
+                  Tarif {rentals.some((r) => r.billed.mois > 0) ? 'mois' : 'semaine'} appliqué automatiquement : {saved} $ de moins qu’au tarif jour.
                 </p>
               )}
             </div>
@@ -446,6 +455,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
             <div className="space-y-4">
               <p className="text-xs text-stone-600 mb-2">
                 Options facultatives, réglées avec la location lors de la remise des clés.
+                {several && <strong className="text-petrol-950"> Elles s’appliquent à chacun des {cars.length} véhicules.</strong>}
               </p>
 
               {RENTAL_OPTIONS.map((o) => (
@@ -476,7 +486,9 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                     <span className="text-xs font-bold text-petrol-950">
                       {o.per === 'jour' ? `+${o.price} $ / jour` : `${o.price} $ forfait`}
                     </span>
-                    {o.per === 'jour' && (
+                    {several ? (
+                      <span className="block text-[10px] text-stone-500">({optionPrice(o, days) * cars.length} $ en tout)</span>
+                    ) : o.per === 'jour' && (
                       <span className="block text-[10px] text-stone-400">({optionPrice(o, days)} $ pour {days} j)</span>
                     )}
                   </div>
@@ -489,7 +501,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
           {step === 3 && (
             <div className="space-y-4">
               <p className="text-xs text-stone-600 mb-2">
-                Ces informations sont nécessaires pour éditer votre reçu de réservation et bloquer le véhicule à votre nom.
+                Ces informations sont nécessaires pour éditer votre reçu et votre contrat et bloquer le véhicule à votre nom.
               </p>
 
               <div className="flex items-center gap-4">
@@ -615,15 +627,17 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
 
               {/* Order breakdown */}
               <div className="bg-sand-50 p-4 rounded-2xl border border-sand-200 text-xs space-y-2">
-                <div className="flex justify-between text-stone-600">
-                  <span>Véhicule : {car.name} ({duration})</span>
-                  <span className="font-semibold text-petrol-950">{baseCarPrice} $</span>
-                </div>
+                {rentals.map(({ car, billed, price }) => (
+                  <div key={car.id} className="flex justify-between gap-4 text-stone-600">
+                    <span>Véhicule : {car.name} ({durationLabel(days, billed)})</span>
+                    <span className="font-semibold text-petrol-950 whitespace-nowrap">{price} $</span>
+                  </div>
+                ))}
 
                 {RENTAL_OPTIONS.filter((o) => options[o.key]).map((o) => (
                   <div key={o.key} className="flex justify-between text-stone-600">
-                    <span>{o.label}</span>
-                    <span className="font-semibold text-petrol-950">+{optionPrice(o, days)} $</span>
+                    <span>{o.label}{several && ` (${cars.length} véhicules)`}</span>
+                    <span className="font-semibold text-petrol-950">+{optionPrice(o, days) * cars.length} $</span>
                   </div>
                 ))}
 
@@ -632,23 +646,36 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                   <span className="text-base text-terracotta-600">{totalEstimatedPrice} $</span>
                 </div>
                 <div className="flex justify-between gap-4 text-stone-700">
-                  <span>À prévoir en plus, caution demandée à la remise des clés :</span>
-                  <span className="font-semibold text-petrol-950 whitespace-nowrap">{car.depositAmount || DEPOSIT_AMOUNT} $</span>
+                  <span>À prévoir en plus, {several ? `cautions demandées à la remise des clés (${cars.length} véhicules)` : 'caution demandée à la remise des clés'} :</span>
+                  <span className="font-semibold text-petrol-950 whitespace-nowrap">{deposits} $</span>
                 </div>
               </div>
 
-              {/* Checkbox Terms */}
-              <label className="flex items-start gap-3 text-xs text-stone-600 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={agreedTerms}
-                  onChange={(e) => setAgreedTerms(e.target.checked)}
-                  className="w-4 h-4 mt-0.5 rounded text-terracotta-600 focus:ring-terracotta-500 border-sand-300"
-                />
-                <span>
+              {/* Contrat, à lire avant de l'accepter */}
+              <details className="rounded-2xl border border-sand-300 text-xs text-stone-700">
+                <summary className="p-4 min-h-11 font-semibold text-petrol-950 cursor-pointer">Lire le contrat avec B & W</summary>
+                <div className="px-4 pb-4 space-y-3">
+                  {CURRENT_ARTICLES.map((article) => (
+                    <div key={article.title}>
+                      <h4 className="font-bold text-petrol-950">{article.title}</h4>
+                      <p className="mt-0.5 leading-relaxed">{article.text}</p>
+                    </div>
+                  ))}
+                  <p className="text-stone-500">{CONTRACT_NOTICE}</p>
+                </div>
+              </details>
+
+              <div className="space-y-3">
+                <TermsCheckbox checked={agreed.terms} onChange={(terms) => setAgreed({ ...agreed, terms })}>
                   Je confirme l'exactitude de mes coordonnées et j'accepte les conditions générales d'utilisation. Je note que ma demande est gratuite et que je peux l'annuler sans aucun frais jusqu'à 2 heures avant le départ. Je paie toute la location en une fois à la remise des clés ; <strong className="text-petrol-950">ensuite, elle ne peut plus être annulée ni remboursée, même si je rends le véhicule plus tôt.</strong>
-                </span>
-              </label>
+                </TermsCheckbox>
+                <TermsCheckbox checked={agreed.liability} onChange={(liability) => setAgreed({ ...agreed, liability })}>
+                  {ACCEPT_LIABILITY}
+                </TermsCheckbox>
+                <TermsCheckbox checked={agreed.disclosure} onChange={(disclosure) => setAgreed({ ...agreed, disclosure })}>
+                  {ACCEPT_DISCLOSURE}
+                </TermsCheckbox>
+              </div>
             </div>
           )}
 
@@ -691,9 +718,9 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
           ) : (
             <button
               onClick={handleConfirm}
-              disabled={!discord?.user || !agreedTerms || isSubmitting}
+              disabled={!discord?.user || !allAgreed || isSubmitting}
               className={`px-6 py-3 rounded-xl font-semibold text-xs sm:text-sm flex items-center gap-2 transition-all shadow-md cursor-pointer ${
-                agreedTerms
+                allAgreed
                   ? 'bg-gradient-to-r from-terracotta-600 to-terracotta-500 hover:from-terracotta-500 hover:to-terracotta-400 text-white'
                   : 'bg-stone-300 text-stone-500 cursor-not-allowed'
               }`}

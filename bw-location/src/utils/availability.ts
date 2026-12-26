@@ -3,6 +3,8 @@
 import type { Booking, BusyPeriod } from '../types';
 
 const TURNAROUND_MS = 60 * 60 * 1000;
+/** Véhicules par demande, au maximum. */
+export const MAX_CARS_PER_REQUEST = 4;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const wallMs = (wall: string) => Date.parse(`${wall}:00Z`);
 

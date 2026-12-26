@@ -12,7 +12,7 @@ export interface TripDates {
 }
 
 export interface LoginContext {
-  carId?: string; // réservation en cours
+  carIds?: string[]; // réservation en cours
   trip?: TripDates;
   manage?: boolean; // fenêtre « Mes réservations » ouverte
 }

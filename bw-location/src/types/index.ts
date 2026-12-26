@@ -130,6 +130,7 @@ export interface Booking {
   createdAt: string;
   status: 'en_attente' | 'confirmée' | 'clés_remises' | 'terminée' | 'annulée';
   discord?: DiscordIdentity; // compte Discord vérifié du client, s'il était connecté
+  contract?: { id: string; version: number; acceptedAt: string }; // commun aux véhicules d'une même demande, absent des anciens dossiers
   review?: BookingReview | null; // avis laissé par le client après la location
   // Véhicule de particulier : partage calculé par le serveur, propriétaire visible par l'admin seulement
   split?: { base: number; taxes: number; owner: number; bw: number };
@@ -414,15 +415,17 @@ export interface FilterState {
 // Données envoyées par le formulaire client. Le serveur génère l'ID,
 // recalcule la durée et le prix, et fixe le statut.
 export interface BookingRequest {
-  carId: string;
+  carIds: string[]; // un dossier créé par véhicule
   pickupAgency: string;
   returnAgency: string;
   pickupDate: string;
   pickupTime: string;
   returnDate: string;
   returnTime: string;
-  options: BookingOptions;
+  options: BookingOptions; // appliquées à chaque véhicule
   driver: DriverInfo;
+  acceptLiability: boolean;
+  acceptDisclosure: boolean;
 }
 
 export const BOOKING_STATUS_LABELS: Record<Booking['status'], string> = {

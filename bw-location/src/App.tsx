@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { CARS } from './data/cars';
 import { Car, CarCategory, Booking, BookingRequest, BusyPeriod, ListingInput, Property, PublicReviews, ReviewInput, DEFAULT_CATEGORIES, DEFAULT_COLLECTIONS } from './types';
 import * as api from './api';
+import { contractBookings } from './data/contract';
 import { findConflict, formatWall } from './utils/availability';
 import { LOGIN_MESSAGES, readDiscordReturn, startDiscordLogin, type TripDates } from './utils/discordLogin';
 
@@ -203,17 +204,17 @@ export const App: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<CarCategory>('Toutes');
   const [selectedCollection, setSelectedCollection] = useState<string>('Toutes');
   const [carForDetails, setCarForDetails] = useState<Car | null>(null);
-  const [carToBook, setCarToBook] = useState<Car | null>(null);
+  const [carsToBook, setCarsToBook] = useState<Car[]>([]);
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
   const [isManageBookingOpen, setIsManageBookingOpen] = useState(false);
-  const [carIdToReopen, setCarIdToReopen] = useState(discordReturn?.context.carId);
+  const [carIdsToReopen, setCarIdsToReopen] = useState(discordReturn?.context.carIds);
   const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
   const [comparedCarIds, setComparedCarIds] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(discordReturn ? LOGIN_MESSAGES[discordReturn.result] : null);
 
   const openBooking = (car: Car) => {
     loadAvailability();
-    setCarToBook(car);
+    setCarsToBook([car]);
   };
 
   // Search parameters from Hero
@@ -221,11 +222,10 @@ export const App: React.FC = () => {
 
   // Retour de Discord : rouvre la réservation ou « Mes réservations », une fois le compte et le catalogue chargés
   useEffect(() => {
-    if (!discord || catalogCars === CARS || !carIdToReopen) return;
-    const car = cars.find((c) => c.id === carIdToReopen);
-    setCarIdToReopen(undefined);
-    if (car?.available) setCarToBook(car);
-  }, [discord, catalogCars, cars, carIdToReopen]);
+    if (!discord || catalogCars === CARS || !carIdsToReopen) return;
+    setCarIdsToReopen(undefined);
+    setCarsToBook(cars.filter((c) => c.available && carIdsToReopen.includes(c.id)));
+  }, [discord, catalogCars, cars, carIdsToReopen]);
 
   useEffect(() => {
     if (discord && discordReturn?.context.manage) setIsManageBookingOpen(true);
@@ -346,14 +346,15 @@ export const App: React.FC = () => {
     setToastMessage(e instanceof Error ? e.message : 'Erreur inattendue.');
   };
 
-  // Client booking: the server generates the ID, price and status
+  // Client booking: the server generates the IDs, prices, status and contract (one booking per vehicle)
   const handleConfirmBooking = async (request: BookingRequest) => {
     // Refusée ou acceptée, les dates prises ont pu changer
-    const booking = await withFreshSession(api.createBooking(request)).finally(loadAvailability);
-    setBookings((prev) => upsertBooking(prev, booking));
-    setCarToBook(null);
-    setConfirmedBooking(booking);
-    setToastMessage(`Demande ${booking.id} envoyée ! Nous vous appelons pour confirmer et fixer le lieu de retrait.`);
+    const created = await withFreshSession(api.createBookings(request)).finally(loadAvailability);
+    setBookings((prev) => [...created, ...prev]);
+    setCarsToBook([]);
+    setConfirmedBooking(created[0]);
+    const sent = created.length > 1 ? `Demande de ${created.length} véhicules` : `Demande ${created[0].id}`;
+    setToastMessage(`${sent} envoyée ! Nous vous appelons pour confirmer et fixer le lieu de retrait.`);
   };
 
   const handleSubmitListing = (input: ListingInput) => withFreshSession(api.submitListing(input));
@@ -715,18 +716,21 @@ export const App: React.FC = () => {
 
       {/* Booking Stepper Modal (0$ en ligne) */}
       <BookingModal
-        car={carToBook}
-        busy={busyByCar[carToBook?.id ?? ''] ?? []}
+        cars={carsToBook}
+        fleet={cars}
+        busyByCar={busyByCar}
         discord={discord}
-        onDiscordLogin={() => startDiscordLogin({ carId: carToBook?.id, trip: searchParams })}
+        onDiscordLogin={(carIds) => startDiscordLogin({ carIds, trip: searchParams })}
         initialParams={searchParams}
-        onClose={() => setCarToBook(null)}
+        onClose={() => setCarsToBook([])}
         onConfirmBooking={handleConfirmBooking}
       />
 
       {/* Official Voucher / Booking Confirmation Modal */}
       <BookingConfirmationModal
         booking={confirmedBooking}
+        contractBookings={confirmedBooking ? contractBookings(confirmedBooking, bookings) : []}
+        onSelectBooking={setConfirmedBooking}
         onClose={() => setConfirmedBooking(null)}
         onCopySuccess={() => setToastMessage('Référence de réservation copiée dans le presse-papier !')}
       />

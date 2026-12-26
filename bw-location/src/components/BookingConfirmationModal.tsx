@@ -25,6 +25,8 @@ import {
 
 interface BookingConfirmationModalProps {
   booking: Booking | null;
+  contractBookings: Booking[]; // dossiers de la même demande, celui-ci compris
+  onSelectBooking: (booking: Booking) => void;
   onClose: () => void;
   onCopySuccess: () => void;
 }
@@ -39,13 +41,17 @@ const TONES: Record<Booking['status'], string> = {
 
 export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> = ({
   booking,
+  contractBookings,
+  onSelectBooking,
   onClose,
   onCopySuccess
 }) => {
   useBackToClose(booking !== null, onClose);
   const qrRef = useRef<HTMLCanvasElement>(null);
-  const [download, setDownload] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const [download, setDownload] = useState<'idle' | 'receipt' | 'contract' | 'failed'>('idle');
 
+  // Une seule fois par demande, pas à chaque passage d'un véhicule à l'autre
+  const requestId = booking?.contract?.id ?? booking?.id;
   useEffect(() => {
     if (booking && (booking.status === 'en_attente' || booking.status === 'confirmée')) {
       // Launch celebratory confetti!
@@ -60,23 +66,37 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
         // Safe fallback
       }
     }
-  }, [booking]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestId]);
 
   if (!booking) return null;
 
   const state = RECEIPT_STATES[booking.status];
   const isOpen = isUpcoming(booking);
 
-  const handleDownload = async () => {
-    setDownload('busy');
+  const contract = booking.contract;
+  const several = contractBookings.length > 1;
+
+  const run = async (kind: 'receipt' | 'contract', build: () => Promise<void>) => {
+    setDownload(kind);
     try {
-      const { downloadReceipt } = await import('../utils/receiptPdf');
-      await downloadReceipt(booking, qrRef.current?.toDataURL('image/png'));
+      await build();
       setDownload('idle');
     } catch {
       setDownload('failed');
     }
   };
+  const handleDownload = () =>
+    run('receipt', async () => {
+      const { downloadReceipt } = await import('../utils/receiptPdf');
+      await downloadReceipt(booking, qrRef.current?.toDataURL('image/png'));
+    });
+  const handleDownloadContract = () =>
+    run('contract', async () => {
+      if (!contract) return;
+      const { downloadContract } = await import('../utils/contractPdf');
+      await downloadContract(contract, contractBookings);
+    });
 
   const handleCopyCode = () => {
     navigator.clipboard.writeText(booking.id);
@@ -135,6 +155,47 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
               </p>
             </div>
           </div>
+
+          {/* Contrat, commun à tous les véhicules de la demande */}
+          {contract && (
+            <div className="p-4 rounded-2xl border border-sand-300 text-xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="font-bold text-petrol-950 block text-sm">Contrat avec B & W</span>
+                  <span className="text-stone-600">
+                    {several ? `Un seul contrat pour vos ${contractBookings.length} véhicules` : 'Accepté avec la demande'}, réf. <span className="font-mono">{contract.id}</span>
+                  </span>
+                </div>
+                <button
+                  onClick={handleDownloadContract}
+                  disabled={download === 'contract'}
+                  className="max-sm:w-full min-h-11 px-4 py-2.5 rounded-xl bg-petrol-900 hover:bg-petrol-800 disabled:opacity-60 text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{download === 'contract' ? 'Création du PDF…' : 'Télécharger le contrat'}</span>
+                </button>
+              </div>
+              {several && (
+                <div className="pt-3 border-t border-sand-200">
+                  <span className="text-stone-600 block mb-2">Chaque véhicule a son dossier et son reçu. Vous voyez celui-ci :</span>
+                  <div className="flex flex-wrap gap-2">
+                    {contractBookings.map((b) => (
+                      <button
+                        key={b.id}
+                        onClick={() => onSelectBooking(b)}
+                        aria-pressed={b.id === booking.id}
+                        className={`max-sm:min-h-11 px-3 py-1.5 rounded-lg font-semibold cursor-pointer transition-colors ${
+                          b.id === booking.id ? 'bg-petrol-900 text-white' : 'bg-sand-100 text-stone-700 hover:bg-sand-200'
+                        }`}
+                      >
+                        {b.car.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Reserved Car Summary */}
           <div className="bg-sand-50 p-4 rounded-2xl border border-sand-200 flex flex-col sm:flex-row items-center gap-4">
@@ -276,11 +337,11 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
 
             <button
               onClick={handleDownload}
-              disabled={download === 'busy'}
+              disabled={download === 'receipt'}
               className="disabled:opacity-60 px-3.5 py-2 rounded-xl border border-sand-300 bg-white hover:bg-sand-100 text-stone-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Download className="w-3.5 h-3.5 text-petrol-700" />
-              <span>{download === 'busy' ? 'Création du PDF…' : 'Télécharger le PDF'}</span>
+              <span>{download === 'receipt' ? 'Création du PDF…' : 'Télécharger le reçu'}</span>
             </button>
           </div>
 
