@@ -1,31 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Copy, RefreshCw, Trash2, UserCog, X } from 'lucide-react';
+import { ErrorText, Field, INPUT, messageOf, PRIMARY, SECONDARY } from './ui/AdminForm';
 import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
 import { generatePassword } from '../utils/password';
 import * as api from '../api';
 
-const INPUT =
-  'w-full h-11 px-3 rounded-lg border border-sand-300 bg-white text-base sm:text-sm text-stone-800 focus:outline-hidden focus:border-ember-600';
-const PRIMARY =
-  'h-11 px-5 rounded-lg bg-ember-500 hover:bg-ember-400 disabled:bg-stone-300 disabled:text-stone-600 disabled:cursor-not-allowed text-ink-950 text-sm font-bold cursor-pointer';
-const SECONDARY =
-  'h-11 px-4 rounded-lg border border-sand-300 text-sm font-semibold text-stone-700 hover:bg-sand-50 inline-flex items-center gap-2 cursor-pointer';
-
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Une erreur est survenue.');
-
-const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <label className="block space-y-1">
-    <span className="text-sm font-semibold text-stone-700">{label}</span>
-    {children}
-  </label>
-);
-
-const ErrorText: React.FC<{ children: string | null }> = ({ children }) =>
-  children && <p role="alert" className="text-sm text-rose-700">{children}</p>;
 
 /** Identifiants du compte qui vient d'être créé : le mot de passe n'est plus jamais affiché ensuite. */
 const CreatedAccount: React.FC<{ email: string; password: string; onDone: () => void }> = ({ email, password, onDone }) => {
