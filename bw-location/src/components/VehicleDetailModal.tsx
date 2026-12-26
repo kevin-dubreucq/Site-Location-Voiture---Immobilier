@@ -249,7 +249,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
               </strong>
               <span>
                 En confirmant votre réservation, ce véhicule vous est garanti et bloqué avec un reçu de réservation. 
-                Le lieu de retrait est fixé par téléphone ; le règlement se fait à la remise des clés. Caution : {car.depositAmount} $.
+                Le lieu de retrait est fixé par téléphone ; toute la location se règle en une fois à la remise des clés. Caution : {car.depositAmount} $.
               </span>
             </div>
           </div>

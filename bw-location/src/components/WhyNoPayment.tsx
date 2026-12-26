@@ -26,7 +26,7 @@ export const WhyNoPayment: React.FC = () => {
           index="03"
           eyebrow="Engagements"
           title={<>Réservez. Inspectez.<br />Payez sur place.</>}
-          intro="Pas de paiement en ligne, pas de caution prélevée à l’avance : on vous remet les clés, vous vérifiez le véhicule, puis vous réglez."
+          intro="Pas de paiement en ligne, pas de caution prélevée à l’avance : on vous remet les clés, vous vérifiez le véhicule, puis vous réglez toute la location en une fois."
         />
 
         {/* 4 engagements */}
