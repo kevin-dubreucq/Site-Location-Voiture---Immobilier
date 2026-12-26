@@ -13,12 +13,22 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     category: 'Paiement & Caution',
     question: 'Comment fonctionne la caution / dépôt de garantie ?',
-    answer: 'Un dépôt de garantie est enregistré au moment de la signature du contrat, à la remise des clés. Il est de 16 150 $, le même pour tous les véhicules. Avec l’option « Assurance casse », rien n’est retenu dessus pour la casse.'
+    answer: 'Un dépôt de garantie est enregistré à la remise des clés, pour chaque véhicule loué. Il est de 16 150 $, le même pour tous les véhicules. Avec l’option « Assurance casse », rien n’est retenu dessus pour la casse.'
   },
   {
     category: 'Réservation & Annulation',
     question: 'Que se passe-t-il si je dois annuler ou modifier mon trajet ?',
     answer: 'L’annulation est gratuite jusqu’à 2 heures avant le départ, depuis « Mes réservations », en vous connectant avec Discord. Pour changer les dates ou les options avant le départ, appelez-nous : la modification est gratuite aussi. Une fois les clés remises, la location ne peut plus être annulée ni remboursée, même si vous rendez le véhicule plus tôt.'
+  },
+  {
+    category: 'Réservation & Annulation',
+    question: 'Puis-je réserver plusieurs véhicules en même temps ?',
+    answer: 'Oui, jusqu’à 4 véhicules aux mêmes dates : ouvrez la réservation d’un véhicule, puis « Ajouter un autre véhicule ». Vous recevez un seul contrat pour l’ensemble, et un dossier par véhicule, à annuler séparément si besoin.'
+  },
+  {
+    category: 'Réservation & Annulation',
+    question: 'Qui est responsable du véhicule pendant la location ?',
+    answer: 'Vous. Vous répondez des dégâts et de toute action illégale commise avec le véhicule, y compris s’il finit en fourrière. L’option « Assurance casse » couvre les réparations de carrosserie et de moteur. Tout est écrit dans le contrat, à accepter avant d’envoyer la demande.'
   },
   {
     category: 'Réservation & Annulation',
