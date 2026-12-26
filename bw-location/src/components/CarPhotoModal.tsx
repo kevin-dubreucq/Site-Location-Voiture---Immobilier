@@ -46,7 +46,7 @@ export const CarPhotoModal: React.FC<CarPhotoModalProps> = ({ car, onClose, onSa
         }}
         className="bg-white text-stone-700 rounded-2xl w-full max-w-md max-h-full overflow-y-auto p-5 sm:p-6 space-y-5"
       >
-        <div className="-mx-5 -mt-5 sm:-mx-6 sm:-mt-6 px-5 sm:px-6 py-3 bg-ink-950 flex items-center justify-between gap-3">
+        <div className="max-sm:sticky max-sm:-top-5 max-sm:z-10 -mx-5 -mt-5 sm:-mx-6 sm:-mt-6 px-5 sm:px-6 py-3 bg-ink-950 flex items-center justify-between gap-3">
           <Logo className="h-10! shrink-0" />
           <h2 id="photo-title" className="flex-1 min-w-0 text-base font-bold font-serif text-white">Photo de {car.name}</h2>
           <button type="button" onClick={onClose} aria-label="Fermer" className="w-11 h-11 -mr-2 shrink-0 inline-flex items-center justify-center rounded-lg text-white hover:bg-white/10 cursor-pointer">

@@ -327,7 +327,7 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
         <div className="p-4 bg-sand-50 border-t border-sand-200 text-right">
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-stone-200 text-stone-700 text-xs font-semibold hover:bg-stone-300 cursor-pointer"
+            className="max-sm:w-full max-sm:min-h-11 px-5 py-2 rounded-xl bg-stone-200 text-stone-700 text-xs font-semibold hover:bg-stone-300 cursor-pointer"
           >
             Fermer
           </button>
