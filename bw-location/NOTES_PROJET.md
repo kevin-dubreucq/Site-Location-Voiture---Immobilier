@@ -31,7 +31,7 @@
   - **Publiques :** `GET /api/public/catalog`, `POST /api/public/bookings`, `POST /api/public/bookings/claim` (`{id, email}`), `POST /api/public/bookings/:id/cancel` (connexion Discord, voir §12)
   - **Auth :** `GET /api/admin/me`, `POST /api/admin/login`, `POST /api/admin/change-password`
   - **Protégées (cookie requis, + `X-CSRF-Token` en écriture) :** `POST /api/admin/logout`, `GET /api/admin/security-events`, `GET/PATCH/DELETE /api/admin/bookings`, `POST/PUT/DELETE /api/admin/cars`, `POST /api/admin/cars/reset`, `PUT /api/admin/categories`, `PUT /api/admin/collections`, `GET/POST /api/admin/sheet-sync`
-- **Réservations (serveur = source de vérité) :** le client envoie un `BookingRequest` (`carId`, dates, options, conducteur, paiement). Le serveur génère l'ID (`BW-AAAA-XXXXXX`, 6 caractères aléatoires), relit le véhicule dans `db.json` (refus si indisponible), recalcule `days` et `totalEstimatedPrice` (voir §13) et force `status: en_attente`.
+- **Réservations (serveur = source de vérité) :** le client envoie un `BookingRequest` (`carIds`, dates, options, conducteur, paiement). Le serveur génère l'ID (`BW-AAAA-XXXXXX`, 6 caractères aléatoires), relit le véhicule dans `db.json` (refus si indisponible), recalcule `days` et `totalEstimatedPrice` (voir §13) et force `status: en_attente`.
 - **Accès client à un dossier :** compte Discord obligatoire (voir §12). Annulation client possible seulement si `en_attente` ou `confirmée`.
 - **Validation admin :** statut de dossier limité aux 5 valeurs du type `Booking['status']`, véhicule = nom + prix requis, ID véhicule généré/dédoublonné côté serveur.
 
@@ -184,3 +184,12 @@
 - Un véhicule sans tarif semaine ou mois reste au tarif jour. Les options par jour comptent les jours réels.
 - Le choix jour / semaine / mois de `BookingModal` ne sert qu'à choisir la durée : même durée, même prix.
 - `booking.billed` = `{mois, semaine, jour}` facturés. Les dossiers sans `billed` sont d'avant : leur prix ne change pas et le reçu garde leur formule (`rateType`, `periods`).
+
+## 14. Plusieurs véhicules et contrat (26/12/2026)
+- Une demande (`POST /api/public/bookings`, `carIds`) crée **un dossier par véhicule**, avec les mêmes dates, options et conducteur (choix de Kevin). Clés, caution, paiement, retour, annulation et part du propriétaire restent donc séparés. Réponse : `{bookings}`. Tout ou rien : un seul véhicule pris refuse l'envoi.
+- Limites : `MAX_CARS_PER_REQUEST` (4, serveur et `src/utils/availability.ts`) et `MAX_PENDING_PER_CLIENT` (4 véhicules en attente par compte Discord, demandes confondues).
+- Choix des véhicules : `BookingVehicles.tsx`, à la première étape de `BookingModal`. Une seule alerte Discord par demande.
+- **Contrat :** `booking.contract` = `{id: CT-…, version, acceptedAt}`, le même sur tous les dossiers de la demande (c'est lui qui les relie : `contractBookings`). Les dossiers d'avant n'en ont pas.
+- Texte dans `src/data/contract.ts`. Pour le changer, ajouter une version dans `ARTICLES` et passer `CONTRACT_VERSION` (`server/index.mjs`) à cette version : les contrats déjà acceptés gardent leur texte.
+- Deux cases obligatoires en plus des conditions, vérifiées par le serveur : `acceptLiability` (dégâts, actions illégales, fourrière) et `acceptDisclosure` (coordonnées transmises en cas d'affaire en justice).
+- PDF fait dans le navigateur (`src/utils/contractPdf.ts`, mise en page commune avec le reçu dans `src/utils/pdf.ts`), depuis la fenêtre du reçu, côté client et admin. Il suit l'état des dossiers (dates, remise, annulation). Coordonnées du personnage seulement, **jamais le compte Discord**.
