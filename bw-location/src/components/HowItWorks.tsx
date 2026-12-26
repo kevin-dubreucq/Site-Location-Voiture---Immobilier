@@ -56,7 +56,7 @@ export const HowItWorks: React.FC = () => {
         <div className="mt-6 flex items-start sm:items-center gap-3 text-sm text-white/60">
           <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
           <span>
-            <strong className="text-white">Garantie B&W :</strong> annulation jusqu’à 2 heures avant le départ, sans pénalité ni justificatif.
+            <strong className="text-white">Garantie B&W :</strong> annulation jusqu’à 2 heures avant le départ, sans pénalité ni justificatif. Une fois les clés remises, la location n’est plus remboursable, même en cas de retour anticipé.
           </span>
         </div>
       </div>
