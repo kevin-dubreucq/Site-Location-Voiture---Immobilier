@@ -90,9 +90,7 @@ export interface DriverInfo {
   lastName: string;
   email: string; // vide pour un client connecté avec Discord
   phone: string;
-  birthDate: string;
   licenseNumber: string;
-  licenseYear: string;
   flightOrTrainNumber?: string;
   specialRequests?: string;
 }
@@ -116,6 +114,7 @@ export interface Booking {
   returnDate: string;
   returnTime: string;
   originalReturn?: string; // retour prévu au départ (AAAA-MM-JJTHH:MM), si la location a été prolongée
+  erasedAt?: string; // données du client effacées (demande, ou durée de conservation dépassée)
   days: number;
   billed?: BilledPeriods; // découpage facturé, fixé par le serveur
   rateType?: RateType; // dossiers d'avant la conversion automatique : formule choisie

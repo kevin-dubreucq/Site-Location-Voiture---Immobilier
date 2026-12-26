@@ -321,6 +321,14 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
             </details>
           )}
 
+          {discord?.user && (
+            <p className="text-xs text-stone-700">
+              <a href="/api/public/my-data" download className="inline-block py-2 font-semibold underline hover:text-petrol-950">
+                Télécharger mes données
+              </a>
+            </p>
+          )}
+
         </div>
 
         {/* Footer */}

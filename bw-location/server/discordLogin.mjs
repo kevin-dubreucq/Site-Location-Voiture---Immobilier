@@ -59,14 +59,26 @@ function toUser(profile) {
 // Ce que gardent un dossier ou une demande : l'identifiant ne change jamais, le pseudo peut changer
 export const discordIdentity = ({ id, username, name }) => ({ id, username, name });
 
-// versions = { [id Discord]: numéro } : la déconnexion augmente le numéro du compte, ce qui rend
-// inutilisables tous les cookies émis avant pour ce compte (y compris un cookie copié ailleurs).
-export function createDiscordLogin({ secret, versions = {}, saveVersions = async () => {} }) {
+// logouts = { [id Discord]: date de la dernière déconnexion, en ms } : les cookies émis avant pour ce compte sont
+// refusés (y compris un cookie copié ailleurs). Après 30 jours, ces cookies ont tous expiré : la date est effacée.
+export async function createDiscordLogin({ secret, logouts = {}, saveLogouts = async () => {} }) {
   const config = readConfig();
-  const versionOf = (id) => (Object.hasOwn(versions, id) ? versions[id] : 0);
+  const loggedOutAt = (id) => (Object.hasOwn(logouts, id) ? logouts[id] : 0);
+
+  async function forgetOldLogouts() {
+    const limit = Date.now() - SESSION_TTL_SEC * 1000;
+    const old = Object.keys(logouts).filter((id) => logouts[id] < limit);
+    for (const id of old) delete logouts[id];
+    if (old.length) await saveLogouts(logouts);
+  }
+
+  // Avant le 27/12/2026, un simple compteur : remplacé par la date du jour, ce qui ferme une fois les sessions de ces comptes
+  const counters = Object.keys(logouts).filter((id) => logouts[id] < 1e12);
+  for (const id of counters) logouts[id] = Date.now();
+  if (counters.length) await saveLogouts(logouts);
 
   function sign(user) {
-    const payload = Buffer.from(JSON.stringify({ ...user, v: versionOf(user.id), exp: Date.now() + SESSION_TTL_SEC * 1000 })).toString('base64url');
+    const payload = Buffer.from(JSON.stringify({ ...user, exp: Date.now() + SESSION_TTL_SEC * 1000 })).toString('base64url');
     return `${payload}.${hmac(secret, payload)}`;
   }
 
@@ -74,16 +86,17 @@ export function createDiscordLogin({ secret, versions = {}, saveVersions = async
   function user(cookies) {
     const [payload, signature, ...rest] = String(cookies[SESSION_COOKIE] || '').split('.');
     if (!config || !signature || rest.length || !safeEqual(signature, hmac(secret, payload))) return null;
-    const { exp, v = 0, ...account } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return Date.now() < exp && v === versionOf(account.id) ? account : null;
+    const { exp, v, ...account } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    const issuedAt = exp - SESSION_TTL_SEC * 1000;
+    return Date.now() < exp && issuedAt > loggedOutAt(account.id) ? account : null;
   }
 
   // Déconnexion : ferme la session sur tous les appareils de ce compte
   async function logout(cookies) {
     const account = user(cookies);
     if (!account) return;
-    versions[account.id] = versionOf(account.id) + 1;
-    await saveVersions(versions);
+    logouts[account.id] = Date.now();
+    await saveLogouts(logouts);
   }
 
   // Départ vers Discord : `state` et le secret PKCE restent dans le navigateur qui a cliqué
@@ -132,5 +145,5 @@ export function createDiscordLogin({ secret, versions = {}, saveVersions = async
     }
   }
 
-  return { enabled: Boolean(config), user, start, finish, logout, logoutCookies: [sessionCookie('', 0)] };
+  return { enabled: Boolean(config), user, start, finish, logout, forgetOldLogouts, logoutCookies: [sessionCookie('', 0)] };
 }

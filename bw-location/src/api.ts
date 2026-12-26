@@ -79,6 +79,9 @@ export const submitListing = (input: ListingInput) =>
   request<{ id: string }>('POST', '/api/public/listings', input).then((d) => d.id);
 
 // --- Admin ---
+export const adminEraseClient = (bookingId: string) =>
+  request<{ erased: number }>('POST', `/api/admin/bookings/${encodeURIComponent(bookingId)}/erase-client`, {});
+
 export interface AdminListings {
   listings: ExternalListing[];
   sheet: { enabled: boolean; lastSuccessAt: string | null; lastError: string | null };

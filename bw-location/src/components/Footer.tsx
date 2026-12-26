@@ -89,7 +89,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateToSection, onOpenManag
           <div>© 2026 B&W · Los Santos. Site de jeu de rôle.</div>
           <div className="flex max-sm:flex-wrap max-sm:justify-center items-center gap-x-5 max-sm:*:py-2.5">
             <a href="#hero" className="hover:text-white/70">Conditions de réservation</a>
-            <a href="#hero" className="hover:text-white/70">Données personnelles</a>
+            <button onClick={() => onNavigateToSection('confidentialite')} className="hover:text-white/70 cursor-pointer">Données personnelles</button>
             <a href="#hero" className="hover:text-white/70">Mentions légales</a>
             <button onClick={() => onNavigateToSection('cookies')} className="hover:text-white/70 cursor-pointer">Politique de cookies</button>
           </div>

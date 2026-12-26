@@ -6,6 +6,7 @@ import net from 'net';
 import { fileURLToPath } from 'url';
 import { DEFAULT_CARS } from './seedData.mjs';
 import { createStore } from './storage.mjs';
+import { clientData, eraseClient, eraseExpired } from './privacy.mjs';
 import { createAccounts, newSessionSecret, normalizeLogin } from './accounts.mjs';
 import { consumeCode, createTwoFactorSetup, newRecoveryCodes, twoFactorStatus } from './twoFactor.mjs';
 import { createDiscordLogin, discordIdentity } from './discordLogin.mjs';
@@ -172,9 +173,7 @@ function buildInitialDb() {
             lastName: 'Clinton',
             email: 'franklin@los-santos.com',
             phone: '555-0149',
-            birthDate: '1988-04-12',
             licenseNumber: 'LS-94281039',
-            licenseYear: '2010',
             flightOrTrainNumber: 'VOL LSIA 402',
           },
           totalEstimatedPrice: 270,
@@ -200,6 +199,11 @@ async function initDb() {
   if (!Array.isArray(db.externalListings)) db.externalListings = []; // véhicules de particuliers
   if (!Array.isArray(db.properties)) db.properties = []; // biens immobiliers
   for (const l of db.externalListings) l.car.depositAmount = DEPOSIT_AMOUNT; // demandes reçues avant la caution unique
+  for (const { driver } of db.bookings) {
+    // Champs jamais demandés au client : l'ancien formulaire envoyait des valeurs inventées
+    delete driver.birthDate;
+    delete driver.licenseYear;
+  }
   dbCache = db;
 }
 
@@ -609,10 +613,10 @@ async function clientSessionSecret() {
   await store.set('client-auth', { sessionSecret });
   return sessionSecret;
 }
-const discordLogin = createDiscordLogin({
+const discordLogin = await createDiscordLogin({
   secret: await clientSessionSecret(),
-  versions: (await store.get('client-sessions')) || {},
-  saveVersions: (versions) => persist('client-sessions', versions),
+  logouts: (await store.get('client-sessions')) || {},
+  saveLogouts: (logouts) => persist('client-sessions', logouts),
 });
 
 // Catalogue piloté par Google Sheets si GOOGLE_SHEET_CSV_URL est définie (voir server/sheetSync.mjs)
@@ -633,6 +637,14 @@ async function alertLatePayments() {
 const checkLatePayments = () => alertLatePayments().catch((err) => console.error('Alerte de retard impossible :', err.message));
 
 // PDF des semaines terminées : envoyé une fois la semaine finie, puis de nouveau si elle change (paiement annulé, clôture…)
+// Durée de conservation des données personnelles : voir server/privacy.mjs
+async function eraseOldData() {
+  const db = loadDb();
+  if (eraseExpired(db)) await saveDb(db);
+  await discordLogin.forgetOldLogouts();
+}
+const checkOldData = () => eraseOldData().catch((err) => console.error('Effacement des anciennes données impossible :', err.message));
+
 let weekReportsRunning = false;
 let weekReportsError = null;
 async function sendWeekReports() {
@@ -753,6 +765,13 @@ const server = http.createServer(async (req, res) => {
         user,
         bookings: mine.map((b) => clientBooking(b, dbCache)),
       });
+    }
+
+    // Copie de ses données, à télécharger (droit d'accès)
+    if (method === 'GET' && pathname === '/api/public/my-data') {
+      const user = requireClient(req, res);
+      if (!user) return;
+      return sendJson(res, 200, clientData(dbCache, user, (b) => clientBooking(b, dbCache)), { 'Content-Disposition': 'attachment; filename="mes-donnees-bw.json"' });
     }
 
     if (method === 'POST' && pathname === '/api/public/logout') {
@@ -1317,6 +1336,18 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { booking: adminBooking(booking, db) });
       }
 
+      // Demande d'effacement : toutes les données de ce client, montants gardés
+      const eraseMatch = pathname.match(/^\/api\/admin\/bookings\/([^/]+)\/erase-client$/);
+      if (method === 'POST' && eraseMatch) {
+        const db = loadDb();
+        const { erased, error, status } = eraseClient(db, decodeId(eraseMatch));
+        if (error) return sendJson(res, status, { error });
+        await saveDb(db);
+        externalSheet.push();
+        logSecurity('admin_erase_client', { ip: clientIp, account: session.email, severity: 'info' });
+        return sendJson(res, 200, { erased });
+      }
+
       if (method === 'DELETE' && bookingMatch) {
         const id = decodeId(bookingMatch);
         const db = loadDb();
@@ -1566,6 +1597,8 @@ server.listen(PORT, HOST, () => {
   console.log(`🔒 B & W Secure API Server running on http://${HOST}:${PORT} (stockage : ${store.kind})`);
   sheetSync.start();
   externalSheet.start();
+  checkOldData();
+  setInterval(checkOldData, HOURLY_MS);
   checkLatePayments();
   setInterval(checkLatePayments, HOURLY_MS);
   sendWeekReports();

@@ -66,7 +66,6 @@ export const STORED_GROUPS: StoredGroup[] = [
 ];
 
 export const OUTSIDE_SERVICES = [
-  { name: 'Google Fonts', use: 'les polices de caractères' },
   { name: 'Les sites qui hébergent les photos', use: 'les images des véhicules et des biens, par exemple wiki.rage.mp, Fandom ou Unsplash' },
   { name: 'Discord', use: 'la connexion et votre avatar, seulement si vous vous connectez' },
 ];

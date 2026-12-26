@@ -172,6 +172,15 @@
 - Page publique `#cookies` (`src/components/CookiesPage.tsx`), ouverte depuis le bas de page. Liste des cookies et du stockage du navigateur dans `src/data/cookies.ts`.
 - Seulement des cookies nécessaires (connexion, sécurité), donc pas de bandeau. **Ajouter ou changer un cookie, `localStorage` ou `sessionStorage` = mettre cette liste et sa date à jour.** Un cookie facultatif (publicité, mesure d'audience) demande l'accord du visiteur avant d'être posé.
 
+## 11 ter. Données personnelles et CNIL (26/12/2026)
+- Page publique `#confidentialite` (`src/components/PrivacyPage.tsx`), textes dans `src/data/privacy.ts`. **Nouvelle information demandée ou nouvel usage = mettre cette page à jour.** Rappel court sous les formulaires : `src/components/ui/PrivacyNotice.tsx`.
+- `server/privacy.mjs` : au démarrage puis chaque heure, les dossiers finis depuis `RETENTION_MONTHS` (12, à garder égal à `RETENTION`) perdent nom, téléphone, permis, demande spéciale et compte Discord. Véhicule, dates et montants restent (`booking.erasedAt`). Les demandes de véhicules refusées ou retirées sont supprimées après le même délai (`closedAt`), sauf part encore due au propriétaire.
+- Effacement à la demande : bouton du dossier admin, `POST /api/admin/bookings/:id/erase-client`, pour toute la personne. Refusé si une réservation est en cours. Copie de ses données par le client : `GET /api/public/my-data`.
+- Un effacement change la semaine de comptabilité : son PDF est renvoyé et l'ancien part à la corbeille de Drive.
+- Date de naissance et année de permis retirées : jamais demandées, l'ancien formulaire envoyait des valeurs inventées.
+- Polices servies par le site (`@fontsource-variable`), plus aucun appel à Google Fonts.
+- Déconnexion Discord : `client-sessions` garde la date de déconnexion 30 jours (plus de compteur permanent).
+
 ## 12. Connexion des clients avec Discord (25/12/2026)
 - **Clients seulement** : jamais d'accès admin par Discord (choix de Kevin). **Obligatoire** pour réserver, proposer un véhicule, annuler et noter (choix de Kevin, 26/12/2026) : `requireClient` répond 401 sans connexion, 503 si Discord n'est pas configuré. En local aussi, il faut donc les variables Discord pour tester une réservation.
 - `server/discordLogin.mjs` : OAuth2 code + PKCE + `state`, droit `identify` seul, jeton Discord non conservé. Désactivé sans `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` (le site invite à téléphoner). `DISCORD_REDIRECT_URI` facultatif (défaut : `RENDER_EXTERNAL_URL` + `/api/auth/discord/callback`).
