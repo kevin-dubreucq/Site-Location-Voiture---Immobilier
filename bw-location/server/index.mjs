@@ -47,7 +47,7 @@ import {
   splitPrice,
   withOwner,
 } from './externalListings.mjs';
-import { bookingsDuring, buildBlock, busyConflict, busyPeriods, extendBooking, overlappingBlocks, overlappingBookings, parisNow, recentBlocks, tooManyBlocks, wallMs } from './availability.mjs';
+import { bookingsDuring, buildBlock, busyConflict, busyPeriods, extendBooking, MAX_PENDING_PER_CLIENT, overlappingBlocks, overlappingBookings, parisNow, pendingHoldsOf, recentBlocks, tooManyBlocks, wallMs } from './availability.mjs';
 import { createPhotoStore, withPhoto } from './photos.mjs';
 import { createDiscord, bookingAlert, cancelAlert, listingAlert, testAlert } from './discord.mjs';
 import { MAX_PROPERTIES, newPropertyId, publishedProperties, validateProperty } from './properties.mjs';
@@ -745,10 +745,15 @@ const server = http.createServer(async (req, res) => {
       if (result.error) return sendJson(res, 400, { error: result.error });
       const taken = busyConflict(db, result.booking);
       if (taken) return sendJson(res, 409, { error: `Ce véhicule n’est pas disponible du ${frenchWall(taken.from)} au ${frenchWall(taken.to)}. Choisissez d’autres dates.` });
+      if (pendingHoldsOf(db.bookings, client.id) >= MAX_PENDING_PER_CLIENT) {
+        return sendJson(res, 409, { error: `Vous avez déjà ${MAX_PENDING_PER_CLIENT} demandes en attente. Attendez notre réponse avant d’en envoyer une autre.` });
+      }
+      // Limite par appareil ET par compte Discord
       const hold = holdDatesLimiter.hit(clientIp);
-      if (!hold.allowed) {
+      const holdAccount = holdDatesLimiter.hit(`discord:${client.id}`);
+      if (!hold.allowed || !holdAccount.allowed) {
         logSecurity('rate_limit_booking', { ip: clientIp });
-        return tooMany(res, hold.retryAfterSec, 'Trop de réservations depuis cet appareil. Réessayez plus tard.');
+        return tooMany(res, Math.max(hold.allowed ? 0 : hold.retryAfterSec, holdAccount.allowed ? 0 : holdAccount.retryAfterSec), 'Trop de réservations depuis cet appareil. Réessayez plus tard.');
       }
       db.bookings.unshift(result.booking);
       await saveDb(db);

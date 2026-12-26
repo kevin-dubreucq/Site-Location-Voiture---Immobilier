@@ -4,6 +4,10 @@
 const HOUR_MS = 60 * 60 * 1000;
 export const TURNAROUND_MS = HOUR_MS; // temps de préparation entre deux locations
 const PENDING_HOLD_MS = 24 * HOUR_MS; // une demande sans réponse libère les dates après ce délai
+// Une demande pas encore validée ne bloque que ses 14 premiers jours : une seule personne ne peut pas
+// rendre un véhicule indisponible pendant des mois avec une fausse demande.
+const PENDING_HOLD_MAX_MS = 14 * 24 * HOUR_MS;
+export const MAX_PENDING_PER_CLIENT = 2; // demandes en attente qui bloquent des dates, par compte Discord
 
 const parisClock = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' });
 export const parisNow = (now = new Date()) => parisClock.format(now).replace(' ', 'T'); // AAAA-MM-JJTHH:MM
@@ -19,6 +23,13 @@ function periodOf(booking, now) {
   return { from: pickupOf(booking), to: booking.status === 'clés_remises' && current > to ? current : to };
 }
 
+const wallOf = (ms) => new Date(ms).toISOString().slice(0, 16);
+const capPendingEnd = (from, to) => (wallMs(to) - wallMs(from) > PENDING_HOLD_MAX_MS ? wallOf(wallMs(from) + PENDING_HOLD_MAX_MS) : to);
+
+// Demandes en attente d'un compte Discord qui bloquent encore des dates
+export const pendingHoldsOf = (bookings, discordId, now = new Date()) =>
+  bookings.filter((b) => b.status === 'en_attente' && b.discord?.id === discordId && holdsDates(b, now)).length;
+
 const overlaps = (a, b) => wallMs(a.from) < wallMs(b.to) + TURNAROUND_MS && wallMs(b.from) < wallMs(a.to) + TURNAROUND_MS;
 
 function holdsDates(booking, now) {
@@ -33,6 +44,7 @@ export function busyPeriods({ bookings, blocks }, now = new Date()) {
   for (const b of bookings) {
     if (!holdsDates(b, now)) continue;
     const period = periodOf(b, now);
+    if (b.status === 'en_attente') period.to = capPendingEnd(period.from, period.to);
     if (period.to >= current) (busy[b.car.id] ??= []).push(period);
   }
   for (const { carId, from, to } of blocks) {
