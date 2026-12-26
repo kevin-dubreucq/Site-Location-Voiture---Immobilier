@@ -412,6 +412,20 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleMoveBooking = async (bookingId: string, pickupDate: string, pickupTime: string): Promise<boolean> => {
+    try {
+      const updated = await api.adminMoveBooking(bookingId, pickupDate, pickupTime);
+      setBookings((prev) => upsertBooking(prev, updated));
+      setToastMessage(`Dossier ${bookingId} : départ décalé au ${formatWall(`${pickupDate}T${pickupTime}`)}.`);
+      loadAdminBookings();
+      loadAvailability();
+      return true;
+    } catch (e) {
+      handleAdminError(e);
+      return false;
+    }
+  };
+
   const handleAdminCancelBooking = (bookingId: string) => handleUpdateBookingStatus(bookingId, 'annulée');
 
   const handleDeleteBooking = async (bookingId: string) => {
@@ -786,6 +800,7 @@ export const App: React.FC = () => {
           onCancelBooking={handleAdminCancelBooking}
           onUpdateBookingStatus={handleUpdateBookingStatus}
           onExtendBooking={handleExtendBooking}
+          onMoveBooking={handleMoveBooking}
           onDeleteBooking={handleDeleteBooking}
           onAddCategory={handleAddCategory}
           onRenameCategory={handleRenameCategory}

@@ -47,7 +47,7 @@ import {
   splitPrice,
   withOwner,
 } from './externalListings.mjs';
-import { bookingsDuring, buildBlock, busyConflict, busyPeriods, extendBooking, MAX_PENDING_PER_CLIENT, overlappingBlocks, overlappingBookings, parisNow, pendingHoldsOf, recentBlocks, tooManyBlocks, wallMs } from './availability.mjs';
+import { bookingsDuring, buildBlock, busyConflict, busyPeriods, extendBooking, MAX_PENDING_PER_CLIENT, moveBooking, overlappingBlocks, overlappingBookings, parisNow, pendingHoldsOf, pickupPassed, recentBlocks, tooManyBlocks, wallMs } from './availability.mjs';
 import { createPhotoStore, withPhoto } from './photos.mjs';
 import { createDiscord, bookingAlert, cancelAlert, listingAlert, testAlert } from './discord.mjs';
 import { MAX_PROPERTIES, newPropertyId, publishedProperties, validateProperty } from './properties.mjs';
@@ -406,7 +406,7 @@ const staticLimiter = new RateLimiter(1200, 5 * 60 * 1000); // fichiers du site
 const loginIpLimiter = new RateLimiter(5, 15 * 60 * 1000); // 5 essais / 15 min / IP (remis à zéro si connexion réussie)
 const loginAccountLimiter = new RateLimiter(20, 15 * 60 * 1000); // 20 essais / 15 min, toutes IP inconnues confondues
 const createBookingLimiter = new RateLimiter(20, 60 * 60 * 1000);
-// Une demande bloque les dates 24 h : on limite combien une même personne peut en bloquer
+// Une demande bloque les dates 3 jours : on limite combien une même personne peut en bloquer
 const holdDatesLimiter = new RateLimiter(6, 60 * 60 * 1000);
 const lookupLimiter = new RateLimiter(30, 15 * 60 * 1000);
 const createListingLimiter = new RateLimiter(5, 60 * 60 * 1000); // véhicules proposés par des particuliers
@@ -1129,26 +1129,45 @@ const server = http.createServer(async (req, res) => {
         const db = loadDb();
         const idx = db.bookings.findIndex((b) => b.id === id);
         if (idx === -1) return sendJson(res, 404, { error: 'Dossier introuvable.' });
-        // Prévenir l'admin avant de promettre un véhicule déjà pris ; il peut confirmer quand même (force)
+        // Prévenir l'admin avant de promettre un véhicule déjà pris ou un départ passé ; il peut confirmer quand même (force)
         const promised = ['confirmée', 'clés_remises'];
         const current = db.bookings[idx];
         if (body.status === 'annulée' && ['clés_remises', 'terminée'].includes(current.status)) {
           return sendJson(res, 400, { error: 'La location a commencé : elle ne peut plus être annulée et le prix entier reste dû. Si le véhicule est rendu, choisissez « Restituée ».' });
         }
         if (promised.includes(body.status) && !promised.includes(current.status) && body.force !== true) {
+          const passed = pickupPassed(current)
+            ? `Le départ était prévu le ${frenchWall(`${current.pickupDate}T${current.pickupTime}`)}, c’est déjà passé. Pour garder la même durée et le même prix, annulez ce message et utilisez « Décaler le départ » dans le dossier. `
+            : '';
           const overlaps = overlappingBookings(db.bookings, { ...current, status: body.status });
           if (overlaps.length) {
             const list = overlaps.map((o) => `${o.id} (${o.client}, du ${frenchWall(o.from)} au ${frenchWall(o.to)})`).join(', ');
-            return sendJson(res, 409, { error: `Ce véhicule est déjà pris sur ces dates : ${list}.`, overlaps });
+            return sendJson(res, 409, { error: `${passed}Ce véhicule est déjà pris sur ces dates : ${list}.`, overlaps });
           }
           const [block] = overlappingBlocks(db.blocks, current);
           if (block) {
-            return sendJson(res, 409, { error: `Ce véhicule est bloqué du ${frenchWall(block.from)} au ${frenchWall(block.to)}${block.reason ? ` (${block.reason})` : ''}.` });
+            return sendJson(res, 409, { error: `${passed}Ce véhicule est bloqué du ${frenchWall(block.from)} au ${frenchWall(block.to)}${block.reason ? ` (${block.reason})` : ''}.` });
           }
+          if (passed) return sendJson(res, 409, { error: passed.trim() });
         }
         setBookingStatus(current, body.status);
         await saveDb(db);
         return sendJson(res, 200, { booking: adminBooking(db.bookings[idx], db) });
+      }
+
+      const moveMatch = pathname.match(/^\/api\/admin\/bookings\/([^/]+)\/departure$/);
+      if (method === 'PUT' && moveMatch) {
+        const id = decodeId(moveMatch);
+        const body = await readJsonBody(req);
+        const db = loadDb();
+        const booking = db.bookings.find((b) => b.id === id);
+        if (!booking) return sendJson(res, 404, { error: 'Dossier introuvable.' });
+        const { status, error, taken } = moveBooking(db, booking, body);
+        if (taken) return sendJson(res, 409, { error: `Départ impossible à cette date : ce véhicule est pris ou bloqué du ${frenchWall(taken.from)} au ${frenchWall(taken.to)}.` });
+        if (error) return sendJson(res, status, { error });
+        await saveDb(db);
+        logSecurity('admin_move_booking', { ip: clientIp, id, severity: 'info' });
+        return sendJson(res, 200, { booking: adminBooking(booking, db) });
       }
 
       const extendMatch = pathname.match(/^\/api\/admin\/bookings\/([^/]+)\/return$/);
