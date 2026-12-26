@@ -10,8 +10,9 @@ import {
 import type { ClientSession } from '../api';
 import { DiscordAccount } from './DiscordAccount';
 import { LOCATION_TBD_ID } from '../data/agencies';
+import { DEPOSIT_AMOUNT } from '../data/deposit';
 import { RATE_LABELS, type BusyPeriod, type RateType } from '../types';
-import { daysUntilFree, findConflict, formatWall, shiftDate } from '../utils/availability';
+import { HOURS, daysUntilFree, findConflict, firstPickup, formatWall, pickupHours, shiftDate } from '../utils/availability';
 import { AvailabilityCalendar } from './AvailabilityCalendar';
 import { RENTAL_OPTIONS, computeOptionsPrice, optionPrice } from '../data/rentalOptions';
 import { durationLabel, periodLabel, rentalPrice, unitPrice } from '../utils/pricing';
@@ -83,8 +84,8 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
   };
 
   // Dates
-  const todayIso = toIso(new Date());
-  const defaultPickup = initialParams?.pickupDate || todayIso;
+  const first = firstPickup();
+  const defaultPickup = initialParams && initialParams.pickupDate > first.date ? initialParams.pickupDate : first.date;
   const defaultReturn =
     initialParams?.returnDate && initialParams.returnDate > defaultPickup ? initialParams.returnDate : addDays(defaultPickup, 1);
 
@@ -96,7 +97,10 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
   const [rateType, setRateType] = useState<RateType>('jour');
   const [periodCount, setPeriodCount] = useState(1);
   const [pickupDate, setPickupDate] = useState(defaultPickup);
-  const [pickupTime, setPickupTime] = useState(initialParams?.pickupTime || '10:00');
+  const [chosenPickupTime, setPickupTime] = useState(initialParams?.pickupTime || first.time);
+  // Une heure déjà passée laisse la place à la première encore possible
+  const pickupTimes = pickupHours(pickupDate);
+  const pickupTime = pickupTimes.includes(chosenPickupTime) ? chosenPickupTime : pickupTimes[0];
   const [dayReturnDate, setDayReturnDate] = useState(defaultReturn);
   const [dayReturnTime, setDayReturnTime] = useState(initialParams?.returnTime || '18:00');
 
@@ -341,7 +345,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                     <input
                       type="date"
                       value={pickupDate}
-                      min={todayIso}
+                      min={first.date}
                       onChange={(e) => handlePickupDateChange(e.target.value)}
                       className="w-full p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-white"
                     />
@@ -350,13 +354,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                       onChange={(e) => setPickupTime(e.target.value)}
                       className="p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-white"
                     >
-                      <option value="08:00">08:00</option>
-                      <option value="10:00">10:00</option>
-                      <option value="12:00">12:00</option>
-                      <option value="14:00">14:00</option>
-                      <option value="16:00">16:00</option>
-                      <option value="18:00">18:00</option>
-                      <option value="20:00">20:00</option>
+                      {pickupTimes.map((t) => <option key={t} value={t}>{t}</option>)}
                     </select>
                   </div>
                 </div>
@@ -380,13 +378,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                         onChange={(e) => setDayReturnTime(e.target.value)}
                         className="p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-white"
                       >
-                        <option value="08:00">08:00</option>
-                        <option value="10:00">10:00</option>
-                        <option value="12:00">12:00</option>
-                        <option value="14:00">14:00</option>
-                        <option value="16:00">16:00</option>
-                        <option value="18:00">18:00</option>
-                        <option value="20:00">20:00</option>
+                        {HOURS.map((t) => <option key={t} value={t}>{t}</option>)}
                       </select>
                     </div>
                   </div>
@@ -431,7 +423,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
 
               <AvailabilityCalendar
                 busy={busy}
-                today={todayIso}
+                today={first.date}
                 pickupDate={pickupDate}
                 returnDate={returnDate}
                 onPickDay={(date) => moveTrip((Date.parse(date) - Date.parse(pickupDate)) / 86400000)}
@@ -613,10 +605,10 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                 <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                 <div className="text-xs text-emerald-950">
                   <strong className="text-sm block font-bold text-emerald-900">
-                    Réservation prête à être confirmée
+                    Votre demande est prête à partir
                   </strong>
                   <span>
-                    Votre véhicule B & W sera immédiatement bloqué pour votre créneau à Los Santos.
+                    Nous gardons vos dates 3 jours et nous vous appelons pour confirmer.
                   </span>
                 </div>
               </div>
@@ -639,6 +631,10 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                   <span>Total estimé à régler sur place :</span>
                   <span className="text-base text-terracotta-600">{totalEstimatedPrice} $</span>
                 </div>
+                <div className="flex justify-between gap-4 text-stone-700">
+                  <span>À prévoir en plus, caution demandée à la remise des clés :</span>
+                  <span className="font-semibold text-petrol-950 whitespace-nowrap">{car.depositAmount || DEPOSIT_AMOUNT} $</span>
+                </div>
               </div>
 
               {/* Checkbox Terms */}
@@ -650,7 +646,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                   className="w-4 h-4 mt-0.5 rounded text-terracotta-600 focus:ring-terracotta-500 border-sand-300"
                 />
                 <span>
-                  Je confirme l'exactitude de mes coordonnées et j'accepte les conditions générales d'utilisation. Je note que ma réservation est bloquée gratuitement et que je peux l'annuler sans aucun frais jusqu'à 2 heures avant le départ. Je paie toute la location en une fois à la remise des clés ; ensuite, elle ne peut plus être annulée ni remboursée.
+                  Je confirme l'exactitude de mes coordonnées et j'accepte les conditions générales d'utilisation. Je note que ma demande est gratuite et que je peux l'annuler sans aucun frais jusqu'à 2 heures avant le départ. Je paie toute la location en une fois à la remise des clés ; ensuite, elle ne peut plus être annulée ni remboursée.
                 </span>
               </label>
             </div>
@@ -703,7 +699,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
               }`}
             >
               <ShieldCheck className="w-4 h-4" />
-              <span>{isSubmitting ? 'Envoi en cours…' : 'Confirmer ma réservation'}</span>
+              <span>{isSubmitting ? 'Envoi en cours…' : 'Envoyer ma demande'}</span>
             </button>
           )}
         </div>

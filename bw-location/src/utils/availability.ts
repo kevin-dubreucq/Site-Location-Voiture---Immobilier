@@ -26,13 +26,28 @@ export const daysUntilFree = (busy: BusyPeriod[], wanted: BusyPeriod) => {
   return null;
 };
 
-/** Journée sans aucun départ possible entre 8 h et 20 h. */
+/** Heures proposées, jour et nuit : 00:00, 01:00… 23:00 */
+export const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
+
+/** Journée sans aucun départ possible, de minuit à 23 h. */
 export const isDayTaken = (busy: BusyPeriod[], date: string) =>
-  busy.some((p) => wallMs(p.from) - TURNAROUND_MS < wallMs(`${date}T08:00`) && wallMs(p.to) + TURNAROUND_MS > wallMs(`${date}T20:00`));
+  busy.some((p) => wallMs(p.from) - TURNAROUND_MS < wallMs(`${date}T00:00`) && wallMs(p.to) + TURNAROUND_MS > wallMs(`${date}T23:00`));
 
 const parisClock = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' });
 /** Heure de Paris : AAAA-MM-JJTHH:MM */
 export const parisNow = () => parisClock.format(new Date()).replace(' ', 'T');
+
+/** Premier départ possible : la prochaine heure pleine, à l'heure de Paris. */
+export const firstPickup = () => {
+  const next = new Date(wallMs(parisNow().slice(0, 13) + ':00') + 60 * 60 * 1000).toISOString();
+  return { date: next.slice(0, 10), time: next.slice(11, 16) };
+};
+
+/** Heures de départ encore possibles ce jour-là. */
+export const pickupHours = (date: string) => {
+  const first = firstPickup();
+  return date === first.date ? HOURS.filter((h) => h >= first.time) : HOURS;
+};
 
 /** Nombre de jours (avec décimales) entre un jour à 00:00 et une heure « murale ». */
 export const daysFrom = (date: string, wall: string) => (wallMs(wall) - wallMs(`${date}T00:00`)) / DAY_MS;

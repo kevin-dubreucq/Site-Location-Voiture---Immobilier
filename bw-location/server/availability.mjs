@@ -3,7 +3,7 @@
 // Marge et règle de chevauchement identiques à src/utils/availability.ts : garder les deux identiques.
 const HOUR_MS = 60 * 60 * 1000;
 export const TURNAROUND_MS = HOUR_MS; // temps de préparation entre deux locations
-const PENDING_HOLD_MS = 24 * HOUR_MS; // une demande sans réponse libère les dates après ce délai
+export const PENDING_HOLD_MS = 3 * 24 * HOUR_MS; // une demande sans réponse libère les dates après ce délai
 // Une demande pas encore validée ne bloque que ses 14 premiers jours : une seule personne ne peut pas
 // rendre un véhicule indisponible pendant des mois avec une fausse demande.
 const PENDING_HOLD_MAX_MS = 14 * 24 * HOUR_MS;
@@ -12,6 +12,10 @@ export const MAX_PENDING_PER_CLIENT = 2; // demandes en attente qui bloquent des
 const parisClock = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' });
 export const parisNow = (now = new Date()) => parisClock.format(now).replace(' ', 'T'); // AAAA-MM-JJTHH:MM
 export const wallMs = (wall) => Date.parse(`${wall}:00Z`);
+
+// Départ dépassé de plus d'une heure : on laisse le temps de remplir le formulaire ou de remettre les clés
+const PICKUP_GRACE_MS = HOUR_MS;
+export const pickupPassed = (b, now = new Date()) => wallMs(parisNow(now)) - wallMs(pickupOf(b)) > PICKUP_GRACE_MS;
 
 const pickupOf = (b) => `${b.pickupDate}T${b.pickupTime}`;
 const returnOf = (b) => `${b.returnDate}T${b.returnTime}`;
@@ -117,5 +121,22 @@ export function extendBooking(db, booking, { returnDate, returnTime }, now = new
   }
   Object.assign(booking, { returnDate, returnTime, originalReturn: original });
   if (wanted === original) delete booking.originalReturn;
+  return {};
+}
+
+// Demande acceptée après la date de départ prévue : tout le séjour glisse, la durée et le prix ne changent pas.
+export function moveBooking(db, booking, { pickupDate, pickupTime }, now = new Date()) {
+  if (booking.status !== 'en_attente' && booking.status !== 'confirmée') return { status: 400, error: 'Le départ ne change plus une fois les clés remises.' };
+  if (!isDate(pickupDate) || !isTime(pickupTime)) return { status: 400, error: 'Date ou heure de départ invalide.' };
+  if (pickupPassed({ pickupDate, pickupTime }, now)) return { status: 400, error: 'Le nouveau départ est déjà passé.' };
+  if (Date.parse(pickupDate) - Date.parse(parisNow(now).slice(0, 10)) > 365 * 24 * HOUR_MS) return { status: 400, error: 'Le départ doit être dans moins d’un an.' };
+  const shift = wallMs(`${pickupDate}T${pickupTime}`) - wallMs(pickupOf(booking));
+  const [returnDate, returnTime] = wallOf(wallMs(returnOf(booking)) + shift).split('T');
+  const moved = { pickupDate, pickupTime, returnDate, returnTime };
+  const others = { bookings: db.bookings.filter((b) => b.id !== booking.id), blocks: db.blocks };
+  const taken = busyConflict(others, { car: booking.car, ...moved }, now);
+  if (taken) return { status: 409, taken };
+  if (booking.originalReturn) booking.originalReturn = wallOf(wallMs(booking.originalReturn) + shift);
+  Object.assign(booking, moved);
   return {};
 }

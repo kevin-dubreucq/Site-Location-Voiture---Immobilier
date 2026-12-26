@@ -248,7 +248,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
                 Garantie de réservation B & W
               </strong>
               <span>
-                En confirmant votre réservation, ce véhicule vous est garanti et bloqué avec un reçu de réservation. 
+                Une fois votre demande validée par notre équipe, ce véhicule vous est garanti, avec un reçu de réservation. 
                 Le lieu de retrait est fixé par téléphone ; toute la location se règle en une fois à la remise des clés. Caution : {car.depositAmount} $.
               </span>
             </div>

@@ -177,6 +177,9 @@ export const adminRemoveBlock = (id: string) =>
 export const adminExtendBooking = (id: string, returnDate: string, returnTime: string) =>
   request<{ booking: Booking }>('PUT', `/api/admin/bookings/${encodeURIComponent(id)}/return`, { returnDate, returnTime }).then((d) => d.booking);
 
+export const adminMoveBooking = (id: string, pickupDate: string, pickupTime: string) =>
+  request<{ booking: Booking }>('PUT', `/api/admin/bookings/${encodeURIComponent(id)}/departure`, { pickupDate, pickupTime }).then((d) => d.booking);
+
 export const adminDeleteBooking = (id: string) =>
   request<{ success: true }>('DELETE', `/api/admin/bookings/${encodeURIComponent(id)}`);
 

@@ -353,7 +353,7 @@ export const App: React.FC = () => {
     setBookings((prev) => upsertBooking(prev, booking));
     setCarToBook(null);
     setConfirmedBooking(booking);
-    setToastMessage(`Réservation ${booking.id} enregistrée ! Nous vous appellerons pour fixer le lieu de retrait.`);
+    setToastMessage(`Demande ${booking.id} envoyée ! Nous vous appelons pour confirmer et fixer le lieu de retrait.`);
   };
 
   const handleSubmitListing = (input: ListingInput) => withFreshSession(api.submitListing(input));
@@ -403,6 +403,20 @@ export const App: React.FC = () => {
       const updated = await api.adminExtendBooking(bookingId, returnDate, returnTime);
       setBookings((prev) => upsertBooking(prev, updated));
       setToastMessage(`Dossier ${bookingId} : retour prévu le ${formatWall(`${returnDate}T${returnTime}`)}.`);
+      loadAdminBookings();
+      loadAvailability();
+      return true;
+    } catch (e) {
+      handleAdminError(e);
+      return false;
+    }
+  };
+
+  const handleMoveBooking = async (bookingId: string, pickupDate: string, pickupTime: string): Promise<boolean> => {
+    try {
+      const updated = await api.adminMoveBooking(bookingId, pickupDate, pickupTime);
+      setBookings((prev) => upsertBooking(prev, updated));
+      setToastMessage(`Dossier ${bookingId} : départ décalé au ${formatWall(`${pickupDate}T${pickupTime}`)}.`);
       loadAdminBookings();
       loadAvailability();
       return true;
@@ -786,6 +800,7 @@ export const App: React.FC = () => {
           onCancelBooking={handleAdminCancelBooking}
           onUpdateBookingStatus={handleUpdateBookingStatus}
           onExtendBooking={handleExtendBooking}
+          onMoveBooking={handleMoveBooking}
           onDeleteBooking={handleDeleteBooking}
           onAddCategory={handleAddCategory}
           onRenameCategory={handleRenameCategory}

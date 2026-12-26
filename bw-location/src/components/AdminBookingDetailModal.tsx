@@ -7,9 +7,10 @@ import { bookingDurationLabel } from '../utils/pricing';
 import { amountDue } from '../utils/accounting';
 import { PAYMENT_LABELS } from '../utils/receipt';
 import { Booking, BOOKING_STATUS_LABELS } from '../types';
-import { formatWall, lateLabel } from '../utils/availability';
+import { formatWall, lateLabel, parisNow } from '../utils/availability';
 import { locationLabel } from '../data/agencies';
 import { ExtendBookingForm } from './ExtendBookingForm';
+import { MoveBookingForm } from './MoveBookingForm';
 import { GtaTuningBadge } from './GtaTuningBadge';
 import { 
   X, 
@@ -34,6 +35,7 @@ interface AdminBookingDetailModalProps {
   onClose: () => void;
   onUpdateStatus: (bookingId: string, newStatus: Booking['status']) => void;
   onExtend: (bookingId: string, returnDate: string, returnTime: string) => Promise<boolean>;
+  onMove: (bookingId: string, pickupDate: string, pickupTime: string) => Promise<boolean>;
   onDeleteBooking: (bookingId: string) => void;
   onPrintVoucher: (booking: Booking) => void;
 }
@@ -43,6 +45,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
   onClose,
   onUpdateStatus,
   onExtend,
+  onMove,
   onDeleteBooking,
   onPrintVoucher
 }) => {
@@ -50,6 +53,8 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
 
   if (!booking) return null;
   const late = lateLabel(booking);
+
+  const pickupPassed = (booking.status === 'en_attente' || booking.status === 'confirmée') && `${booking.pickupDate}T${booking.pickupTime}` < parisNow();
 
   // Une fois les clés remises, plus d'annulation : le prix entier reste dû (le serveur la refuse aussi)
   const started = booking.status === 'clés_remises' || booking.status === 'terminée';
@@ -197,6 +202,8 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               <strong>En retard de {late}.</strong> Le retour était prévu le {formatWall(`${booking.returnDate}T${booking.returnTime}`)}. Client : {booking.driver.phone || 'téléphone non renseigné'}.
             </p>
           )}
+
+          {pickupPassed && <MoveBookingForm key={`depart-${booking.id}-${booking.pickupDate}-${booking.pickupTime}`} booking={booking} onMove={onMove} />}
 
           {(booking.status === 'confirmée' || booking.status === 'clés_remises') && (
             <ExtendBookingForm key={`${booking.id}-${booking.returnDate}-${booking.returnTime}`} booking={booking} onExtend={onExtend} />

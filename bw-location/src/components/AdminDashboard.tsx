@@ -72,6 +72,7 @@ interface AdminDashboardProps {
   onCancelBooking: (bookingId: string) => void;
   onUpdateBookingStatus: (bookingId: string, newStatus: Booking['status']) => void;
   onExtendBooking: (bookingId: string, returnDate: string, returnTime: string) => Promise<boolean>;
+  onMoveBooking: (bookingId: string, pickupDate: string, pickupTime: string) => Promise<boolean>;
   onDeleteBooking: (bookingId: string) => void;
   onAddCategory: (name: string) => void;
   onRenameCategory: (oldName: string, newName: string) => void;
@@ -107,6 +108,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onCancelBooking,
   onUpdateBookingStatus,
   onExtendBooking,
+  onMoveBooking,
   onDeleteBooking,
   onAddCategory,
   onRenameCategory,
@@ -1289,6 +1291,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           onClose={() => setSelectedBookingId(null)}
           onUpdateStatus={onUpdateBookingStatus}
           onExtend={onExtendBooking}
+          onMove={onMoveBooking}
           onDeleteBooking={(id) => {
             onDeleteBooking(id);
             setSelectedBookingId(null);

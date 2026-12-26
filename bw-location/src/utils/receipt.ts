@@ -10,7 +10,7 @@ export const RECEIPT_STATES: Record<Booking['status'], { badge: string; title: (
   en_attente: {
     badge: 'DEMANDE ENVOYÉE',
     title: (name) => `Merci ${name} !`,
-    text: 'Votre demande est bien reçue, elle reste à valider. Nous vous gardons ces dates 24 heures, le temps de vous appeler pour confirmer et fixer le lieu de retrait.',
+    text: 'Votre demande est bien reçue, elle reste à valider. Nous vous gardons ces dates 3 jours, le temps de vous appeler pour confirmer et fixer le lieu de retrait.',
   },
   'confirmée': {
     badge: 'RÉSERVATION CONFIRMÉE',

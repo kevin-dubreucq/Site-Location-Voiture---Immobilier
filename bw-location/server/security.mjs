@@ -1,7 +1,7 @@
 // Briques de sécurité du serveur B & W : variables d'environnement, en-têtes HTTP,
 // journal des activités suspectes, limites de requêtes, CSRF, hachage des mots de passe
 // et validation stricte des données envoyées par les formulaires.
-import { parisNow } from './availability.mjs';
+import { parisNow, pickupPassed } from './availability.mjs';
 import crypto from 'crypto';
 import { promisify } from 'util';
 
@@ -426,7 +426,7 @@ export function validateBookingRequest(body) {
   if (span < 0) return { error: 'La date de restitution doit être après la date de départ.' };
   if (span > 365 * DAY_MS) return { error: 'Durée de location trop longue (1 an maximum).' };
   const today = parisNow().slice(0, 10);
-  if (pickupDate < today) return { error: 'La date de départ est déjà passée.' };
+  if (pickupPassed({ pickupDate, pickupTime })) return { error: 'La date ou l’heure de départ est déjà passée.' };
   if (Date.parse(pickupDate) - Date.parse(today) > 365 * DAY_MS) return { error: 'Réservation possible jusqu’à 1 an à l’avance.' };
 
   const pickupAgency = LOCATION_TBD;
