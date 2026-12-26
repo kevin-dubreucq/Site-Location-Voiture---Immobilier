@@ -353,7 +353,7 @@ export const App: React.FC = () => {
     setBookings((prev) => upsertBooking(prev, booking));
     setCarToBook(null);
     setConfirmedBooking(booking);
-    setToastMessage(`Réservation ${booking.id} enregistrée ! Nous vous appellerons pour fixer le lieu de retrait.`);
+    setToastMessage(`Demande ${booking.id} envoyée ! Nous vous appelons pour confirmer et fixer le lieu de retrait.`);
   };
 
   const handleSubmitListing = (input: ListingInput) => withFreshSession(api.submitListing(input));

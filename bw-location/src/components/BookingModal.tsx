@@ -10,6 +10,7 @@ import {
 import type { ClientSession } from '../api';
 import { DiscordAccount } from './DiscordAccount';
 import { LOCATION_TBD_ID } from '../data/agencies';
+import { DEPOSIT_AMOUNT } from '../data/deposit';
 import { RATE_LABELS, type BusyPeriod, type RateType } from '../types';
 import { HOURS, daysUntilFree, findConflict, firstPickup, formatWall, pickupHours, shiftDate } from '../utils/availability';
 import { AvailabilityCalendar } from './AvailabilityCalendar';
@@ -607,10 +608,10 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                 <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                 <div className="text-xs text-emerald-950">
                   <strong className="text-sm block font-bold text-emerald-900">
-                    Réservation prête à être confirmée
+                    Votre demande est prête à partir
                   </strong>
                   <span>
-                    Votre véhicule B & W sera immédiatement bloqué pour votre créneau à Los Santos.
+                    Nous gardons vos dates 3 jours et nous vous appelons pour confirmer.
                   </span>
                 </div>
               </div>
@@ -633,6 +634,10 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                   <span>Total estimé à régler sur place :</span>
                   <span className="text-base text-terracotta-600">{totalEstimatedPrice} $</span>
                 </div>
+                <div className="flex justify-between gap-4 text-stone-700">
+                  <span>À prévoir en plus, caution demandée à la remise des clés :</span>
+                  <span className="font-semibold text-petrol-950 whitespace-nowrap">{car.depositAmount || DEPOSIT_AMOUNT} $</span>
+                </div>
               </div>
 
               {/* Checkbox Terms */}
@@ -644,7 +649,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                   className="w-4 h-4 mt-0.5 rounded text-terracotta-600 focus:ring-terracotta-500 border-sand-300"
                 />
                 <span>
-                  Je confirme l'exactitude de mes coordonnées et j'accepte les conditions générales d'utilisation. Je note que ma réservation est bloquée gratuitement et que je peux l'annuler sans aucun frais jusqu'à 2 heures avant le départ. Je paie toute la location en une fois à la remise des clés ; ensuite, elle ne peut plus être annulée ni remboursée.
+                  Je confirme l'exactitude de mes coordonnées et j'accepte les conditions générales d'utilisation. Je note que ma demande est gratuite et que je peux l'annuler sans aucun frais jusqu'à 2 heures avant le départ. Je paie toute la location en une fois à la remise des clés ; ensuite, elle ne peut plus être annulée ni remboursée.
                 </span>
               </label>
             </div>
@@ -697,7 +702,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
               }`}
             >
               <ShieldCheck className="w-4 h-4" />
-              <span>{isSubmitting ? 'Envoi en cours…' : 'Confirmer ma réservation'}</span>
+              <span>{isSubmitting ? 'Envoi en cours…' : 'Envoyer ma demande'}</span>
             </button>
           )}
         </div>
