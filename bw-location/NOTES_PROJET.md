@@ -168,6 +168,10 @@
 - Comptabilité : loyers, ventes et commissions se saisissent à la main avec « Encaissement immobilier » (voir §9). Pas de loyers attendus ni de cautions.
 - Menu du haut : sous 1280 px, « Engagements » et « Comment ça marche » sont masqués, faute de place.
 
+## 11 bis. Politique de cookies (26/12/2026)
+- Page publique `#cookies` (`src/components/CookiesPage.tsx`), ouverte depuis le bas de page. Liste des cookies et du stockage du navigateur dans `src/data/cookies.ts`.
+- Seulement des cookies nécessaires (connexion, sécurité), donc pas de bandeau. **Ajouter ou changer un cookie, `localStorage` ou `sessionStorage` = mettre cette liste et sa date à jour.** Un cookie facultatif (publicité, mesure d'audience) demande l'accord du visiteur avant d'être posé.
+
 ## 12. Connexion des clients avec Discord (25/12/2026)
 - **Clients seulement** : jamais d'accès admin par Discord (choix de Kevin). **Obligatoire** pour réserver, proposer un véhicule, annuler et noter (choix de Kevin, 26/12/2026) : `requireClient` répond 401 sans connexion, 503 si Discord n'est pas configuré. En local aussi, il faut donc les variables Discord pour tester une réservation.
 - `server/discordLogin.mjs` : OAuth2 code + PKCE + `state`, droit `identify` seul, jeton Discord non conservé. Désactivé sans `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` (le site invite à téléphoner). `DISCORD_REDIRECT_URI` facultatif (défaut : `RENDER_EXTERNAL_URL` + `/api/auth/discord/callback`).

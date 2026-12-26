@@ -40,6 +40,7 @@ import { ListVehicleBanner } from './components/ListVehicleBanner';
 import { ListVehiclePage } from './components/ListVehiclePage';
 import { PropertyBanner } from './components/PropertyBanner';
 import { PropertiesPage } from './components/PropertiesPage';
+import { CookiesPage } from './components/CookiesPage';
 import { FaqSection } from './components/FaqSection';
 import { Footer } from './components/Footer';
 import { VehicleDetailModal } from './components/VehicleDetailModal';
@@ -246,11 +247,11 @@ export const App: React.FC = () => {
   };
 
   // Pages du site public : accueil (réservation directe), résultats d'une recherche, catalogue complet.
-  // Le hash (#resultats, #catalogue, #immobilier, #proposer) permet d'utiliser le bouton Retour du navigateur.
-  type View = 'accueil' | 'resultats' | 'catalogue' | 'immobilier' | 'proposer';
+  // Le hash (#resultats, #catalogue, #immobilier, #proposer, #cookies) permet d'utiliser le bouton Retour du navigateur.
+  type View = 'accueil' | 'resultats' | 'catalogue' | 'immobilier' | 'proposer' | 'cookies';
   const viewFromHash = (): View => {
     const hash = window.location.hash.slice(1);
-    return hash === 'catalogue' || hash === 'resultats' || hash === 'immobilier' || hash === 'proposer' ? hash : 'accueil';
+    return hash === 'catalogue' || hash === 'resultats' || hash === 'immobilier' || hash === 'proposer' || hash === 'cookies' ? hash : 'accueil';
   };
   const [view, setViewState] = useState<View>(viewFromHash);
   const [lastSearch, setLastSearch] = useState<TripSearch | undefined>(undefined);
@@ -286,7 +287,7 @@ export const App: React.FC = () => {
       setView('catalogue');
       return;
     }
-    if (sectionId === 'proposer' || sectionId === 'immobilier') {
+    if (sectionId === 'proposer' || sectionId === 'immobilier' || sectionId === 'cookies') {
       setView(sectionId);
       return;
     }
@@ -692,6 +693,8 @@ export const App: React.FC = () => {
         )}
 
         {effectiveView === 'immobilier' && <PropertiesPage properties={properties} />}
+
+        {effectiveView === 'cookies' && <CookiesPage />}
 
         {effectiveView === 'proposer' && <ListVehiclePage categories={categories} collections={collections} onBrowseCatalog={openCatalog} discord={discord} onDiscordLogin={() => startDiscordLogin()} onSubmit={handleSubmitListing} />}
       </main>
