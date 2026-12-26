@@ -4,6 +4,7 @@ import { useBackToClose } from '../utils/useBackToClose';
 import React from 'react';
 import { selectedOptionLabels } from '../data/rentalOptions';
 import { bookingDurationLabel } from '../utils/pricing';
+import { amountDue } from '../utils/accounting';
 import { Booking, BOOKING_STATUS_LABELS } from '../types';
 import { formatWall } from '../utils/availability';
 import { locationLabel } from '../data/agencies';
@@ -374,12 +375,19 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               <span className="font-bold text-white text-right">{selectedOptionLabels(booking.options).join(', ') || 'Aucune'}</span>
             </div>
 
+            {booking.discount && (
+              <div className="flex items-center justify-between gap-3 text-xs pt-2 border-t border-petrol-800">
+                <span className="text-sand-300">Prix de {booking.totalEstimatedPrice} $, remise de :</span>
+                <span className="font-bold text-white">{booking.discount} $</span>
+              </div>
+            )}
+
             <div className="flex items-center justify-between pt-2 border-t border-petrol-800">
               <div>
                 <span className="text-xs text-sand-400 block">Total à encaisser sur place :</span>
               </div>
               <div className="text-2xl font-bold font-serif text-terracotta-400">
-                {booking.totalEstimatedPrice} $
+                {amountDue(booking)} $
               </div>
             </div>
           </div>

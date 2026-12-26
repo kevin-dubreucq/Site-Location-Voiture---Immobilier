@@ -107,7 +107,8 @@ export interface Booking {
   options: BookingOptions;
   driver: DriverInfo;
   paymentMethodAtCounter: 'cash_los_santos' | 'maze_bank' | 'facture_entreprise';
-  totalEstimatedPrice: number;
+  totalEstimatedPrice: number; // prix avant remise
+  discount?: number; // remise en €, accordée depuis la comptabilité
   amountPaidOnline: 0; // Toujours 0$ en ligne
   createdAt: string;
   status: 'en_attente' | 'confirmée' | 'clés_remises' | 'terminée' | 'annulée';
@@ -140,7 +141,7 @@ export interface BookingOverlap extends BusyPeriod {
 }
 
 // Comptabilité admin, calculée par server/accounting.mjs. Semaines du lundi au dimanche.
-export type AdjustmentKind = 'remise' | 'remboursement' | 'amende' | 'degats';
+export type AdjustmentKind = 'remise' | 'remboursement' | 'amende' | 'degats' | 'ajustement_plus' | 'ajustement_moins';
 export type ExpenseKind = 'salaire' | 'reparation' | 'achat' | 'autre';
 
 export interface AccountingTotals {
@@ -193,7 +194,8 @@ export interface UnpaidInstallment {
   count: number;
   dueDate: string;
   week: string;
-  amount: number;
+  amount: number; // remise déjà déduite
+  discount: number;
   bw: number;
   client: string;
   clientKey: string;
@@ -239,6 +241,17 @@ export interface Payout {
   by: string;
 }
 
+// Remise en cours sur un dossier
+export interface Discount {
+  bookingId: string;
+  client: string;
+  carName: string;
+  amount: number;
+  used: number; // part déjà déduite de paiements reçus
+  reason: string;
+  by: string;
+}
+
 export interface Accounting {
   today: string;
   currentWeek: string;
@@ -251,6 +264,7 @@ export interface Accounting {
   deposits: Deposit[];
   outstanding: OutstandingShare[];
   payouts: Payout[];
+  discounts: Discount[];
 }
 
 export interface ListingOwner {

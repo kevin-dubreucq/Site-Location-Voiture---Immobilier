@@ -132,6 +132,8 @@ export const adminPayInstallments = (items: { bookingId: string; number: number 
   accountingWrite('POST', 'payments', { items, ...signed });
 export const adminAddEntry = (entry: { kind: string; amount: number; label: string; sector?: JournalRow['sector']; bookingId?: string } & Signed) =>
   accountingWrite('POST', 'entries', entry);
+export const adminSetDiscount = (bookingId: string, data: { unit: string; value: number; reason: string; by: string }) =>
+  accountingWrite('PUT', `discounts/${encodeURIComponent(bookingId)}`, data);
 export const adminReceiveDeposit = (bookingId: string, signed: Signed) =>
   accountingWrite('POST', 'deposits', { bookingId, ...signed });
 export const adminReturnDeposit = (id: string, data: { retained: number; reason: string } & Signed) =>

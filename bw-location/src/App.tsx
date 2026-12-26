@@ -791,6 +791,7 @@ export const App: React.FC = () => {
             loadAdminBookings();
           }}
           onPropertiesChanged={setProperties}
+          onBookingsChanged={loadAdminBookings}
           onReviewsChanged={(data) => {
             applyReviews(data);
             loadAdminBookings();

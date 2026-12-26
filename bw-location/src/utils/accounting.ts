@@ -1,6 +1,9 @@
-import type { Accounting, JournalRow } from '../types';
+import type { Accounting, Booking, JournalRow } from '../types';
 
 export const euros = (n: number) => `${n.toLocaleString('fr-FR')} €`;
+
+/** Prix d'un dossier, remise déduite. */
+export const amountDue = (b: Pick<Booking, 'totalEstimatedPrice' | 'discount'>) => b.totalEstimatedPrice - (b.discount ?? 0);
 
 const parseDay = (day: string) => new Date(`${day}T00:00:00Z`);
 export const addDays = (day: string, n: number) => {
@@ -20,6 +23,8 @@ export const JOURNAL_LABELS: Record<JournalRow['type'], string> = {
   remboursement: 'Remboursement',
   amende: 'Amende',
   degats: 'Dégâts facturés',
+  ajustement_plus: 'Ajustement en plus',
+  ajustement_moins: 'Ajustement en moins',
   loyer: 'Loyer',
   vente: 'Vente ou commission',
   caution_retenue: 'Caution retenue',

@@ -12,6 +12,8 @@ interface AdminAccountingPanelProps {
   failed: boolean;
   bookings: Booking[];
   onChange: (data: Accounting) => void;
+  /** Une remise modifie un dossier, pas seulement la comptabilité */
+  onBookingsChanged?: () => void;
   onOpenBooking: (booking: Booking) => void;
   onError?: (e: unknown) => void;
 }
@@ -30,7 +32,7 @@ const emptyWeek = (start: string): AccountingWeek => ({
 });
 
 /** Comptabilité : le CA d'une semaine est l'argent reçu cette semaine-là, confirmé par un employé. */
-export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data, failed, bookings, onChange, onOpenBooking, onError }) => {
+export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data, failed, bookings, onChange, onBookingsChanged, onOpenBooking, onError }) => {
   const [view, setView] = useState<View>('week');
   const [selected, setSelected] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogConfig | null>(null);
@@ -67,10 +69,10 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
     });
 
   const openEntry = (expense: boolean) => {
-    const kinds: JournalRow['type'][] = expense ? ['salaire', 'reparation', 'achat', 'autre'] : ['remise', 'remboursement', 'amende', 'degats'];
+    const kinds: JournalRow['type'][] = expense ? ['salaire', 'reparation', 'achat', 'autre'] : ['ajustement_plus', 'ajustement_moins', 'remboursement', 'amende', 'degats'];
     setDialog({
       title: expense ? 'Ajouter une dépense' : 'Ajouter un ajustement',
-      description: expense ? undefined : 'Une remise ou un remboursement baisse le CA. Une amende ou des dégâts facturés l’augmentent.',
+      description: expense ? undefined : 'Un ajustement en moins ou un remboursement baisse le CA. Les autres l’augmentent. Pour baisser un prix pas encore payé, utilisez « Remise ».',
       submitLabel: 'Ajouter',
       fields: [
         { name: 'kind', label: 'Type', type: 'select', value: kinds[0], options: kinds.map((k) => ({ value: k, label: JOURNAL_LABELS[k] })) },
@@ -85,6 +87,40 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
       ],
       onSubmit: async (v) =>
         onChange(await api.adminAddEntry({ kind: v.kind, amount: Number(v.amount), label: v.label, sector: v.sector as JournalRow['sector'], bookingId: v.bookingId || undefined, by: v.by, date: v.date })),
+    });
+  };
+
+  // Dossiers auxquels il reste quelque chose à payer, ou qui ont déjà une remise à modifier
+  const payable = bookings.filter(
+    (b) => b.status !== 'annulée' && (b.status === 'en_attente' || b.discount || data.unpaid.some((p) => p.bookingId === b.id))
+  );
+
+  const openDiscount = (bookingId?: string) => {
+    const current = data.discounts.find((d) => d.bookingId === bookingId);
+    const booking = bookings.find((b) => b.id === bookingId);
+    setDialog({
+      title: current ? 'Modifier la remise' : 'Faire une remise',
+      description: [
+        booking && `${booking.driver.firstName} ${booking.driver.lastName} · ${booking.car.name}, ${euros(booking.totalEstimatedPrice)} avant remise.`,
+        current ? 'Indiquez la nouvelle remise totale, ou 0 pour la retirer.' : 'Elle baisse le plus ancien paiement pas encore reçu, puis les suivants si besoin.',
+        (!booking || booking.car.external) && 'Sur un véhicule de particulier, elle est prise sur la part de B & W.',
+      ].filter(Boolean).join(' '),
+      submitLabel: 'Enregistrer',
+      fields: [
+        ...(bookingId
+          ? []
+          : [{
+              name: 'bookingId', label: 'Dossier', type: 'select' as const,
+              options: [{ value: '', label: 'Choisir…' }, ...payable.map((b) => ({ value: b.id, label: `${b.driver.firstName} ${b.driver.lastName} · ${b.car.name} · ${b.id}` }))],
+            }]),
+        { name: 'unit', label: 'Remise en', type: 'select', value: 'euros', options: [{ value: 'euros', label: '€' }, { value: 'percent', label: '% du prix' }] },
+        { name: 'value', label: 'Valeur', type: 'number', value: current ? String(current.amount) : '', min: current ? 0 : 1 },
+        { name: 'reason', label: 'Motif (le client ne le voit pas)', type: 'text', value: current?.reason ?? '' },
+      ],
+      onSubmit: async (v) => {
+        onChange(await api.adminSetDiscount(bookingId ?? v.bookingId, { unit: v.unit, value: Number(v.value), reason: v.reason, by: v.by }));
+        onBookingsChanged?.();
+      },
     });
   };
 
@@ -130,10 +166,16 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
               Voir le dossier {p.bookingId}
             </button>
           ),
+          p.discount > 0 && `Remise de ${euros(p.discount)} déduite`,
           p.external && `Véhicule de particulier : ${euros(p.bw)} pour B & W`,
         ]}
         amount={euros(p.amount)}
-        actions={<Button tone="gold" onClick={() => openPay([p])}>Payé</Button>}
+        actions={
+          <>
+            <Button onClick={() => openDiscount(p.bookingId)}>Remise</Button>
+            <Button tone="gold" onClick={() => openPay([p])}>Payé</Button>
+          </>
+        }
       />
     );
   };
@@ -229,7 +271,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
 
           <Section title="Total de la semaine">
             <Rows>
-              <Row title="Véhicules loués" details={[`${plural(rentedCars, 'véhicule')} avec un paiement reçu`, 'Remises, amendes, dégâts et cautions retenues compris']} amount={euros(week.caVehicles)} />
+              <Row title="Véhicules loués" details={[`${plural(rentedCars, 'véhicule')} avec un paiement reçu`, 'Remises, ajustements et cautions retenues compris']} amount={euros(week.caVehicles)} />
               <Row title="Immobilier" details={[plural(propertyRows, 'encaissement')]} amount={euros(week.caProperty)} />
               <li className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-4 bg-sand-100 font-bold text-petrol-950">
                 <span className="text-sm">Total</span>
@@ -241,7 +283,8 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
           <div className="flex flex-wrap gap-2">
             <Button tone="gold" onClick={openProperty}><Plus className="w-4 h-4" /> Encaissement immobilier</Button>
             <Button onClick={() => openEntry(true)}><Plus className="w-4 h-4" /> Dépense</Button>
-            <Button onClick={() => openEntry(false)}><Plus className="w-4 h-4" /> Remise, amende, dégâts…</Button>
+            <Button onClick={() => openDiscount()} disabled={payable.length === 0}><Plus className="w-4 h-4" /> Remise</Button>
+            <Button onClick={() => openEntry(false)}><Plus className="w-4 h-4" /> Ajustement</Button>
             <Button onClick={() => downloadJournal(data, start)} disabled={weekJournal.length === 0}><Download className="w-4 h-4" /> Exporter la semaine</Button>
             <Button onClick={() => downloadJournal(data)} disabled={data.journal.length === 0}><Download className="w-4 h-4" /> Tout exporter</Button>
             {start < data.currentWeek && (
@@ -254,6 +297,21 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
           <Section title="Paiements attendus" empty={weekUnpaid.length === 0 ? 'Rien à encaisser sur cette semaine.' : undefined}>
             <Rows>{weekUnpaid.map(unpaidRow)}</Rows>
           </Section>
+          {data.discounts.length > 0 && (
+            <Section title="Remises accordées">
+              <Rows>
+                {data.discounts.map((d) => (
+                  <Row
+                    key={d.bookingId}
+                    title={`${d.client} · ${d.carName}`}
+                    details={[d.reason, `Saisie par ${d.by} · ${d.bookingId}`, d.used > 0 && `${euros(d.used)} déjà déduits d’un paiement reçu`]}
+                    amount={euros(d.amount)}
+                    actions={<Button onClick={() => openDiscount(d.bookingId)}>Modifier</Button>}
+                  />
+                ))}
+              </Rows>
+            </Section>
+          )}
           <Section title="Écritures de la semaine" empty={weekJournal.length === 0 ? 'Aucun paiement ni dépense enregistré.' : undefined}>
             <Rows>{weekJournal.map(journalRow)}</Rows>
           </Section>
