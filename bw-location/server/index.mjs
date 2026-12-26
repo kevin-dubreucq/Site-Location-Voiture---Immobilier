@@ -1102,7 +1102,7 @@ const server = http.createServer(async (req, res) => {
         const body = method === 'DELETE' ? null : await readJsonBody(req, 32 * 1024);
         const db = loadDb();
         const path = pathname.slice('/api/admin/accounting/'.length).split('/');
-        const { error, status } = applyAccounting(db, method, path, body);
+        const { error, status } = applyAccounting(db, method, path, body, session.email);
         if (error) return sendJson(res, status, { error });
         await saveDb(db);
         // Les annulations, réouvertures et remises laissent une trace dans le journal de sécurité
@@ -1127,6 +1127,9 @@ const server = http.createServer(async (req, res) => {
         // Prévenir l'admin avant de promettre un véhicule déjà pris ; il peut confirmer quand même (force)
         const promised = ['confirmée', 'clés_remises'];
         const current = db.bookings[idx];
+        if (body.status === 'annulée' && ['clés_remises', 'terminée'].includes(current.status)) {
+          return sendJson(res, 400, { error: 'La location a commencé : elle ne peut plus être annulée et le prix entier reste dû. Si le véhicule est rendu, choisissez « Restituée ».' });
+        }
         if (promised.includes(body.status) && !promised.includes(current.status) && body.force !== true) {
           const overlaps = overlappingBookings(db.bookings, { ...current, status: body.status });
           if (overlaps.length) {

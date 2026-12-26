@@ -47,6 +47,8 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
 
   if (!booking) return null;
 
+  // Une fois les clés remises, plus d'annulation : le prix entier reste dû (le serveur la refuse aussi)
+  const started = booking.status === 'clés_remises' || booking.status === 'terminée';
 
   const getStatusBadge = (status: Booking['status']) => {
     switch (status) {
@@ -186,14 +188,16 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               >
                 Restituée
               </button>
-              <button
-                onClick={() => onUpdateStatus(booking.id, 'annulée')}
-                className={`max-sm:min-h-11 max-sm:px-3 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                  booking.status === 'annulée' ? 'bg-rose-600 text-white' : 'bg-white border border-sand-300 text-stone-700 hover:bg-sand-50'
-                }`}
-              >
-                Annulée
-              </button>
+              {!started && (
+                <button
+                  onClick={() => onUpdateStatus(booking.id, 'annulée')}
+                  className={`max-sm:min-h-11 max-sm:px-3 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                    booking.status === 'annulée' ? 'bg-rose-600 text-white' : 'bg-white border border-sand-300 text-stone-700 hover:bg-sand-50'
+                  }`}
+                >
+                  Annulée
+                </button>
+              )}
             </div>
           </div>
 

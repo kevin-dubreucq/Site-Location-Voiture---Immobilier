@@ -1,11 +1,10 @@
 // Comptabilité par semaine (lundi → dimanche).
-// - Ce qui est dû se recalcule à partir des dossiers : un paiement au départ, puis un tous les 7 jours.
-//   Une annulation fait donc disparaître toute seule les échéances à venir.
+// - Ce qui est dû se recalcule à partir des dossiers : la location se paie en une fois, au départ.
+//   Une fois les clés remises, le prix entier reste dû, même si le véhicule est rendu plus tôt.
 // - Ce qui est payé est écrit dans db.accounting, avec une copie du client et du véhicule : supprimer
 //   un dossier ou changer son statut ne modifie jamais une semaine passée.
 // Le CA d'une semaine = l'argent reçu cette semaine-là (date du paiement), pas la date prévue.
 import crypto from 'crypto';
-import { RENTAL_OPTIONS } from './rentalOptions.mjs';
 import { ownerKey } from './externalListings.mjs';
 import { cleanStr } from './security.mjs';
 
@@ -33,29 +32,6 @@ export function setBookingStatus(booking, status, now = new Date()) {
     if (!PICKED_UP.includes(status)) delete booking.keysAt; // retour à « en attente » ou « confirmée »
   }
   booking.status = status;
-}
-
-// Découpe le total en paiements hebdomadaires dont la somme retombe exactement sur le total
-export function bookingInstallments(booking) {
-  const total = booking.totalEstimatedPrice;
-  const count = Math.max(1, Math.ceil(booking.days / 7));
-  // Tarif semaine : chaque semaine entamée est due en entier. Sinon, au prorata des jours.
-  const shareAfter = (i) => (booking.rateType === 'semaine' ? i / count : Math.min(1, (i * 7) / booking.days));
-  const slice = (amount, i) => Math.round(amount * shareAfter(i + 1)) - Math.round(amount * shareAfter(i));
-
-  // Les options au forfait (livraison, plein…) se paient une seule fois, au départ
-  const flat = Math.min(
-    total,
-    RENTAL_OPTIONS.reduce((sum, o) => sum + (o.per === 'forfait' && booking.options?.[o.key] ? o.price : 0), 0)
-  );
-  const split = booking.split || { taxes: 0, owner: 0 };
-
-  return Array.from({ length: count }, (_, i) => {
-    const amount = slice(total - flat, i) + (i === 0 ? flat : 0);
-    const taxes = slice(split.taxes, i);
-    const owner = slice(split.owner, i);
-    return { number: i + 1, count, dueDate: addDays(booking.pickupDate, i * 7), amount, taxes, owner, bw: amount - taxes - owner };
-  });
 }
 
 // Écritures saisies à la main. sign : effet sur le CA ; les dépenses sont comptées à part.
@@ -87,49 +63,53 @@ const clientOf = (booking) => ({
 });
 const carOf = (booking) => ({ carId: booking.car.id, carName: booking.car.name });
 
-// Remise sur un dossier : booking.discount (en €) baisse les paiements pas encore reçus, en commençant par le plus ancien.
+// Remise sur un dossier : booking.discount (en €) baisse ce qu'il reste à payer.
 // totalEstimatedPrice reste le prix avant remise. Chaque paiement garde la part de remise qu'il a déjà déduite.
 // Le motif et l'employé restent dans db.accounting.discounts : le client reçoit son dossier, pas la comptabilité.
 const usedDiscount = (ledger, bookingId) =>
   ledger.payments.filter((p) => p.bookingId === bookingId).reduce((sum, p) => sum + (p.discount || 0), 0);
 
-// Échéances sans paiement, au prix avant remise
-function openInstallments(booking, paidKeys) {
-  let list = bookingInstallments(booking);
-  if (ENDED.includes(booking.status) && booking.endedAt) {
-    const end = dayOf(new Date(booking.endedAt));
-    list = list.filter((p) => p.number === 1 || p.dueDate <= end);
-  }
-  return list.filter((p) => p.amount > 0 && !paidKeys.has(`${booking.id}#${p.number}`));
+// Ce qu'il reste à payer sur un dossier, au prix avant remise. null si tout est payé.
+// Les dossiers d'avant le 26/12/2026 ont pu être payés en partie, à la semaine : le solde est alors dû en une fois.
+// number : différent de ceux déjà payés, pour refuser un paiement enregistré deux fois.
+function openBalance(booking, ledger) {
+  const paid = ledger.payments.filter((p) => p.bookingId === booking.id);
+  const left = (total, paidOf) => Math.max(0, total - paid.reduce((sum, p) => sum + paidOf(p), 0));
+  const amount = left(booking.totalEstimatedPrice, (p) => p.amount + (p.discount || 0));
+  if (amount === 0) return null;
+  const taxes = left(booking.split?.taxes || 0, (p) => p.taxes);
+  const owner = left(booking.split?.owner || 0, (p) => p.owner);
+  return { number: Math.max(0, ...paid.map((p) => p.number)) + 1, dueDate: booking.pickupDate, amount, taxes, owner, bw: amount - taxes - owner };
 }
 
-// Échéances d'un dossier pas encore payées. state : late (en retard), due (à venir), keys (clés non remises)
-function unpaidInstallments(booking, ledger, paidKeys, today) {
-  if (booking.status === 'en_attente') return [];
+// Paiement attendu d'un dossier, remise déduite. state : late (en retard), due (à encaisser), keys (clés non remises)
+function unpaidPayment(booking, ledger, today) {
+  if (booking.status === 'en_attente') return null;
   const pickedUp = Boolean(booking.keysAt) || PICKED_UP.includes(booking.status);
-  if (booking.status === 'annulée' && !pickedUp) return [];
-  let left = (booking.discount || 0) - usedDiscount(ledger, booking.id);
-  return openInstallments(booking, paidKeys)
-    .map((p) => {
-      // Prise sur la part de B & W seulement : les taxes et la part du propriétaire ne baissent pas
-      const discount = Math.min(p.bw, Math.max(0, left));
-      left -= discount;
-      return { ...p, discount, amount: p.amount - discount, bw: p.bw - discount };
-    })
-    .filter((p) => p.amount > 0)
-    .map((p) => ({
-      ...p,
-      bookingId: booking.id,
-      ...clientOf(booking),
-      ...carOf(booking),
-      external: Boolean(booking.car.external),
-      week: mondayOf(p.dueDate),
-      state: !pickedUp ? 'keys' : p.dueDate < today ? 'late' : 'due',
-    }));
+  if (booking.status === 'annulée' && !pickedUp) return null;
+  const p = openBalance(booking, ledger);
+  if (!p) return null;
+  // Prise sur la part de B & W seulement : les taxes et la part du propriétaire ne baissent pas
+  const discount = Math.min(p.bw, Math.max(0, (booking.discount || 0) - usedDiscount(ledger, booking.id)));
+  if (p.amount === discount) return null;
+  return {
+    ...p,
+    discount,
+    amount: p.amount - discount,
+    bw: p.bw - discount,
+    bookingId: booking.id,
+    ...clientOf(booking),
+    ...carOf(booking),
+    external: Boolean(booking.car.external),
+    week: mondayOf(p.dueDate),
+    state: !pickedUp ? 'keys' : p.dueDate < today ? 'late' : 'due',
+  };
 }
 
-const paidKeysOf = (ledger) => new Set(ledger.payments.map((p) => `${p.bookingId}#${p.number}`));
 const payoutOf = (ledger, kind, paymentId) => ledger.payouts.find((p) => p.kind === kind && p.paymentIds.includes(paymentId));
+
+// count n'existe que sur les paiements à la semaine enregistrés avant le 26/12/2026
+const paymentLabel = (p) => (p.count > 1 ? `Semaine ${p.number} sur ${p.count}` : p.number > 1 ? 'Solde de la location' : 'Location');
 
 // Toutes les écritures datées, dans un seul format (affichage et export)
 function buildJournal(ledger) {
@@ -138,7 +118,7 @@ function buildJournal(ledger) {
     rows.push({
       id: p.id, type: 'paiement', sector: 'vehicules', date: p.date, amount: p.amount, taxes: p.taxes, owner: p.owner, bw: p.bw,
       bookingId: p.bookingId, client: p.client, carId: p.carId, carName: p.carName, by: p.by,
-      label: `${p.count > 1 ? `Semaine ${p.number} sur ${p.count}` : 'Location'}${p.discount ? `, remise de ${p.discount} € déduite` : ''}`,
+      label: `${paymentLabel(p)}${p.discount ? `, remise de ${p.discount} € déduite` : ''}`,
     });
   }
   for (const e of ledger.entries) {
@@ -207,10 +187,10 @@ function buildOutstanding(ledger) {
 export function buildAccounting(db, now = new Date()) {
   const ledger = db.accounting;
   const today = dayOf(now);
-  const paidKeys = paidKeysOf(ledger);
   const journal = buildJournal(ledger);
   const unpaid = db.bookings
-    .flatMap((b) => unpaidInstallments(b, ledger, paidKeys, today))
+    .map((b) => unpaidPayment(b, ledger, today))
+    .filter(Boolean)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
   const weeks = new Map();
@@ -265,19 +245,17 @@ export function hasLedgerEntry(ledger, bookingId) {
   return [ledger.payments, ledger.entries, ledger.deposits].some((list) => list.some((x) => x.bookingId === bookingId));
 }
 
-export function applyAccounting(db, method, path, body, now = new Date()) {
+// by = compte admin connecté : il signe chaque écriture, le navigateur ne peut pas en choisir un autre
+export function applyAccounting(db, method, path, body, by, now = new Date()) {
   const ledger = db.accounting;
   const today = dayOf(now);
   const [resource, id] = path;
   const isClosed = (day) => Boolean(ledger.closedWeeks[mondayOf(day)]);
   const CLOSED = 'Cette semaine est clôturée. Choisissez une autre date ou rouvrez la semaine.';
 
-  // Toute création porte le nom de l'employé, et une date passée ou du jour
-  const by = cleanStr(body?.by, 60);
+  // Toute création porte une date passée ou du jour
   const date = cleanStr(body?.date, 10);
-  const checkSigned = () => (by ? null : fail('Indiquez le nom de l’employé.'));
   const checkDated = () => {
-    if (!by) return checkSigned();
     if (!isDay(date) || date < '2020-01-01') return fail('Date invalide.');
     return date > today ? fail('La date ne peut pas être dans le futur.') : null;
   };
@@ -292,19 +270,14 @@ export function applyAccounting(db, method, path, body, now = new Date()) {
     if (isClosed(date)) return fail(CLOSED, 409);
     const items = Array.isArray(body.items) ? body.items.slice(0, 200) : [];
     if (items.length === 0) return fail('Aucun paiement choisi.');
-    const paidKeys = paidKeysOf(ledger);
     const added = [];
-    // Montants vus par l'employé : la remise se répartit sur l'ensemble, pas paiement par paiement
-    const open = new Map();
     for (const item of items) {
       const booking = db.bookings.find((b) => b.id === item?.bookingId);
-      if (booking && !open.has(booking.id)) open.set(booking.id, unpaidInstallments(booking, ledger, paidKeys, today));
-      const p = booking && !paidKeys.has(`${booking.id}#${item.number}`) && open.get(booking.id).find((x) => x.number === item.number);
-      if (!p) return fail('Ce paiement n’est plus à encaisser. Rechargez la page.', 409);
-      paidKeys.add(`${booking.id}#${p.number}`);
+      const p = booking && !added.some((x) => x.bookingId === booking.id) && unpaidPayment(booking, ledger, today);
+      if (!p || p.number !== item.number) return fail('Ce paiement n’est plus à encaisser. Rechargez la page.', 409);
       const listing = booking.car.external && db.externalListings.find((l) => l.car.id === booking.car.id);
       added.push({
-        id: newId(), bookingId: booking.id, number: p.number, count: p.count, dueDate: p.dueDate,
+        id: newId(), bookingId: booking.id, number: p.number, dueDate: p.dueDate,
         amount: p.amount, taxes: p.taxes, owner: p.owner, bw: p.bw, ...(p.discount > 0 && { discount: p.discount }),
         ...clientOf(booking), ...carOf(booking), date, by, at: now.toISOString(),
         ...(p.owner > 0 && {
@@ -331,8 +304,6 @@ export function applyAccounting(db, method, path, body, now = new Date()) {
 
   // Remise sur ce qu'il reste à payer d'un dossier, en € ou en % du prix. 0 la retire.
   if (resource === 'discounts' && method === 'PUT') {
-    const bad = checkSigned();
-    if (bad) return bad;
     const booking = db.bookings.find((b) => b.id === id);
     if (!booking) return fail('Dossier introuvable.', 404);
     if (booking.status === 'annulée') return fail('Ce dossier est annulé.', 409);
@@ -342,7 +313,7 @@ export function applyAccounting(db, method, path, body, now = new Date()) {
     if (value === null || !Number.isFinite(value) || value < 0 || (percent && value > 100)) return fail('Montant de la remise invalide.');
     const amount = percent ? Math.round((booking.totalEstimatedPrice * value) / 100) : value;
     const used = usedDiscount(ledger, id);
-    const open = openInstallments(booking, paidKeysOf(ledger)).reduce((sum, p) => sum + p.bw, 0);
+    const open = openBalance(booking, ledger)?.bw ?? 0;
     if (amount < used) return fail(`${used} € de remise sont déjà déduits d’un paiement reçu. Annulez d’abord ce paiement.`, 409);
     if (amount > used && open === 0) return fail('Ce dossier est déjà payé. Utilisez un remboursement.', 409);
     if (amount > used + open) return fail(`La remise ne peut pas dépasser ${used + open} €, ${booking.split ? 'la part de B & W sur ce véhicule de particulier' : 'ce qu’il reste à payer'}.`);
@@ -459,8 +430,6 @@ export function applyAccounting(db, method, path, body, now = new Date()) {
   if (resource === 'weeks' && method === 'PUT') {
     if (!isDay(String(id)) || mondayOf(id) !== id) return fail('Semaine invalide.');
     if (id >= mondayOf(today)) return fail('Une semaine se clôture une fois terminée.');
-    const bad = checkSigned();
-    if (bad) return bad;
     if (body.closed === true) ledger.closedWeeks[id] ??= { by, at: now.toISOString() };
     else if (body.closed === false) delete ledger.closedWeeks[id];
     else return fail('Valeur invalide.');

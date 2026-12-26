@@ -61,11 +61,11 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
   const openPay = (items: UnpaidInstallment[]) =>
     setDialog({
       title: 'Confirmer le paiement',
-      description: `${items[0].client} a payé ${euros(sumOf(items))}${items.length > 1 ? ` (${items.length} semaines)` : ''}.`,
+      description: `${items[0].client} a payé ${euros(sumOf(items))}${items.length > 1 ? ` (${items.length} locations)` : ''}.`,
       submitLabel: 'Marquer comme payé',
       fields: [dateField('Date du paiement')],
       onSubmit: async (v) =>
-        onChange(await api.adminPayInstallments(items.map(({ bookingId, number }) => ({ bookingId, number })), { by: v.by, date: v.date })),
+        onChange(await api.adminPayInstallments(items.map(({ bookingId, number }) => ({ bookingId, number })), v.date)),
     });
 
   const openEntry = (expense: boolean) => {
@@ -86,7 +86,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
         dateField('Date'),
       ],
       onSubmit: async (v) =>
-        onChange(await api.adminAddEntry({ kind: v.kind, amount: Number(v.amount), label: v.label, sector: v.sector as JournalRow['sector'], bookingId: v.bookingId || undefined, by: v.by, date: v.date })),
+        onChange(await api.adminAddEntry({ kind: v.kind, amount: Number(v.amount), label: v.label, sector: v.sector as JournalRow['sector'], bookingId: v.bookingId || undefined, date: v.date })),
     });
   };
 
@@ -102,7 +102,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
       title: current ? 'Modifier la remise' : 'Faire une remise',
       description: [
         booking && `${booking.driver.firstName} ${booking.driver.lastName} · ${booking.car.name}, ${euros(booking.totalEstimatedPrice)} avant remise.`,
-        current ? 'Indiquez la nouvelle remise totale, ou 0 pour la retirer.' : 'Elle baisse le plus ancien paiement pas encore reçu, puis les suivants si besoin.',
+        current ? 'Indiquez la nouvelle remise totale, ou 0 pour la retirer.' : 'Elle baisse ce que le client doit payer au départ.',
         (!booking || booking.car.external) && 'Sur un véhicule de particulier, elle est prise sur la part de B & W.',
       ].filter(Boolean).join(' '),
       submitLabel: 'Enregistrer',
@@ -118,7 +118,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
         { name: 'reason', label: 'Motif (le client ne le voit pas)', type: 'text', value: current?.reason ?? '' },
       ],
       onSubmit: async (v) => {
-        onChange(await api.adminSetDiscount(bookingId ?? v.bookingId, { unit: v.unit, value: Number(v.value), reason: v.reason, by: v.by }));
+        onChange(await api.adminSetDiscount(bookingId ?? v.bookingId, { unit: v.unit, value: Number(v.value), reason: v.reason }));
         onBookingsChanged?.();
       },
     });
@@ -135,7 +135,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
         { name: 'label', label: 'Bien et client', type: 'text' },
         dateField('Date'),
       ],
-      onSubmit: async (v) => onChange(await api.adminAddEntry({ kind: v.kind, amount: Number(v.amount), label: v.label, by: v.by, date: v.date })),
+      onSubmit: async (v) => onChange(await api.adminAddEntry({ kind: v.kind, amount: Number(v.amount), label: v.label, date: v.date })),
     });
 
   const setClosed = (closed: boolean) =>
@@ -146,7 +146,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
         : `${weekLabel(start)} : les chiffres de cette semaine pourront de nouveau changer.`,
       submitLabel: closed ? 'Clôturer' : 'Rouvrir',
       fields: [],
-      onSubmit: async (v) => onChange(await api.adminSetWeekClosed(start, closed, v.by)),
+      onSubmit: async () => onChange(await api.adminSetWeekClosed(start, closed)),
     });
 
   const unpaidRow = (p: UnpaidInstallment) => {
@@ -159,7 +159,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
         details={[
           <>
             Prévu le {formatDay(p.dueDate)}
-            {p.count > 1 && ` · semaine ${p.number} sur ${p.count}`} · <span className={`font-semibold ${state.className}`}>{state.text}</span>
+            {p.number > 1 && ' · solde'} · <span className={`font-semibold ${state.className}`}>{state.text}</span>
           </>,
           booking && (
             <button type="button" onClick={() => onOpenBooking(booking)} className="underline cursor-pointer py-1">
@@ -316,7 +316,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
             <Rows>{weekJournal.map(journalRow)}</Rows>
           </Section>
           <p className="text-xs text-stone-500">
-            Un paiement compte dans la semaine où il est reçu. Si la location est annulée ou rendue plus tôt, les paiements à venir disparaissent.
+            Un paiement compte dans la semaine où il est reçu. Une location se paie en entier au départ : si le véhicule est rendu plus tôt, rien n’est déduit.
             La caution n’est comptée que si une partie est retenue.
           </p>
         </>
@@ -358,7 +358,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
                           description: `${d.client} a remis ${euros(d.amount)} de caution.`,
                           submitLabel: 'Enregistrer',
                           fields: [dateField('Date de réception')],
-                          onSubmit: async (v) => onChange(await api.adminReceiveDeposit(d.bookingId, { by: v.by, date: v.date })),
+                          onSubmit: async (v) => onChange(await api.adminReceiveDeposit(d.bookingId, v.date)),
                         })
                       }
                     >
@@ -393,7 +393,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
                               dateField('Date de restitution'),
                             ],
                             onSubmit: async (v) =>
-                              onChange(await api.adminReturnDeposit(d.id, { retained: Number(v.retained), reason: v.reason, by: v.by, date: v.date })),
+                              onChange(await api.adminReturnDeposit(d.id, { retained: Number(v.retained), reason: v.reason, date: v.date })),
                           })
                         }
                       >
@@ -446,7 +446,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
                           description: `${g.name} : ${euros(g.amount)}.`,
                           submitLabel: 'Marquer comme versé',
                           fields: [dateField('Date du versement')],
-                          onSubmit: async (v) => onChange(await api.adminAddPayout(g.key, g.paymentIds, { by: v.by, date: v.date })),
+                          onSubmit: async (v) => onChange(await api.adminAddPayout(g.key, g.paymentIds, v.date)),
                         })
                       }
                     >

@@ -194,8 +194,7 @@ export interface JournalRow {
 
 export interface UnpaidInstallment {
   bookingId: string;
-  number: number; // semaine de location à payer (1, 2, 3…)
-  count: number;
+  number: number; // plus de 1 = solde d'un dossier déjà payé en partie
   dueDate: string;
   week: string;
   amount: number; // remise déjà déduite

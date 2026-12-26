@@ -18,17 +18,16 @@ export interface DialogConfig {
   title: string;
   description?: string;
   submitLabel: string;
-  fields: DialogField[]; // le nom de l'employé est toujours ajouté à la fin
+  fields: DialogField[];
   onSubmit: (values: Record<string, string>) => Promise<void>;
 }
 
-const EMPLOYEE_KEY = 'bw_accounting_employee';
 const inputClass = 'mt-1 w-full h-11 px-3 rounded-lg border border-sand-300 bg-white text-stone-800 text-sm';
 
 /** Petite fenêtre de saisie commune à toutes les écritures comptables. */
 export const ActionDialog: React.FC<{ config: DialogConfig; onClose: () => void }> = ({ config, onClose }) => {
   useBackToClose(true, onClose);
-  const fields: DialogField[] = [...config.fields, { name: 'by', label: 'Employé', type: 'text', value: localStorage.getItem(EMPLOYEE_KEY) ?? '' }];
+  const { fields } = config;
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.name, f.value ?? ''])));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +43,6 @@ export const ActionDialog: React.FC<{ config: DialogConfig; onClose: () => void 
     setSaving(true);
     setError(null);
     try {
-      localStorage.setItem(EMPLOYEE_KEY, values.by.trim());
       await config.onSubmit(values);
       onClose();
     } catch (err) {
