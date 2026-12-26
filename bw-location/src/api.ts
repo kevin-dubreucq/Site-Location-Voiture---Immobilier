@@ -1,6 +1,6 @@
 // Petit client HTTP pour l'API B & W (server/index.mjs).
 // Toutes les écritures passent par ici : le serveur reste la source de vérité.
-import type { Accounting, AdminProperty, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ExternalListing, ListingInput, Property, PropertyInput, PublicReviews, ReviewInput, VehicleBlock } from './types';
+import type { Accounting, AdminProperty, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ExternalListing, JournalRow, ListingInput, Property, PropertyInput, PublicReviews, ReviewInput, VehicleBlock } from './types';
 
 export class ApiError extends Error {
   status: number;
@@ -123,23 +123,21 @@ export const adminAccounting = () => request<Accounting>('GET', '/api/admin/acco
 // Chaque écriture renvoie toute la comptabilité recalculée
 const accountingWrite = (method: string, path: string, body?: unknown) =>
   request<Accounting>(method, `/api/admin/accounting/${path}`, body);
-interface Signed {
-  by: string;
-  date: string;
-}
 
-export const adminPayInstallments = (items: { bookingId: string; number: number }[], signed: Signed) =>
-  accountingWrite('POST', 'payments', { items, ...signed });
-export const adminAddEntry = (entry: { kind: string; amount: number; label: string; bookingId?: string } & Signed) =>
+export const adminPayInstallments = (items: { bookingId: string; number: number }[], date: string) =>
+  accountingWrite('POST', 'payments', { items, date });
+export const adminAddEntry = (entry: { kind: string; amount: number; label: string; sector?: JournalRow['sector']; bookingId?: string; date: string }) =>
   accountingWrite('POST', 'entries', entry);
-export const adminReceiveDeposit = (bookingId: string, signed: Signed) =>
-  accountingWrite('POST', 'deposits', { bookingId, ...signed });
-export const adminReturnDeposit = (id: string, data: { retained: number; reason: string } & Signed) =>
+export const adminSetDiscount = (bookingId: string, data: { unit: string; value: number; reason: string }) =>
+  accountingWrite('PUT', `discounts/${encodeURIComponent(bookingId)}`, data);
+export const adminReceiveDeposit = (bookingId: string, date: string) =>
+  accountingWrite('POST', 'deposits', { bookingId, date });
+export const adminReturnDeposit = (id: string, data: { retained: number; reason: string; date: string }) =>
   accountingWrite('PATCH', `deposits/${id}`, data);
-export const adminAddPayout = (key: string, paymentIds: string[], signed: Signed) =>
-  accountingWrite('POST', 'payouts', { key, paymentIds, ...signed });
-export const adminSetWeekClosed = (start: string, closed: boolean, by: string) =>
-  accountingWrite('PUT', `weeks/${start}`, { closed, by });
+export const adminAddPayout = (key: string, paymentIds: string[], date: string) =>
+  accountingWrite('POST', 'payouts', { key, paymentIds, date });
+export const adminSetWeekClosed = (start: string, closed: boolean) =>
+  accountingWrite('PUT', `weeks/${start}`, { closed });
 export const adminUndoAccounting = (kind: 'payments' | 'entries' | 'deposits' | 'payouts', id: string) =>
   accountingWrite('DELETE', `${kind}/${id}`);
 

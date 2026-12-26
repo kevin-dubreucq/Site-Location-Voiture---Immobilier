@@ -699,7 +699,7 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* Booking Stepper Modal (0€ en ligne) */}
+      {/* Booking Stepper Modal (0$ en ligne) */}
       <BookingModal
         car={carToBook}
         busy={busyByCar[carToBook?.id ?? ''] ?? []}
@@ -806,6 +806,7 @@ export const App: React.FC = () => {
             loadAdminBookings();
           }}
           onPropertiesChanged={setProperties}
+          onBookingsChanged={loadAdminBookings}
           onReviewsChanged={(data) => {
             applyReviews(data);
             loadAdminBookings();

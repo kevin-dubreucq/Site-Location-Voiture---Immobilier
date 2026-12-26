@@ -218,8 +218,8 @@ export function carsFromCsv(text, { defaultPhoto = DEFAULT_PHOTO } = {}) {
       .split(/[;,]/)
       .map((f) => f.trim())
       .filter(Boolean);
-    if (priceWeek) features.push(`Tarif semaine : ${priceWeek} €`);
-    if (priceMonth) features.push(`Tarif mois : ${priceMonth} €`);
+    if (priceWeek) features.push(`Tarif semaine : ${priceWeek} $`);
+    if (priceMonth) features.push(`Tarif mois : ${priceMonth} $`);
 
     const photoRaw = get(row, 'photo');
     const photo = photoRaw ? safeHttpsUrl(photoRaw) : defaultPhoto;

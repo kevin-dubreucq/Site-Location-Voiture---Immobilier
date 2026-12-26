@@ -8,17 +8,17 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     category: 'Paiement & Caution',
     question: 'Comment s’effectue le règlement chez B & W ?',
-    answer: 'Chez B & W, vous réservez votre véhicule en quelques clics et vous réglez sur place lors de la remise des clés, après avoir inspecté le véhicule avec notre équipe.'
+    answer: 'Chez B & W, vous réservez votre véhicule en quelques clics et vous réglez toute la location en une fois, sur place, lors de la remise des clés, après avoir inspecté le véhicule avec notre équipe. Le paiement n’est pas étalé, même pour plusieurs semaines ou plusieurs mois.'
   },
   {
     category: 'Paiement & Caution',
     question: 'Comment fonctionne la caution / dépôt de garantie ?',
-    answer: 'Un dépôt de garantie est enregistré au moment de la signature du contrat, à la remise des clés. Il est de 16 150 €, le même pour tous les véhicules. Avec l’option « Assurance casse », rien n’est retenu dessus pour la casse.'
+    answer: 'Un dépôt de garantie est enregistré au moment de la signature du contrat, à la remise des clés. Il est de 16 150 $, le même pour tous les véhicules. Avec l’option « Assurance casse », rien n’est retenu dessus pour la casse.'
   },
   {
     category: 'Réservation & Annulation',
     question: 'Que se passe-t-il si je dois annuler ou modifier mon trajet ?',
-    answer: 'L’annulation est gratuite jusqu’à 2 heures avant le départ, depuis « Mes réservations », en vous connectant avec Discord. Pour changer les dates ou les options, appelez-nous : la modification est gratuite aussi.'
+    answer: 'L’annulation est gratuite jusqu’à 2 heures avant le départ, depuis « Mes réservations », en vous connectant avec Discord. Pour changer les dates ou les options avant le départ, appelez-nous : la modification est gratuite aussi. Une fois les clés remises, la location ne peut plus être annulée : le prix entier est dû, même si vous rendez le véhicule plus tôt.'
   },
   {
     category: 'Réservation & Annulation',

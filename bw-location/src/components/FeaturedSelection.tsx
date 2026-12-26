@@ -56,7 +56,7 @@ export const FeaturedSelection: React.FC<FeaturedSelectionProps> = ({ cars, onDe
                   <div className="font-display text-xl text-white mt-1 truncate">{car.name}</div>
                 </div>
                 <div className="text-right shrink-0">
-                  <div className="font-mono text-xl text-white">{car.pricePerDay} €</div>
+                  <div className="font-mono text-xl text-white">{car.pricePerDay} $</div>
                   <div className="text-[11px] text-white/40">/ jour</div>
                 </div>
               </div>

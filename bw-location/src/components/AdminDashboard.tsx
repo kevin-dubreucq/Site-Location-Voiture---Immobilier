@@ -5,7 +5,7 @@ import { locationLabel } from '../data/agencies';
 import { bookingDurationLabel } from '../utils/pricing';
 import React, { useEffect, useState } from 'react';
 import { Accounting, Car, Booking, Property, PublicReviews } from '../types';
-import { euros } from '../utils/accounting';
+import { amountDue, dollars } from '../utils/accounting';
 import { AdminReviewsPanel } from './AdminReviewsPanel';
 import { lateLabel } from '../utils/availability';
 import { AdminPlanningPanel } from './AdminPlanningPanel';
@@ -82,6 +82,7 @@ interface AdminDashboardProps {
   initialBookingId?: string; // dossier à ouvrir tout de suite (QR code du reçu)
   onSheetSynced?: (data: { cars: Car[]; categories: string[]; collections: string[] }) => void;
   onAdminError?: (e: unknown) => void;
+  onBookingsChanged?: () => void;
   onReviewsChanged?: (data: PublicReviews) => void;
   onExternalCarsChanged?: (cars: Car[]) => void;
   onFleetCarsChanged?: (cars: Car[]) => void;
@@ -116,6 +117,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   initialBookingId,
   onSheetSynced,
   onAdminError,
+  onBookingsChanged,
   onReviewsChanged,
   onExternalCarsChanged,
   onFleetCarsChanged,
@@ -400,10 +402,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
             </div>
             <div className="text-2xl sm:text-3xl font-bold font-serif text-petrol-950">
-              {accounting ? euros(currentWeek?.ca ?? 0) : '…'}
+              {accounting ? dollars(currentWeek?.ca ?? 0) : '…'}
             </div>
             <span className="text-[11px] text-terracotta-700 font-medium">
-              {accounting ? `${euros(currentWeek?.remaining ?? 0)} encore à encaisser` : 'Chargement…'}
+              {accounting ? `${dollars(currentWeek?.remaining ?? 0)} encore à encaisser` : 'Chargement…'}
             </span>
           </div>
         </div>
@@ -931,8 +933,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                           <td data-label="À payer sur place" className="p-3.5">
                             <div className="font-bold text-petrol-950 font-serif text-sm">
-                              {booking.totalEstimatedPrice} $
+                              {amountDue(booking)} $
                             </div>
+                            {booking.discount && <div className="text-[11px] text-stone-500">Remise de {booking.discount} $ déduite</div>}
                             <span className="text-[10px] text-stone-400">
                               {booking.paymentMethodAtCounter === 'cash_los_santos' ? '💵 Cash' : booking.paymentMethodAtCounter === 'maze_bank' ? '🏦 Virement' : '📑 Facture'}
                             </span>
@@ -1017,6 +1020,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             failed={accountingFailed}
             bookings={bookings}
             onChange={setAccounting}
+            onBookingsChanged={onBookingsChanged}
             onOpenBooking={(b) => setSelectedBookingId(b.id)}
             onError={onAdminError}
           />

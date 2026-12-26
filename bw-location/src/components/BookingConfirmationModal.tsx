@@ -1,7 +1,7 @@
 import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
 import React, { useEffect, useRef, useState } from 'react';
-import { euros } from '../utils/accounting';
+import { amountDue, dollars } from '../utils/accounting';
 import { bookingDurationLabel } from '../utils/pricing';
 import { RECEIPT_STATES, formatDateTime, isUpcoming, paymentLabel, priceLines, receiptDeposit } from '../utils/receipt';
 import confetti from 'canvas-confetti';
@@ -239,18 +239,24 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
             {priceLines(booking).map((line) => (
               <div key={line.label} className="flex justify-between gap-4">
                 <span>{line.label}</span>
-                {line.amount !== null && <span className="font-semibold text-petrol-950 whitespace-nowrap">{euros(line.amount)}</span>}
+                {line.amount !== null && <span className="font-semibold text-petrol-950 whitespace-nowrap">{dollars(line.amount)}</span>}
               </div>
             ))}
+            {booking.discount && (
+              <div className="flex justify-between gap-4">
+                <span>Remise</span>
+                <span className="font-semibold text-petrol-950 whitespace-nowrap">−{dollars(booking.discount)}</span>
+              </div>
+            )}
             <div className="pt-2 border-t border-sand-300 flex justify-between gap-4 font-bold text-petrol-950 text-sm">
               <span>{booking.status === 'annulée' ? 'Total de la commande annulée' : 'Total de la location'}</span>
-              <span className="whitespace-nowrap">{euros(booking.totalEstimatedPrice)}</span>
+              <span className="whitespace-nowrap">{dollars(amountDue(booking))}</span>
             </div>
             {booking.status !== 'annulée' && (
               <>
                 <div className="flex justify-between gap-4">
                   <span>Caution, en plus du total</span>
-                  <span className="font-semibold text-petrol-950 whitespace-nowrap">{euros(receiptDeposit(booking))}</span>
+                  <span className="font-semibold text-petrol-950 whitespace-nowrap">{dollars(receiptDeposit(booking))}</span>
                 </div>
                 <div className="flex justify-between gap-4">
                   <span>Moyen de paiement, sur place</span>

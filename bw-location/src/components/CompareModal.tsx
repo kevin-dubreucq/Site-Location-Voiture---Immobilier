@@ -80,7 +80,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                       </button>
                     </div>
                     <div className="font-bold text-petrol-950 text-sm font-serif">{car.name}</div>
-                    <div className="text-[11px] text-terracotta-600 font-semibold">{car.pricePerDay} € / jour</div>
+                    <div className="text-[11px] text-terracotta-600 font-semibold">{car.pricePerDay} $ / jour</div>
                   </th>
                 ))}
               </tr>
@@ -162,7 +162,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
               <tr className="bg-sand-50/50">
                 <td className="p-1.5 sm:p-3 font-semibold text-stone-500">Caution</td>
                 {cars.map(car => (
-                  <td key={car.id} className="p-1.5 sm:p-3 text-center font-bold text-petrol-950">{car.depositAmount} €</td>
+                  <td key={car.id} className="p-1.5 sm:p-3 text-center font-bold text-petrol-950">{car.depositAmount} $</td>
                 ))}
               </tr>
 

@@ -4,6 +4,7 @@ import { useBackToClose } from '../utils/useBackToClose';
 import React from 'react';
 import { selectedOptionLabels } from '../data/rentalOptions';
 import { bookingDurationLabel } from '../utils/pricing';
+import { amountDue } from '../utils/accounting';
 import { Booking, BOOKING_STATUS_LABELS } from '../types';
 import { formatWall, lateLabel } from '../utils/availability';
 import { locationLabel } from '../data/agencies';
@@ -50,6 +51,8 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
   if (!booking) return null;
   const late = lateLabel(booking);
 
+  // Une fois les clés remises, plus d'annulation : le prix entier reste dû (le serveur la refuse aussi)
+  const started = booking.status === 'clés_remises' || booking.status === 'terminée';
 
   const getStatusBadge = (status: Booking['status']) => {
     switch (status) {
@@ -189,14 +192,16 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               >
                 Restituée
               </button>
-              <button
-                onClick={() => onUpdateStatus(booking.id, 'annulée')}
-                className={`max-sm:min-h-11 max-sm:px-3 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                  booking.status === 'annulée' ? 'bg-rose-600 text-white' : 'bg-white border border-sand-300 text-stone-700 hover:bg-sand-50'
-                }`}
-              >
-                Annulée
-              </button>
+              {!started && (
+                <button
+                  onClick={() => onUpdateStatus(booking.id, 'annulée')}
+                  className={`max-sm:min-h-11 max-sm:px-3 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                    booking.status === 'annulée' ? 'bg-rose-600 text-white' : 'bg-white border border-sand-300 text-stone-700 hover:bg-sand-50'
+                  }`}
+                >
+                  Annulée
+                </button>
+              )}
             </div>
           </div>
 
@@ -336,8 +341,8 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
                 <p>La fiche du propriétaire a été supprimée.</p>
               )}
               <p>
-                Location hors options : <strong>{booking.split.base.toLocaleString('fr-FR')} €</strong>, soit {booking.split.taxes.toLocaleString('fr-FR')} € de taxes,{' '}
-                <strong>{booking.split.owner.toLocaleString('fr-FR')} € au propriétaire</strong> et {booking.split.bw.toLocaleString('fr-FR')} € à B & W.
+                Location hors options : <strong>{booking.split.base.toLocaleString('fr-FR')} $</strong>, soit {booking.split.taxes.toLocaleString('fr-FR')} $ de taxes,{' '}
+                <strong>{booking.split.owner.toLocaleString('fr-FR')} $ au propriétaire</strong> et {booking.split.bw.toLocaleString('fr-FR')} $ à B & W.
               </p>
             </div>
           )}
@@ -388,12 +393,19 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               <span className="font-bold text-white text-right">{selectedOptionLabels(booking.options).join(', ') || 'Aucune'}</span>
             </div>
 
+            {booking.discount && (
+              <div className="flex items-center justify-between gap-3 text-xs pt-2 border-t border-petrol-800">
+                <span className="text-sand-300">Prix de {booking.totalEstimatedPrice} $, remise de :</span>
+                <span className="font-bold text-white">{booking.discount} $</span>
+              </div>
+            )}
+
             <div className="flex items-center justify-between pt-2 border-t border-petrol-800">
               <div>
                 <span className="text-xs text-sand-400 block">Total à encaisser sur place :</span>
               </div>
               <div className="text-2xl font-bold font-serif text-terracotta-400">
-                {booking.totalEstimatedPrice} $
+                {amountDue(booking)} $
               </div>
             </div>
           </div>

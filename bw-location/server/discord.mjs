@@ -14,7 +14,7 @@ export function normalizeWebhookUrl(raw) {
 
 // Les textes viennent de formulaires publics : pas de mise en forme, de lien ni de mention
 const plain = (value) => cleanStr(value, 200).replace(/([\\*_`~|<>[\]()#@:])/g, '\\$1');
-const euros = (n) => `${n.toLocaleString('fr-FR')} €`;
+const dollars = (n) => `${n.toLocaleString('fr-FR')} $`;
 const day = (iso) => iso.split('-').reverse().join('/');
 const field = (name, value) => ({ name, value, inline: true });
 
@@ -22,7 +22,7 @@ const bookingFields = (b) => [
   field('Véhicule', plain(b.car.name)),
   field('Départ', `${day(b.pickupDate)} à ${b.pickupTime}`),
   field('Retour', `${day(b.returnDate)} à ${b.returnTime}`),
-  field('Montant', euros(b.totalEstimatedPrice)),
+  field('Montant', dollars(b.totalEstimatedPrice - (b.discount || 0))),
   ...(b.car.external ? [field('Véhicule de particulier', 'Oui')] : []),
 ];
 
@@ -31,7 +31,7 @@ export const cancelAlert = (b) => ({ title: `Réservation ${b.id} annulée par l
 export const listingAlert = (l) => ({
   title: `Véhicule proposé par un particulier ${l.id}`,
   color: COLORS.listing,
-  fields: [field('Véhicule', plain(l.car.name)), field('Catégorie', plain(l.car.category)), field('Tarif / jour', euros(l.car.pricePerDay))],
+  fields: [field('Véhicule', plain(l.car.name)), field('Catégorie', plain(l.car.category)), field('Tarif / jour', dollars(l.car.pricePerDay))],
 });
 export const testAlert = () => ({ title: 'Test : les alertes du site arrivent bien ici', color: COLORS.new });
 

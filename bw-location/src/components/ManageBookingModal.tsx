@@ -5,6 +5,7 @@ import type { ClientSession } from '../api';
 import { Booking, ReviewInput, BOOKING_STATUS_LABELS } from '../types';
 import { DiscordAccount } from './DiscordAccount';
 import { ReviewForm } from './ReviewForm';
+import { amountDue, dollars } from '../utils/accounting';
 import { locationLabel } from '../data/agencies';
 import { 
   X, 
@@ -147,7 +148,7 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
               <FileCheck className="w-10 h-10 text-stone-400 mx-auto mb-2" />
               <h3 className="font-bold text-petrol-950 text-sm">Aucune réservation active enregistrée</h3>
               <p className="text-xs text-stone-500 mt-1 max-w-sm mx-auto">
-                Aucune réservation sur votre compte Discord. Choisissez un modèle dans la flotte pour réserver à 0 €.
+                Aucune réservation sur votre compte Discord. Choisissez un modèle dans la flotte pour réserver à 0 $.
               </p>
             </div>
           ) : (
@@ -246,8 +247,9 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
                   {/* Financial Recap */}
                   <div className="flex items-center justify-between text-xs pt-1">
                     <span className="text-stone-600">Montant à régler sur place :</span>
-                    <span className="font-bold text-petrol-950 text-sm">
-                      {selectedBooking.totalEstimatedPrice} €
+                    <span className="font-bold text-petrol-950 text-sm text-right">
+                      {dollars(amountDue(selectedBooking))}
+                      {selectedBooking.discount && <span className="block text-xs font-normal text-stone-600">Remise de {dollars(selectedBooking.discount)} déduite</span>}
                     </span>
                   </div>
 
