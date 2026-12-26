@@ -226,11 +226,17 @@ export interface AdminAccount {
   owner: boolean;
   createdAt: string | null;
   lastLoginAt: string | null;
+  twoFactor: boolean;
+}
+export interface TwoFactorStatus {
+  enabled: boolean;
+  recoveryLeft: number;
 }
 /** `accounts` est vide si le compte connecté n'est pas le compte principal. */
 export interface AdminAccounts {
   email: string;
   owner: boolean;
+  twoFactor: TwoFactorStatus; // du compte connecté
   accounts: AdminAccount[];
 }
 
@@ -244,3 +250,20 @@ export const adminDeleteAccount = (id: string) =>
 
 export const adminChangePassword = (currentPassword: string, newPassword: string) =>
   request<{ success: true }>('POST', '/api/admin/change-password', { currentPassword, newPassword });
+
+// Double authentification du compte connecté
+export const adminTwoFactorSetup = (currentPassword: string) =>
+  request<{ secret: string; uri: string }>('POST', '/api/admin/two-factor/setup', { currentPassword });
+
+export const adminTwoFactorEnable = (code: string) =>
+  request<{ twoFactor: TwoFactorStatus; codes: string[] }>('POST', '/api/admin/two-factor/enable', { code });
+
+export const adminTwoFactorDisable = (currentPassword: string, code: string) =>
+  request<{ twoFactor: TwoFactorStatus }>('POST', '/api/admin/two-factor/disable', { currentPassword, code });
+
+export const adminRenewRecoveryCodes = (currentPassword: string, code: string) =>
+  request<{ twoFactor: TwoFactorStatus; codes: string[] }>('POST', '/api/admin/two-factor/recovery-codes', { currentPassword, code });
+
+// Compte principal : retire la double authentification d'un employé qui a perdu son téléphone
+export const adminResetTwoFactor = (id: string, currentPassword: string) =>
+  request<AdminAccounts>('POST', `/api/admin/accounts/${encodeURIComponent(id)}/reset-two-factor`, { currentPassword });

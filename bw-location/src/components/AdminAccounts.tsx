@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Copy, RefreshCw, Trash2, UserCog, X } from 'lucide-react';
+import { Check, Copy, RefreshCw, ShieldOff, Trash2, UserCog, X } from 'lucide-react';
+import { AdminTwoFactor } from './AdminTwoFactor';
 import { ErrorText, Field, INPUT, messageOf, PRIMARY, SECONDARY } from './ui/AdminForm';
 import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
@@ -121,8 +122,10 @@ const PasswordForm: React.FC = () => {
   );
 };
 
-const AccountRow: React.FC<{ account: api.AdminAccount; onDeleted: (data: api.AdminAccounts) => void }> = ({ account, onDeleted }) => {
+const AccountRow: React.FC<{ account: api.AdminAccount; onChanged: (data: api.AdminAccounts) => void }> = ({ account, onChanged }) => {
   const [confirming, setConfirming] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -130,11 +133,29 @@ const AccountRow: React.FC<{ account: api.AdminAccount; onDeleted: (data: api.Ad
     setBusy(true);
     setError(null);
     try {
-      onDeleted(await api.adminDeleteAccount(account.id));
+      onChanged(await api.adminDeleteAccount(account.id));
     } catch (err) {
       setError(messageOf(err));
       setBusy(false);
     }
+  };
+
+  const closeReset = () => {
+    setResetting(false);
+    setPassword('');
+    setError(null);
+  };
+  const resetTwoFactor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      onChanged(await api.adminResetTwoFactor(account.id, password));
+      closeReset();
+    } catch (err) {
+      setError(messageOf(err));
+    }
+    setBusy(false);
   };
 
   return (
@@ -146,13 +167,35 @@ const AccountRow: React.FC<{ account: api.AdminAccount; onDeleted: (data: api.Ad
             {account.owner ? 'Compte principal. ' : ''}
             {account.lastLoginAt ? `Dernière connexion : ${formatDate(account.lastLoginAt)}` : 'Pas encore de connexion enregistrée'}
           </p>
+          <p className="text-xs text-stone-600">Double authentification : {account.twoFactor ? 'activée' : 'non activée'}</p>
         </div>
-        {!account.owner && !confirming && (
-          <button type="button" onClick={() => setConfirming(true)} aria-label={`Supprimer le compte ${account.email}`} className="w-11 h-11 shrink-0 rounded-lg text-rose-700 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer">
-            <Trash2 className="w-4 h-4" />
-          </button>
+        {!account.owner && !confirming && !resetting && (
+          <div className="flex shrink-0">
+            {account.twoFactor && (
+              <button type="button" onClick={() => setResetting(true)} aria-label={`Retirer la double authentification de ${account.email}`} title="Téléphone perdu : retirer la double authentification" className="w-11 h-11 rounded-lg text-stone-700 hover:bg-sand-50 inline-flex items-center justify-center cursor-pointer">
+                <ShieldOff className="w-4 h-4" />
+              </button>
+            )}
+            <button type="button" onClick={() => setConfirming(true)} aria-label={`Supprimer le compte ${account.email}`} className="w-11 h-11 shrink-0 rounded-lg text-rose-700 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer">
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
         )}
       </div>
+      {resetting && (
+        <form onSubmit={resetTwoFactor} className="space-y-3">
+          <p className="text-sm text-stone-700">
+            Téléphone perdu ? Ce compte sera déconnecté et pourra se reconnecter avec son mot de passe seul.
+          </p>
+          <Field label="Votre mot de passe actuel, pour confirmer">
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className={INPUT} autoComplete="current-password" required />
+          </Field>
+          <div className="flex flex-wrap gap-3">
+            <button type="submit" disabled={busy} className={PRIMARY}>{busy ? 'Vérification…' : 'Retirer la double authentification'}</button>
+            <button type="button" disabled={busy} onClick={closeReset} className={SECONDARY}>Annuler</button>
+          </div>
+        </form>
+      )}
       {confirming && (
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm text-stone-700">Supprimer ce compte ? Il sera déconnecté tout de suite.</span>
@@ -201,7 +244,7 @@ const AccountsModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             {data.owner && (
               <>
                 <ul className="divide-y divide-sand-200 border-y border-sand-200">
-                  {data.accounts.map((a) => <AccountRow key={a.id} account={a} onDeleted={setData} />)}
+                  {data.accounts.map((a) => <AccountRow key={a.id} account={a} onChanged={setData} />)}
                 </ul>
                 {created ? (
                   <CreatedAccount {...created} onDone={() => setCreated(null)} />
@@ -216,6 +259,13 @@ const AccountsModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 <hr className="border-sand-200" />
               </>
             )}
+            <AdminTwoFactor
+              status={data.twoFactor}
+              onChange={(twoFactor) =>
+                setData((d) => d && { ...d, twoFactor, accounts: d.accounts.map((a) => (a.email === d.email ? { ...a, twoFactor: twoFactor.enabled } : a)) })
+              }
+            />
+            <hr className="border-sand-200" />
             <PasswordForm />
           </>
         )}

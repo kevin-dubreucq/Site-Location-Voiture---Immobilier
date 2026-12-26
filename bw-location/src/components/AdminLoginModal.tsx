@@ -29,6 +29,9 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [needsCode, setNeedsCode] = useState(false); // mot de passe accepté, code de l'application attendu
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [code, setCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +40,9 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
       setEmail('');
       setPassword('');
       setShowPassword(false);
+      setNeedsCode(false);
+      setUseRecovery(false);
+      setCode('');
       setError(null);
       setIsSubmitting(false);
     }
@@ -54,7 +60,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ email, password, rememberMe }),
+        body: JSON.stringify({ email, password, rememberMe, ...(needsCode && { code }) }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -63,6 +69,10 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
         return;
       }
       setIsSubmitting(false);
+      if (data.twoFactorRequired) {
+        setNeedsCode(true);
+        return;
+      }
       onLoginSuccess(rememberMe);
     } catch {
       setError('Impossible de contacter le serveur d’authentification.');
@@ -109,6 +119,40 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {needsCode ? (
+              <div className="space-y-3">
+                <label className="block">
+                  <span className="text-sm font-semibold text-stone-700 block mb-1">
+                    {useRecovery ? 'Code de secours' : 'Code à 6 chiffres de votre application'}
+                  </span>
+                  <input
+                    key={useRecovery ? 'secours' : 'application'}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    inputMode={useRecovery ? 'text' : 'numeric'}
+                    autoComplete="one-time-code"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    maxLength={useRecovery ? 20 : 7}
+                    autoFocus
+                    className="w-full h-12 px-3 rounded-xl border border-sand-300 text-lg text-center tracking-widest font-mono text-stone-800 bg-sand-50/50 focus:outline-hidden focus:border-terracotta-500"
+                    required
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseRecovery(!useRecovery);
+                    setCode('');
+                    setError(null);
+                  }}
+                  className="min-h-11 text-sm text-stone-700 underline underline-offset-2 cursor-pointer"
+                >
+                  {useRecovery ? 'Utiliser le code de l’application' : 'Téléphone perdu ? Utiliser un code de secours'}
+                </button>
+              </div>
+            ) : (
+            <>
             <div>
               <label className="text-xs font-semibold text-stone-700 block mb-1">
                 Identifiant ou Email administrateur
@@ -169,6 +213,8 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 Cookie HttpOnly sécurisé
               </span>
             </div>
+            </>
+            )}
 
             <div className="pt-2">
               <button
@@ -176,7 +222,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 disabled={isSubmitting}
                 className="w-full py-3 bg-gradient-to-r from-petrol-900 to-petrol-950 hover:from-petrol-800 hover:to-petrol-900 disabled:opacity-60 text-white rounded-xl text-xs sm:text-sm font-semibold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span>{isSubmitting ? 'Vérification...' : 'Se connecter au mode Admin'}</span>
+                <span>{isSubmitting ? 'Vérification...' : needsCode ? 'Valider le code' : 'Se connecter au mode Admin'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
