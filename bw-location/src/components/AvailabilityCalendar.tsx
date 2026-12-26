@@ -59,7 +59,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({ busy
               disabled={past || taken}
               onClick={() => onPickDay(date)}
               aria-label={`${date.split('-').reverse().join('/')}${taken ? ', pas disponible' : ''}`}
-              className={`h-9 rounded-lg font-semibold ${
+              className={`h-9 max-sm:h-11 rounded-lg font-semibold ${
                 taken
                   ? 'bg-stone-200 text-stone-400 line-through'
                   : past
