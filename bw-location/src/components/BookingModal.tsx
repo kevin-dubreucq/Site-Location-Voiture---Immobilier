@@ -11,7 +11,7 @@ import type { ClientSession } from '../api';
 import { DiscordAccount } from './DiscordAccount';
 import { LOCATION_TBD_ID } from '../data/agencies';
 import { RATE_LABELS, type BusyPeriod, type RateType } from '../types';
-import { daysUntilFree, findConflict, formatWall, shiftDate } from '../utils/availability';
+import { HOURS, daysUntilFree, findConflict, firstPickup, formatWall, pickupHours, shiftDate } from '../utils/availability';
 import { AvailabilityCalendar } from './AvailabilityCalendar';
 import { RENTAL_OPTIONS, computeOptionsPrice, optionPrice } from '../data/rentalOptions';
 import { durationLabel, periodLabel, rentalPrice, unitPrice } from '../utils/pricing';
@@ -83,8 +83,8 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
   };
 
   // Dates
-  const todayIso = toIso(new Date());
-  const defaultPickup = initialParams?.pickupDate || todayIso;
+  const first = firstPickup();
+  const defaultPickup = initialParams && initialParams.pickupDate > first.date ? initialParams.pickupDate : first.date;
   const defaultReturn =
     initialParams?.returnDate && initialParams.returnDate > defaultPickup ? initialParams.returnDate : addDays(defaultPickup, 1);
 
@@ -96,7 +96,10 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
   const [rateType, setRateType] = useState<RateType>('jour');
   const [periodCount, setPeriodCount] = useState(1);
   const [pickupDate, setPickupDate] = useState(defaultPickup);
-  const [pickupTime, setPickupTime] = useState(initialParams?.pickupTime || '10:00');
+  const [chosenPickupTime, setPickupTime] = useState(initialParams?.pickupTime || first.time);
+  // Une heure déjà passée laisse la place à la première encore possible
+  const pickupTimes = pickupHours(pickupDate);
+  const pickupTime = pickupTimes.includes(chosenPickupTime) ? chosenPickupTime : pickupTimes[0];
   const [dayReturnDate, setDayReturnDate] = useState(defaultReturn);
   const [dayReturnTime, setDayReturnTime] = useState(initialParams?.returnTime || '18:00');
 
@@ -344,7 +347,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                     <input
                       type="date"
                       value={pickupDate}
-                      min={todayIso}
+                      min={first.date}
                       onChange={(e) => handlePickupDateChange(e.target.value)}
                       className="w-full p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-white"
                     />
@@ -353,13 +356,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                       onChange={(e) => setPickupTime(e.target.value)}
                       className="p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-white"
                     >
-                      <option value="08:00">08:00</option>
-                      <option value="10:00">10:00</option>
-                      <option value="12:00">12:00</option>
-                      <option value="14:00">14:00</option>
-                      <option value="16:00">16:00</option>
-                      <option value="18:00">18:00</option>
-                      <option value="20:00">20:00</option>
+                      {pickupTimes.map((t) => <option key={t} value={t}>{t}</option>)}
                     </select>
                   </div>
                 </div>
@@ -383,13 +380,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                         onChange={(e) => setDayReturnTime(e.target.value)}
                         className="p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-white"
                       >
-                        <option value="08:00">08:00</option>
-                        <option value="10:00">10:00</option>
-                        <option value="12:00">12:00</option>
-                        <option value="14:00">14:00</option>
-                        <option value="16:00">16:00</option>
-                        <option value="18:00">18:00</option>
-                        <option value="20:00">20:00</option>
+                        {HOURS.map((t) => <option key={t} value={t}>{t}</option>)}
                       </select>
                     </div>
                   </div>
@@ -434,7 +425,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
 
               <AvailabilityCalendar
                 busy={busy}
-                today={todayIso}
+                today={first.date}
                 pickupDate={pickupDate}
                 returnDate={returnDate}
                 onPickDay={(date) => moveTrip((Date.parse(date) - Date.parse(pickupDate)) / 86400000)}

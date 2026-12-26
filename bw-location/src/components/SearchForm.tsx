@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Calendar, Search, Car as CarIcon, LayoutGrid } from 'lucide-react';
 import { LOCATION_TBD_ID } from '../data/agencies';
 import { CarCategory } from '../types';
+import { HOURS, firstPickup, pickupHours } from '../utils/availability';
 
 export interface TripSearch {
   pickupAgency: string;
@@ -61,13 +62,13 @@ interface SearchFormProps {
   submitLabel?: string;
 }
 
-const PICKUP_TIMES = ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'];
-const RETURN_TIMES = ['10:00', '12:00', '14:00', '16:00', '18:00', '20:00'];
-
 export const SearchForm: React.FC<SearchFormProps> = ({ categories, initial, onSearch, onBrowseCatalog, submitLabel = 'Afficher les véhicules' }) => {
   const start = initial ?? defaultTripSearch();
   const [pickupDate, setPickupDate] = useState(start.pickupDate);
-  const [pickupTime, setPickupTime] = useState(start.pickupTime);
+  const [chosenPickupTime, setPickupTime] = useState(start.pickupTime);
+  // Une heure déjà passée laisse la place à la première encore possible
+  const pickupTimes = pickupHours(pickupDate);
+  const pickupTime = pickupTimes.includes(chosenPickupTime) ? chosenPickupTime : pickupTimes[0];
   const [returnDate, setReturnDate] = useState(start.returnDate);
   const [returnTime, setReturnTime] = useState(start.returnTime);
   const [category, setCategory] = useState<CarCategory>(start.category);
@@ -104,7 +105,7 @@ export const SearchForm: React.FC<SearchFormProps> = ({ categories, initial, onS
               id="sf-pdate"
               type="date"
               value={pickupDate}
-              min={toIso(new Date())}
+              min={firstPickup().date}
               onChange={(e) => {
                 const v = e.target.value;
                 if (!v) return;
@@ -114,7 +115,7 @@ export const SearchForm: React.FC<SearchFormProps> = ({ categories, initial, onS
               className={input}
             />
             <select value={pickupTime} onChange={(e) => setPickupTime(e.target.value)} className="bg-transparent text-white/70 text-sm font-mono focus:outline-hidden" aria-label="Heure de départ">
-              {PICKUP_TIMES.map((t) => <option key={t} value={t} className={opt}>{t}</option>)}
+              {pickupTimes.map((t) => <option key={t} value={t} className={opt}>{t}</option>)}
             </select>
           </div>
         </div>
@@ -134,7 +135,7 @@ export const SearchForm: React.FC<SearchFormProps> = ({ categories, initial, onS
               className={input}
             />
             <select value={returnTime} onChange={(e) => setReturnTime(e.target.value)} className="bg-transparent text-white/70 text-sm font-mono focus:outline-hidden" aria-label="Heure de retour">
-              {RETURN_TIMES.map((t) => <option key={t} value={t} className={opt}>{t}</option>)}
+              {HOURS.map((t) => <option key={t} value={t} className={opt}>{t}</option>)}
             </select>
           </div>
         </div>

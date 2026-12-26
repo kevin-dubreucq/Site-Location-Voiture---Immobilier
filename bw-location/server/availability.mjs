@@ -13,6 +13,10 @@ const parisClock = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', 
 export const parisNow = (now = new Date()) => parisClock.format(now).replace(' ', 'T'); // AAAA-MM-JJTHH:MM
 export const wallMs = (wall) => Date.parse(`${wall}:00Z`);
 
+// Départ dépassé de plus d'une heure : on laisse le temps de remplir le formulaire ou de remettre les clés
+const PICKUP_GRACE_MS = HOUR_MS;
+export const pickupPassed = (b, now = new Date()) => wallMs(parisNow(now)) - wallMs(pickupOf(b)) > PICKUP_GRACE_MS;
+
 const pickupOf = (b) => `${b.pickupDate}T${b.pickupTime}`;
 const returnOf = (b) => `${b.returnDate}T${b.returnTime}`;
 
