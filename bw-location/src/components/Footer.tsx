@@ -91,6 +91,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateToSection, onOpenManag
             <a href="#hero" className="hover:text-white/70">Conditions de réservation</a>
             <a href="#hero" className="hover:text-white/70">Données personnelles</a>
             <a href="#hero" className="hover:text-white/70">Mentions légales</a>
+            <button onClick={() => onNavigateToSection('cookies')} className="hover:text-white/70 cursor-pointer">Politique de cookies</button>
           </div>
         </div>
       </div>
