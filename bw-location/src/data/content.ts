@@ -18,7 +18,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     category: 'Réservation & Annulation',
     question: 'Que se passe-t-il si je dois annuler ou modifier mon trajet ?',
-    answer: 'L’annulation est gratuite jusqu’à 2 heures avant le départ, depuis « Mes réservations », en vous connectant avec Discord. Pour changer les dates ou les options avant le départ, appelez-nous : la modification est gratuite aussi. Une fois les clés remises, la location ne peut plus être annulée : le prix entier est dû, même si vous rendez le véhicule plus tôt.'
+    answer: 'L’annulation est gratuite jusqu’à 2 heures avant le départ, depuis « Mes réservations », en vous connectant avec Discord. Pour changer les dates ou les options avant le départ, appelez-nous : la modification est gratuite aussi. Une fois les clés remises, la location ne peut plus être annulée ni remboursée, même si vous rendez le véhicule plus tôt.'
   },
   {
     category: 'Réservation & Annulation',
@@ -56,7 +56,7 @@ export const WHY_POINTS = [
   {
     number: '03',
     title: 'Annulation libre jusqu’à H-2',
-    desc: 'Un imprévu ? Annulez gratuitement en ligne, sans justificatif, jusqu’à 2 heures avant le départ. Pour modifier, un appel suffit.'
+    desc: 'Un imprévu ? Annulez gratuitement en ligne, sans justificatif, jusqu’à 2 heures avant le départ. Pour modifier, un appel suffit. Une fois les clés remises, la location n’est plus remboursable.'
   },
   {
     number: '04',

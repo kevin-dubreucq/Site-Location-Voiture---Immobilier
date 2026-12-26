@@ -646,7 +646,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                   className="w-4 h-4 mt-0.5 rounded text-terracotta-600 focus:ring-terracotta-500 border-sand-300"
                 />
                 <span>
-                  Je confirme l'exactitude de mes coordonnées et j'accepte les conditions générales d'utilisation. Je note que ma demande est gratuite et que je peux l'annuler sans aucun frais jusqu'à 2 heures avant le départ. Je paie toute la location en une fois à la remise des clés ; ensuite, elle ne peut plus être annulée ni remboursée.
+                  Je confirme l'exactitude de mes coordonnées et j'accepte les conditions générales d'utilisation. Je note que ma demande est gratuite et que je peux l'annuler sans aucun frais jusqu'à 2 heures avant le départ. Je paie toute la location en une fois à la remise des clés ; <strong className="text-petrol-950">ensuite, elle ne peut plus être annulée ni remboursée, même si je rends le véhicule plus tôt.</strong>
                 </span>
               </label>
             </div>

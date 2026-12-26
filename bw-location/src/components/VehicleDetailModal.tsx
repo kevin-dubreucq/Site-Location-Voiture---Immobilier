@@ -262,6 +262,7 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
         <div className="shrink-0 p-4 sm:p-6 bg-sand-50 border-t border-sand-200 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4 m-foot">
           <div className="text-xs text-stone-500 text-center sm:text-left">
             <span className="font-semibold text-petrol-950 block">Annulation sans frais jusqu'à 2h avant</span>
+            <span className="block">Location non remboursable une fois les clés remises</span>
             <span className="hidden sm:inline">Présentation d'un permis de conduire valide requis lors du retrait</span>
           </div>
 

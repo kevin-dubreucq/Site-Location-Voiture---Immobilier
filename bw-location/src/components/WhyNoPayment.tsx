@@ -13,7 +13,7 @@ const OTHERS = [
 const BW = [
   ['Modèle exact garanti', 'le véhicule réservé est celui que vous conduisez.'],
   ['Reçu de réservation', 'véhicule bloqué et réservé à votre nom.'],
-  ['Annulation flexible', 'un clic suffit jusqu’à 2 h avant le départ.'],
+  ['Annulation flexible', 'un clic suffit jusqu’à 2 h avant le départ. Une fois les clés remises, la location n’est plus remboursable.'],
   ['Règlement sur place', 'inspectez le véhicule avant de payer.'],
 ];
 
