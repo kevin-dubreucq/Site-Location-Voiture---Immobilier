@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { DEFAULT_CARS } from './seedData.mjs';
 import { createStore } from './storage.mjs';
 import { createAccounts, newSessionSecret, normalizeLogin } from './accounts.mjs';
+import { consumeCode, createTwoFactorSetup, newRecoveryCodes, twoFactorStatus } from './twoFactor.mjs';
 import { createDiscordLogin, discordIdentity } from './discordLogin.mjs';
 import { createSheetSync } from './sheetSync.mjs';
 import {
@@ -414,6 +415,9 @@ const adminWriteLimiter = new RateLimiter(120, 5 * 60 * 1000);
 const discordLoginLimiter = new RateLimiter(20, 15 * 60 * 1000);
 const passwordChangeLimiter = new RateLimiter(5, 60 * 60 * 1000);
 const accountCreateLimiter = new RateLimiter(10, 60 * 60 * 1000);
+const twoFactorLoginLimiter = new RateLimiter(10, 15 * 60 * 1000); // codes essayés à la connexion, par compte
+const twoFactorManageLimiter = new RateLimiter(10, 15 * 60 * 1000); // activer, désactiver, nouveaux codes de secours, par compte
+const twoFactorSetup = createTwoFactorSetup();
 
 // IP depuis lesquelles l'admin s'est connecté avec succès (30 jours, gardées avec le compte
 // admin pour survivre aux redémarrages). Elles échappent à la limite globale du compte,
@@ -919,12 +923,34 @@ const server = http.createServer(async (req, res) => {
       const rehash = account && passwordMatch && needsRehash(account) ? await hashPassword(password) : null;
 
       // Refusé aussi si le mot de passe a changé ou si le compte a été supprimé pendant la vérification
+      const passwordAccepted = account && passwordMatch && account.passwordHash === checkedHash && accounts.all().includes(account);
+
+      // Double authentification : le mot de passe est bon, il faut encore le code.
+      // Pas d'attente (await) entre la vérification du code et son enregistrement : il ne peut pas servir deux fois.
+      let secondFactor = null;
+      if (passwordAccepted && account.twoFactor) {
+        if (!body.code) return sendJson(res, 200, { authenticated: false, twoFactorRequired: true });
+        // Compteur à part pour les IP connues : quelqu'un d'autre ne peut pas bloquer le vrai titulaire
+        const codeKey = `${account.email}|${knownIp ? clientIp : ''}`;
+        const codeRate = twoFactorLoginLimiter.hit(codeKey);
+        if (!codeRate.allowed) {
+          logSecurity('two_factor_blocked', { ip: clientIp, account: account.email, severity: 'high' });
+          return tooMany(res, codeRate.retryAfterSec, `Trop de codes essayés. Réessayez dans ${Math.ceil(codeRate.retryAfterSec / 60)} minute(s).`);
+        }
+        secondFactor = consumeCode(account.twoFactor, body.code);
+        if (!secondFactor) {
+          logSecurity('two_factor_failed', { ip: clientIp, account: account.email, severity: 'warn' });
+          return sendJson(res, 401, { error: 'Code incorrect ou déjà utilisé.', twoFactorRequired: true });
+        }
+        twoFactorLoginLimiter.reset(codeKey);
+        if (secondFactor.usedRecovery) logSecurity('recovery_code_used', { ip: clientIp, account: account.email, severity: 'warn' });
+      }
+
       const accepted =
-        account &&
-        passwordMatch &&
-        account.passwordHash === checkedHash &&
+        passwordAccepted &&
         (await accounts.update(account, {
           ...(rehash && { salt: rehash.salt, passwordHash: rehash.hash, kdf: rehash.kdf }), // ancien hachage mis à niveau
+          ...(secondFactor && { twoFactor: secondFactor.twoFactor }),
           trustedIps: withTrustedIp(account.trustedIps, clientIp),
           lastLoginAt: new Date().toISOString(),
         }));
@@ -998,11 +1024,56 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { success: true }, { 'Set-Cookie': sessionCookies(account, SESSION_TTL_MS, false) });
       }
 
+      // Double authentification du compte connecté
+      if (method === 'POST' && pathname.startsWith('/api/admin/two-factor/')) {
+        const { account } = session;
+        const rl = twoFactorManageLimiter.hit(account.email);
+        if (!rl.allowed) return tooMany(res, rl.retryAfterSec, 'Trop de tentatives. Réessayez dans quelques minutes.');
+        const body = await readJsonBody(req, 4 * 1024);
+        const action = pathname.slice('/api/admin/two-factor/'.length);
+
+        if (action === 'enable') {
+          if (account.twoFactor) return sendJson(res, 409, { error: 'La double authentification est déjà activée.' });
+          const { twoFactor, codes, error } = twoFactorSetup.finish(account, body.code);
+          if (error) return sendJson(res, 400, { error });
+          // Les appareils connectés avant l'activation doivent repasser par le code
+          await accounts.update(account, { twoFactor, sessionSecret: newSessionSecret(), trustedIps: withTrustedIp({}, clientIp) });
+          logSecurity('two_factor_enabled', { ip: clientIp, account: account.email, severity: 'warn' });
+          return sendJson(res, 200, { twoFactor: twoFactorStatus(account), codes }, { 'Set-Cookie': sessionCookies(account, SESSION_TTL_MS, false) });
+        }
+
+        // Les autres actions demandent le mot de passe : une session volée ne suffit pas
+        if (!(await verifyPassword(String(body.currentPassword || '').slice(0, 200), account))) {
+          logSecurity('two_factor_denied', { ip: clientIp, account: account.email, severity: 'high' });
+          return sendJson(res, 403, { error: 'Mot de passe incorrect.' });
+        }
+
+        if (action === 'setup') {
+          if (account.twoFactor) return sendJson(res, 409, { error: 'La double authentification est déjà activée.' });
+          return sendJson(res, 200, twoFactorSetup.start(account));
+        }
+
+        if (action === 'disable' || action === 'recovery-codes') {
+          if (!account.twoFactor) return sendJson(res, 409, { error: 'La double authentification n’est pas activée.' });
+          const used = consumeCode(account.twoFactor, body.code);
+          if (!used) return sendJson(res, 403, { error: 'Code incorrect ou déjà utilisé. Attendez le code suivant.' });
+          if (action === 'disable') {
+            await accounts.update(account, { twoFactor: undefined });
+            logSecurity('two_factor_disabled', { ip: clientIp, account: account.email, severity: 'high' });
+            return sendJson(res, 200, { twoFactor: twoFactorStatus(account) });
+          }
+          const { codes, recovery } = newRecoveryCodes(used.twoFactor.secret);
+          await accounts.update(account, { twoFactor: { ...used.twoFactor, recovery } });
+          logSecurity('recovery_codes_renewed', { ip: clientIp, account: account.email, severity: 'warn' });
+          return sendJson(res, 200, { twoFactor: twoFactorStatus(account), codes });
+        }
+      }
+
       // Comptes admin : la liste complète et les modifications sont réservées au compte principal
       if (pathname === '/api/admin/accounts' || pathname.startsWith('/api/admin/accounts/')) {
         const owner = accounts.isOwner(session.account);
         const reply = (status) =>
-          sendJson(res, status, { email: session.email, owner, accounts: owner ? accounts.list() : [] });
+          sendJson(res, status, { email: session.email, owner, twoFactor: twoFactorStatus(session.account), accounts: owner ? accounts.list() : [] });
         if (method === 'GET' && pathname === '/api/admin/accounts') return reply(200);
         if (!owner) {
           logSecurity('accounts_forbidden', { ip: clientIp, account: session.email, severity: 'warn' });
@@ -1022,6 +1093,23 @@ const server = http.createServer(async (req, res) => {
           if (error) return sendJson(res, 400, { error });
           logSecurity('account_created', { ip: clientIp, account: account.email, severity: 'warn' });
           return reply(201);
+        }
+
+        // Employé qui a perdu son téléphone et ses codes de secours
+        const resetMatch = pathname.match(/^\/api\/admin\/accounts\/([^/]+)\/reset-two-factor$/);
+        if (method === 'POST' && resetMatch) {
+          const rl = twoFactorManageLimiter.hit(session.email);
+          if (!rl.allowed) return tooMany(res, rl.retryAfterSec, 'Trop de tentatives. Réessayez dans quelques minutes.');
+          const body = await readJsonBody(req, 4 * 1024);
+          if (!(await verifyPassword(String(body.currentPassword || '').slice(0, 200), session.account))) {
+            logSecurity('two_factor_denied', { ip: clientIp, account: session.email, severity: 'high' });
+            return sendJson(res, 403, { error: 'Votre mot de passe est incorrect.' });
+          }
+          const target = accounts.extraById(resetMatch[1]);
+          if (!target) return sendJson(res, 404, { error: 'Compte introuvable.' });
+          await accounts.update(target, { twoFactor: undefined, sessionSecret: newSessionSecret(), trustedIps: {} });
+          logSecurity('two_factor_reset', { ip: clientIp, account: target.email, severity: 'warn' });
+          return reply(200);
         }
 
         if (method === 'DELETE') {
