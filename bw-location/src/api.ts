@@ -63,19 +63,17 @@ export interface ClientSession {
 export const getClientSession = () => request<ClientSession>('GET', '/api/public/me');
 export const clientLogout = () => request<{ success: boolean }>('POST', '/api/public/logout', {});
 
-export const lookupBooking = (id: string, email: string) =>
-  request<{ booking: Booking }>('POST', '/api/public/bookings/lookup', { id, email }).then((d) => d.booking);
+// Rattache au compte connecté un dossier fait par email, avant Discord
+export const claimBooking = (id: string, email: string) =>
+  request<{ booking: Booking }>('POST', '/api/public/bookings/claim', { id, email }).then((d) => d.booking);
 
-export const cancelBookingAsClient = (id: string, email: string) =>
-  request<{ booking: Booking }>('POST', `/api/public/bookings/${encodeURIComponent(id)}/cancel`, { email }).then(
+export const cancelBookingAsClient = (id: string) =>
+  request<{ booking: Booking }>('POST', `/api/public/bookings/${encodeURIComponent(id)}/cancel`, {}).then(
     (d) => d.booking
   );
 
-export const submitReview = (id: string, email: string, review: ReviewInput) =>
-  request<{ booking: Booking } & PublicReviews>('POST', `/api/public/bookings/${encodeURIComponent(id)}/review`, {
-    email,
-    ...review,
-  });
+export const submitReview = (id: string, review: ReviewInput) =>
+  request<{ booking: Booking } & PublicReviews>('POST', `/api/public/bookings/${encodeURIComponent(id)}/review`, review);
 
 export const submitListing = (input: ListingInput) =>
   request<{ id: string }>('POST', '/api/public/listings', input).then((d) => d.id);

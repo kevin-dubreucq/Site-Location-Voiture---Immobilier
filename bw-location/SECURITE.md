@@ -52,4 +52,4 @@ Légende : ✅ fait / corrigé · 🟢 était déjà correct · ➖ sans objet �
 - Les limites de requêtes sont en mémoire : elles repartent à zéro quand Render redémarre le service (veille gratuite). Suffisant pour ce site, pas pour une attaque massive (il faudrait Cloudflare devant).
 - Plusieurs comptes admin sont possibles (bouton « Comptes » de l'admin). Seul le compte principal peut en ajouter ou en supprimer, avec son mot de passe. Les autres comptes ont tous les droits sur le reste de l'admin. Il n'y a pas de double authentification : chaque compte doit avoir un mot de passe long et unique.
 - Le journal de sécurité en mémoire se vide au redémarrage ; les logs Render gardent l'historique quelques jours (offre gratuite).
-- Les réservations contiennent des données de joueurs (pseudo, téléphone en jeu). Elles ne sont visibles qu'avec la référence + l'email, ou en admin.
+- Les réservations contiennent des données de joueurs (pseudo, téléphone en jeu). Elles ne sont visibles qu'avec le compte Discord du client, ou en admin.

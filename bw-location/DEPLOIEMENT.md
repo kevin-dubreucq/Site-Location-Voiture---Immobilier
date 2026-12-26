@@ -166,7 +166,7 @@ Si Discord est en panne, la réservation passe quand même et l'admin affiche l'
 
 ## Connexion des clients avec Discord
 
-Un client peut se connecter avec son compte Discord pour retrouver ses réservations sur tous ses appareils. C'est facultatif : sans compte, la réservation marche comme avant. Cette connexion ne donne aucun accès à l'admin. Tant que les deux variables ci-dessous ne sont pas remplies, le bouton n'apparaît pas.
+Un client doit se connecter avec son compte Discord pour réserver, proposer un véhicule et gérer ses réservations. Cette connexion ne donne aucun accès à l'admin. **Sans les deux variables ci-dessous, personne ne peut réserver** : le site affiche les numéros de téléphone à la place.
 
 1. Sur https://discord.com/developers/applications : **New Application**, nomme-la « B & W » (c'est le nom que verront les clients).
 2. Onglet **OAuth2**, dans *Redirects* : ajoute `https://bw-location.onrender.com/api/auth/discord/callback` (ton adresse exacte, sans rien changer à la fin), puis **Save Changes**.

@@ -1,7 +1,10 @@
 import React from 'react';
-import type { ClientAccount } from '../api';
+import type { ClientAccount, ClientSession } from '../api';
+import { CONTACTS } from '../data/contacts';
 import type { DiscordIdentity } from '../types';
 import { DiscordIcon } from './ui/DiscordIcon';
+
+const PHONES = CONTACTS.map((c) => c.phone).join(' ou ');
 
 export const DiscordAvatar: React.FC<{ user: ClientAccount; className?: string }> = ({ user, className = 'w-7 h-7' }) =>
   user.avatar ? (
@@ -26,21 +29,23 @@ export const DiscordContact: React.FC<{ account: DiscordIdentity }> = ({ account
 );
 
 interface DiscordAccountProps {
-  user: ClientAccount | null;
-  invite: string; // ce que la connexion apporte à cet endroit du site
+  session: ClientSession | null; // null : le serveur n'a pas encore répondu
+  invite: string; // ce que la connexion permet à cet endroit du site
   onLogin: () => void;
   onLogout?: () => void;
 }
 
-// Bandeau clair affiché dans les fenêtres : proposer la connexion, ou montrer le compte connecté
-export const DiscordAccount: React.FC<DiscordAccountProps> = ({ user, invite, onLogin, onLogout }) => (
+// Bandeau clair : proposer la connexion, montrer le compte connecté, ou dire quoi faire si Discord n'est pas disponible
+export const DiscordAccount: React.FC<DiscordAccountProps> = ({ session, invite, onLogin, onLogout }) => (
   <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-sand-300 bg-sand-50 text-xs text-stone-700">
-    {user ? (
+    {!session ? (
+      <span role="status">Vérification de votre compte Discord…</span>
+    ) : session.user ? (
       <>
         <span className="flex items-center gap-2.5 min-w-0">
-          <DiscordAvatar user={user} />
+          <DiscordAvatar user={session.user} />
           <span className="min-w-0 truncate">
-            Connecté avec Discord : <strong className="text-petrol-950">{user.name}</strong>
+            Connecté avec Discord : <strong className="text-petrol-950">{session.user.name}</strong>
           </span>
         </span>
         {onLogout && (
@@ -49,7 +54,7 @@ export const DiscordAccount: React.FC<DiscordAccountProps> = ({ user, invite, on
           </button>
         )}
       </>
-    ) : (
+    ) : session.discordEnabled ? (
       <>
         <span className="flex-1 min-w-48">{invite}</span>
         <button
@@ -61,6 +66,10 @@ export const DiscordAccount: React.FC<DiscordAccountProps> = ({ user, invite, on
           Se connecter avec Discord
         </button>
       </>
+    ) : (
+      <span role="alert">
+        La connexion Discord est indisponible pour le moment. Réessayez plus tard ou appelez-nous : {PHONES}.
+      </span>
     )}
   </div>
 );

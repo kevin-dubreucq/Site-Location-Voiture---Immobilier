@@ -18,7 +18,12 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     category: 'Réservation & Annulation',
     question: 'Que se passe-t-il si je dois annuler ou modifier mon trajet ?',
-    answer: 'L’annulation est gratuite jusqu’à 2 heures avant le départ, depuis « Mes réservations », avec votre compte Discord ou avec votre référence et votre email. Pour changer les dates ou les options, appelez-nous : la modification est gratuite aussi.'
+    answer: 'L’annulation est gratuite jusqu’à 2 heures avant le départ, depuis « Mes réservations », en vous connectant avec Discord. Pour changer les dates ou les options, appelez-nous : la modification est gratuite aussi.'
+  },
+  {
+    category: 'Réservation & Annulation',
+    question: 'Faut-il un compte Discord pour réserver ?',
+    answer: 'Oui. Vous vous connectez avec votre compte Discord, sans créer de mot de passe ni donner d’email. Nous lisons seulement votre identifiant, votre pseudo et votre avatar. Vous avez déjà réservé par email ? Connectez-vous, puis ajoutez ce dossier dans « Mes réservations » avec sa référence et votre email.'
   },
   {
     category: 'Prise en charge',

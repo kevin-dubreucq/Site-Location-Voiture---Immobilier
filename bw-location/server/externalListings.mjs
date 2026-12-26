@@ -3,7 +3,7 @@
 // Le nom, le téléphone et la plaque du propriétaire ne sortent jamais des routes admin.
 import crypto from 'crypto';
 import { PRICING_MODES, ratesFromDay, ratesFromNewPrice } from './pricing.mjs';
-import { cleanStr, photoUrl, validateCar, DEFAULT_PHOTO, DEPOSIT_AMOUNT, EMAIL_ERROR, EMAIL_RE, MAX_AMOUNT } from './security.mjs';
+import { cleanStr, photoUrl, validateCar, DEFAULT_PHOTO, DEPOSIT_AMOUNT, EMAIL_RE, MAX_AMOUNT } from './security.mjs';
 
 // Partage du prix de location. Mêmes taux que src/data/externalShare.ts : garder les deux identiques.
 export const SHARE = { taxes: 0.2, owner: 0.4, bw: 0.4 };
@@ -46,7 +46,7 @@ function resolveRates(v, vehicle) {
 }
 
 // Renvoie { data: { owner, plate, pricing, car } } ou { error }.
-// `discord` : compte vérifié du propriétaire, qui remplace son email
+// `discord` : compte vérifié du propriétaire. Il ne manque que sur les demandes d'avant Discord, qui ont un email.
 export function validateListing(body, { carId, categories, collections, discord }) {
   const o = body.owner && typeof body.owner === 'object' ? body.owner : {};
   const owner = {
@@ -58,7 +58,7 @@ export function validateListing(body, { carId, categories, collections, discord 
   };
   if (!owner.firstName || !owner.lastName) return { error: 'Prénom et nom du propriétaire requis.' };
   if (!PHONE_RE.test(owner.phone)) return { error: 'Numéro de téléphone invalide.' };
-  if (!discord && !EMAIL_RE.test(owner.email)) return { error: EMAIL_ERROR };
+  if (!discord && !EMAIL_RE.test(owner.email)) return { error: 'Email (ou pseudo@discord) invalide.' };
 
   const v = body.vehicle && typeof body.vehicle === 'object' ? body.vehicle : {};
   const plate = cleanStr(v.plate, 12).toUpperCase();

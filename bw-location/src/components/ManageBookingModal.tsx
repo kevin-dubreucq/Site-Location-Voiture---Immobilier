@@ -8,7 +8,6 @@ import { ReviewForm } from './ReviewForm';
 import { locationLabel } from '../data/agencies';
 import { 
   X, 
-  Search, 
   FileCheck, 
   Calendar, 
   MapPin, 
@@ -27,7 +26,7 @@ interface ManageBookingModalProps {
   onDiscordLogin: () => void;
   onDiscordLogout: () => void;
   onClose: () => void;
-  onLookupBooking: (bookingId: string, email: string) => Promise<Booking>;
+  onClaimBooking: (bookingId: string, email: string) => Promise<Booking>;
   onCancelBooking: (booking: Booking) => Promise<Booking>;
   onViewVoucher: (booking: Booking) => void;
   onSubmitReview: (booking: Booking, review: ReviewInput) => Promise<Booking>;
@@ -39,7 +38,7 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
   onDiscordLogin,
   onDiscordLogout,
   onClose,
-  onLookupBooking,
+  onClaimBooking,
   onCancelBooking,
   onViewVoucher,
   onSubmitReview
@@ -49,9 +48,8 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
   const [searchEmail, setSearchEmail] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(
-    bookings.length > 0 ? bookings[0] : null
-  );
+  const [chosenBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const selectedBooking = discord?.user ? chosenBooking ?? bookings[0] ?? null : null;
   const [cancelSuccessId, setCancelSuccessId] = useState<string | null>(null);
 
   const handleSearch = async (e: React.FormEvent) => {
@@ -63,7 +61,7 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
     setIsSearching(true);
     setActionError(null);
     try {
-      const found = await onLookupBooking(searchRef.trim(), searchEmail.trim());
+      const found = await onClaimBooking(searchRef.trim(), searchEmail.trim());
       setSelectedBooking(found);
       setCancelSuccessId(null);
     } catch (err) {
@@ -119,47 +117,17 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
               </p>
             </div>
           </div>
-
-          {/* Quick Search Bar */}
-          <form onSubmit={handleSearch} className="mt-4 flex flex-col sm:flex-row gap-2">
-            <div className="relative sm:flex-1">
-              <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Ex : BW-2026-K7Q2MX"
-                value={searchRef}
-                onChange={(e) => setSearchRef(e.target.value)}
-                className="w-full max-sm:h-11 pl-9 pr-3 py-2 rounded-xl bg-petrol-900 border border-petrol-700 text-sand-100 text-xs focus:outline-hidden focus:border-terracotta-400"
-              />
-            </div>
-            <input
-              type="email"
-              placeholder="Email du conducteur"
-              value={searchEmail}
-              onChange={(e) => setSearchEmail(e.target.value)}
-              className="sm:flex-1 max-sm:h-11 px-3 py-2 rounded-xl bg-petrol-900 border border-petrol-700 text-sand-100 text-xs focus:outline-hidden focus:border-terracotta-400"
-            />
-            <button
-              type="submit"
-              className="max-sm:h-11 max-sm:text-sm px-4 py-2 bg-terracotta-600 hover:bg-terracotta-500 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer"
-              disabled={isSearching}
-            >
-              {isSearching ? 'Recherche…' : 'Rechercher'}
-            </button>
-          </form>
         </div>
 
         {/* Modal Body */}
         <div className="p-4 sm:p-6 max-h-[60vh] overflow-y-auto space-y-4 m-body m-read">
           
-          {discord?.discordEnabled && (
-            <DiscordAccount
-              user={discord.user}
-              invite="Connectez-vous pour retrouver, sur tous vos appareils, les réservations faites avec votre compte."
-              onLogin={onDiscordLogin}
-              onLogout={onDiscordLogout}
-            />
-          )}
+          <DiscordAccount
+            session={discord}
+            invite="Connectez-vous avec Discord pour voir et gérer vos réservations. Celles faites par email sur cet appareil seront ajoutées à votre compte."
+            onLogin={onDiscordLogin}
+            onLogout={onDiscordLogout}
+          />
 
           {actionError && (
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800">
@@ -174,12 +142,12 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
             </div>
           )}
 
-          {bookings.length === 0 && !selectedBooking ? (
+          {!discord?.user ? null : bookings.length === 0 ? (
             <div className="text-center py-10 bg-sand-50 rounded-2xl border border-sand-200 p-6">
               <FileCheck className="w-10 h-10 text-stone-400 mx-auto mb-2" />
               <h3 className="font-bold text-petrol-950 text-sm">Aucune réservation active enregistrée</h3>
               <p className="text-xs text-stone-500 mt-1 max-w-sm mx-auto">
-                Vous n'avez pas encore validé de réservation sur cet appareil. Choisissez un modèle dans la flotte pour réserver à 0 €.
+                Aucune réservation sur votre compte Discord. Choisissez un modèle dans la flotte pour réserver à 0 €.
               </p>
             </div>
           ) : (
@@ -315,6 +283,37 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
               )}
 
             </div>
+          )}
+
+          {discord?.user && (
+            <details className="text-xs text-stone-700">
+              <summary className="py-2 font-semibold cursor-pointer">Ajouter une réservation faite par email</summary>
+              <form onSubmit={handleSearch} className="mt-2 flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  aria-label="Référence du dossier"
+                  placeholder="Ex : BW-2026-K7Q2MX"
+                  value={searchRef}
+                  onChange={(e) => setSearchRef(e.target.value)}
+                  className="sm:flex-1 max-sm:h-11 px-3 py-2 rounded-xl border border-sand-300 bg-white"
+                />
+                <input
+                  type="text"
+                  aria-label="Email du conducteur"
+                  placeholder="Email donné à la réservation"
+                  value={searchEmail}
+                  onChange={(e) => setSearchEmail(e.target.value)}
+                  className="sm:flex-1 max-sm:h-11 px-3 py-2 rounded-xl border border-sand-300 bg-white"
+                />
+                <button
+                  type="submit"
+                  disabled={isSearching}
+                  className="max-sm:h-11 px-4 py-2 rounded-xl bg-petrol-900 hover:bg-petrol-800 text-white font-semibold transition-colors cursor-pointer"
+                >
+                  {isSearching ? 'Ajout…' : 'Ajouter'}
+                </button>
+              </form>
+            </details>
           )}
 
         </div>

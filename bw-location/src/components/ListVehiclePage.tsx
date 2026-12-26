@@ -79,25 +79,21 @@ export const ListVehiclePage: React.FC<ListVehiclePageProps> = ({ categories, co
         </div>
 
         <div className="lg:col-span-7">
-          {discord?.discordEnabled && (
-            <div className="mb-4">
-              <DiscordAccount
-                user={discord.user}
-                invite="Connectez-vous avec Discord avant de remplir le formulaire : pas d’email à donner."
-                onLogin={onDiscordLogin}
+          <DiscordAccount session={discord} invite="Pour proposer votre véhicule, connectez-vous avec votre compte Discord." onLogin={onDiscordLogin} />
+          {discord?.user && (
+            <div className="mt-4">
+              <ListingForm
+                discord={discord.user}
+                categories={categories}
+                collections={collections}
+                onSubmit={async (input) => {
+                  const id = await onSubmit(input);
+                  setSentId(id);
+                  window.scrollTo({ top: 0 });
+                }}
               />
             </div>
           )}
-          <ListingForm
-            discord={discord?.user}
-            categories={categories}
-            collections={collections}
-            onSubmit={async (input) => {
-              const id = await onSubmit(input);
-              setSentId(id);
-              window.scrollTo({ top: 0 });
-            }}
-          />
         </div>
       </div>
     </section>

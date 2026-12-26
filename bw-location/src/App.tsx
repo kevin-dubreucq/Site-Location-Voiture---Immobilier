@@ -5,26 +5,18 @@ import * as api from './api';
 import { findConflict } from './utils/availability';
 import { LOGIN_MESSAGES, readDiscordReturn, startDiscordLogin, type TripDates } from './utils/discordLogin';
 
-// Réservations créées / retrouvées sur cet appareil : la référence ET l'email
-// sont nécessaires pour relire un dossier côté serveur.
-const MY_BOOKINGS_KEY = 'bw_my_bookings_v2';
-type MyBookingRef = { id: string; email: string };
+// Réservations faites par email avant la connexion Discord, gardées sur cet appareil ({ id, email }).
+// À la connexion, elles sont rattachées au compte puis retirées d'ici.
+const OLD_BOOKINGS_KEY = 'bw_my_bookings_v2';
+type OldBookingRef = { id: string; email: string };
 
-const readMyBookings = (): MyBookingRef[] => {
+const readOldBookings = (): OldBookingRef[] => {
   try {
-    const parsed = JSON.parse(localStorage.getItem(MY_BOOKINGS_KEY) || '[]');
+    const parsed = JSON.parse(localStorage.getItem(OLD_BOOKINGS_KEY) || '[]');
     return Array.isArray(parsed) ? parsed.filter((r) => r && r.id && r.email) : [];
   } catch {
     return [];
   }
-};
-
-const rememberMyBooking = (booking: Booking) => {
-  const refs = readMyBookings().filter((r) => r.id !== booking.id);
-  localStorage.setItem(
-    MY_BOOKINGS_KEY,
-    JSON.stringify([{ id: booking.id, email: booking.driver.email }, ...refs].slice(0, 20))
-  );
 };
 
 const upsertBooking = (list: Booking[], booking: Booking) =>
@@ -127,18 +119,19 @@ export const App: React.FC = () => {
   const [discord, setDiscord] = useState<api.ClientSession | null>(null);
   const [discordReturn] = useState(readDiscordReturn);
 
-  const loadDiscord = async (): Promise<Booking[]> => {
+  const loadDiscord = async (): Promise<api.ClientSession | null> => {
     try {
       const session = await api.getClientSession();
       setDiscord(session);
-      return session.bookings;
+      return session;
     } catch (e) {
       console.error('Failed to load client session', e);
-      return [];
+      setDiscord((prev) => prev ?? { discordEnabled: false, user: null, bookings: [] });
+      return null;
     }
   };
 
-  // Envoi refusé : la session Discord a peut-être expiré. On la relit, et le champ email réapparaît s'il le faut.
+  // Envoi refusé : la session Discord a peut-être expiré. On la relit, et la connexion est redemandée s'il le faut.
   const withFreshSession = async <T,>(sending: Promise<T>): Promise<T> => {
     try {
       return await sending;
@@ -148,14 +141,25 @@ export const App: React.FC = () => {
     }
   };
 
-  // Dossiers du compte Discord, puis ceux gardés sur cet appareil
+  // Dossiers du compte Discord, avec ceux faits par email sur cet appareil avant la connexion
   const loadMyBookings = async () => {
-    const [mine, ...local] = await Promise.all([
-      loadDiscord(),
-      ...readMyBookings().map((r) => api.lookupBooking(r.id, r.email).catch(() => null)),
-    ]);
-    const known = new Set(mine.map((b) => b.id));
-    setBookings([...mine, ...local.filter((b): b is Booking => b !== null && !known.has(b.id))]);
+    const session = await loadDiscord();
+    if (!session?.user) {
+      setBookings([]);
+      return;
+    }
+    const kept: OldBookingRef[] = []; // à réessayer plus tard (réseau, limite de requêtes)
+    const claimed = await Promise.all(
+      readOldBookings().map((ref) =>
+        api.claimBooking(ref.id, ref.email).catch((e) => {
+          if (!(e instanceof api.ApiError && e.status === 404)) kept.push(ref);
+          return null;
+        })
+      )
+    );
+    if (kept.length) localStorage.setItem(OLD_BOOKINGS_KEY, JSON.stringify(kept));
+    else localStorage.removeItem(OLD_BOOKINGS_KEY);
+    setBookings(claimed.filter((b) => b !== null).reduce(upsertBooking, session.bookings));
   };
 
   useEffect(() => {
@@ -346,8 +350,6 @@ export const App: React.FC = () => {
   const handleConfirmBooking = async (request: BookingRequest) => {
     // Refusée ou acceptée, les dates prises ont pu changer
     const booking = await withFreshSession(api.createBooking(request)).finally(loadAvailability);
-    // Un dossier rattaché au compte Discord n'est pas gardé sur l'appareil : il disparaît à la déconnexion
-    if (!booking.discord) rememberMyBooking(booking);
     setBookings((prev) => upsertBooking(prev, booking));
     setCarToBook(null);
     setConfirmedBooking(booking);
@@ -356,15 +358,14 @@ export const App: React.FC = () => {
 
   const handleSubmitListing = (input: ListingInput) => withFreshSession(api.submitListing(input));
 
-  const handleLookupBooking = async (id: string, email: string) => {
-    const booking = await api.lookupBooking(id, email);
-    rememberMyBooking(booking);
+  const handleClaimBooking = async (id: string, email: string) => {
+    const booking = await withFreshSession(api.claimBooking(id, email));
     setBookings((prev) => upsertBooking(prev, booking));
     return booking;
   };
 
   const handleClientCancelBooking = async (booking: Booking) => {
-    const updated = await api.cancelBookingAsClient(booking.id, booking.driver.email);
+    const updated = await withFreshSession(api.cancelBookingAsClient(booking.id));
     setBookings((prev) => upsertBooking(prev, updated));
     loadAvailability();
     setToastMessage(`Réservation ${updated.id} annulée sans aucun frais.`);
@@ -372,7 +373,7 @@ export const App: React.FC = () => {
   };
 
   const handleSubmitReview = async (booking: Booking, review: ReviewInput) => {
-    const res = await api.submitReview(booking.id, booking.driver.email, review);
+    const res = await withFreshSession(api.submitReview(booking.id, review));
     setBookings((prev) => upsertBooking(prev, res.booking));
     applyReviews(res);
     setToastMessage('Merci ! Votre avis est publié.');
@@ -584,6 +585,9 @@ export const App: React.FC = () => {
     return cars.map((car) => (findConflict(busyByCar[car.id] ?? [], wanted) ? { ...car, available: false } : car));
   }, [cars, busyByCar, lastSearch]);
 
+  // Un admin connecté a tous les dossiers dans `bookings` : « Mes réservations » ne montre que ceux de son compte Discord
+  const myBookings = discord?.user ? bookings.filter((b) => b.discord?.id === discord.user?.id) : [];
+
   const comparedCars = cars.filter(c => comparedCarIds.includes(c.id));
 
   return (
@@ -593,7 +597,7 @@ export const App: React.FC = () => {
       <Navbar
         onOpenManageBooking={() => setIsManageBookingOpen(true)}
         onNavigateToSection={navigateToSection}
-        bookingCount={bookings.filter(b => b.status === 'confirmée').length}
+        bookingCount={myBookings.filter(b => b.status === 'confirmée').length}
         isAdminLoggedIn={isAdminLoggedIn}
         onOpenAdmin={handleOpenAdmin}
         discord={discord}
@@ -702,12 +706,12 @@ export const App: React.FC = () => {
       {/* Manage / Search Existing Booking Modal */}
       {isManageBookingOpen && (
         <ManageBookingModal
-          bookings={bookings}
+          bookings={myBookings}
           onClose={() => setIsManageBookingOpen(false)}
           discord={discord}
           onDiscordLogin={() => startDiscordLogin({ manage: true })}
           onDiscordLogout={handleDiscordLogout}
-          onLookupBooking={handleLookupBooking}
+          onClaimBooking={handleClaimBooking}
           onCancelBooking={handleClientCancelBooking}
           onSubmitReview={handleSubmitReview}
           onViewVoucher={(booking) => {
