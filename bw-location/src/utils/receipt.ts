@@ -46,6 +46,10 @@ export const formatDateTime = (date: string, time: string) => `${date.split('-')
 /** Encore à venir : le client doit présenter son reçu et ses documents. */
 export const isUpcoming = (b: Booking) => b.status === 'en_attente' || b.status === 'confirmée';
 
+/** Règle rappelée sur le reçu tant que la location n'est ni terminée ni annulée. */
+export const NO_REFUND = 'Une fois les clés remises, la location n’est plus annulable ni remboursable, même si le véhicule est rendu plus tôt.';
+export const showNoRefund = (b: Booking) => isUpcoming(b) || b.status === 'clés_remises';
+
 export const receiptDeposit = (b: Booking) => b.car.depositAmount || DEPOSIT_AMOUNT;
 
 export interface PriceLine {

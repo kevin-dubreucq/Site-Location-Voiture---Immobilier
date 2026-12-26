@@ -3,7 +3,7 @@ import { useBackToClose } from '../utils/useBackToClose';
 import React, { useEffect, useRef, useState } from 'react';
 import { amountDue, dollars } from '../utils/accounting';
 import { bookingDurationLabel } from '../utils/pricing';
-import { RECEIPT_STATES, formatDateTime, isUpcoming, PAYMENT_LABELS, priceLines, receiptDeposit } from '../utils/receipt';
+import { NO_REFUND, RECEIPT_STATES, formatDateTime, isUpcoming, PAYMENT_LABELS, priceLines, receiptDeposit, showNoRefund } from '../utils/receipt';
 import confetti from 'canvas-confetti';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Booking } from '../types';
@@ -266,6 +266,7 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
                 )}
               </>
             )}
+            {showNoRefund(booking) && <p className="pt-2 border-t border-sand-300">{NO_REFUND}</p>}
           </div>
         </div>
 
