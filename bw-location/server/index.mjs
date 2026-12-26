@@ -312,17 +312,19 @@ const BOOKING_STATUSES = ['en_attente', 'confirmée', 'clés_remises', 'terminé
 const CANCEL_NOTICE_MS = 2 * 60 * 60 * 1000; // annulation en ligne jusqu'à 2 h avant le départ
 const frenchWall = (wall) => `${wall.slice(8, 10)}/${wall.slice(5, 7)}/${wall.slice(0, 4)} à ${wall.slice(11, 16)}`;
 const ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CONTRACT_VERSION = 1; // texte accepté par le client : voir src/data/contract.ts
 const BOOKING_ID_RE = /^BW-\d{4}-[A-Z0-9]{5,8}$/i;
 
-function generateBookingId(existing) {
-  let id;
+// Référence unique : BW-2026-K7Q2MX pour un dossier, CT-2026-… pour un contrat
+function generateRef(prefix, taken) {
+  let ref;
   do {
     const bytes = crypto.randomBytes(6);
     let suffix = '';
     for (const b of bytes) suffix += ID_ALPHABET[b % ID_ALPHABET.length];
-    id = `BW-${new Date().getFullYear()}-${suffix}`;
-  } while (existing.some((b) => b.id === id));
-  return id;
+    ref = `${prefix}-${new Date().getFullYear()}-${suffix}`;
+  } while (taken(ref));
+  return ref;
 }
 
 function computeDays(pickupDate, pickupTime, returnDate, returnTime) {
@@ -333,24 +335,34 @@ function computeDays(pickupDate, pickupTime, returnDate, returnTime) {
   return Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
 }
 
-function buildBookingFromRequest(body, db, discordUser) {
+// Une demande crée un dossier par véhicule (clés, caution, paiement et retour séparés), tous liés au même contrat
+function buildBookingsFromRequest(body, db, discordUser) {
   const v = validateBookingRequest(body);
   if (v.error) return { error: v.error };
-  const { carId, pickupDate, returnDate, pickupTime, returnTime, pickupAgency, returnAgency, driver } = v.data;
+  const { carIds, pickupDate, returnDate, pickupTime, returnTime, pickupAgency, returnAgency, driver } = v.data;
 
-  const car = [...photoCars(db), ...publishedCars(db.externalListings)].find((c) => c.id === carId);
-  if (!car) return { error: 'Véhicule introuvable.' };
-  if (!car.available) return { error: 'Ce véhicule n’est pas disponible actuellement.' };
+  const catalog = [...photoCars(db), ...publishedCars(db.externalListings)];
+  const cars = carIds.map((id) => catalog.find((c) => c.id === id));
+  if (cars.includes(undefined)) return { error: 'Véhicule introuvable.' };
+  const unavailable = cars.find((c) => !c.available);
+  if (unavailable) return { error: `${unavailable.name} n’est pas disponible actuellement.` };
 
   const options = {};
   for (const k of OPTION_KEYS) options[k] = Boolean(body.options && body.options[k] === true);
 
   const days = computeDays(pickupDate, pickupTime, returnDate, returnTime);
-  const rental = rentalPrice(car, days);
+  const createdAt = new Date().toISOString();
+  const contract = {
+    id: generateRef('CT', (ref) => db.bookings.some((b) => b.contract?.id === ref)),
+    version: CONTRACT_VERSION,
+    acceptedAt: createdAt,
+  };
 
-  return {
-    booking: {
-      id: generateBookingId(db.bookings),
+  const bookings = [];
+  for (const car of cars) {
+    const rental = rentalPrice(car, days);
+    bookings.push({
+      id: generateRef('BW', (ref) => [...db.bookings, ...bookings].some((b) => b.id === ref)),
       car,
       pickupAgency,
       returnAgency,
@@ -366,11 +378,13 @@ function buildBookingFromRequest(body, db, discordUser) {
       // Véhicule de particulier : partage du prix de location, hors options
       ...(car.external ? { split: splitPrice(rental.price) } : {}),
       amountPaidOnline: 0,
-      createdAt: new Date().toISOString(),
+      createdAt,
       status: 'en_attente',
       discord: discordIdentity(discordUser), // compte vérifié : rattache le dossier au client
-    },
-  };
+      contract,
+    });
+  }
+  return { bookings };
 }
 
 // Dossier avec son avis et l'état du paiement et de la caution (reçu)
@@ -788,12 +802,18 @@ const server = http.createServer(async (req, res) => {
       }
       const body = await readJsonBody(req);
       const db = loadDb();
-      const result = buildBookingFromRequest(body, db, client);
-      if (result.error) return sendJson(res, 400, { error: result.error });
-      const taken = busyConflict(db, result.booking);
-      if (taken) return sendJson(res, 409, { error: `Ce véhicule n’est pas disponible du ${frenchWall(taken.from)} au ${frenchWall(taken.to)}. Choisissez d’autres dates.` });
-      if (pendingHoldsOf(db.bookings, client.id) >= MAX_PENDING_PER_CLIENT) {
-        return sendJson(res, 409, { error: `Vous avez déjà ${MAX_PENDING_PER_CLIENT} demandes en attente. Attendez notre réponse avant d’en envoyer une autre.` });
+      const { error, bookings } = buildBookingsFromRequest(body, db, client);
+      if (error) return sendJson(res, 400, { error });
+      // Tout ou rien : un seul véhicule pris bloque l'envoi, le client choisit alors quoi changer
+      for (const booking of bookings) {
+        const taken = busyConflict(db, booking);
+        if (taken) return sendJson(res, 409, { error: `${booking.car.name} n’est pas disponible du ${frenchWall(taken.from)} au ${frenchWall(taken.to)}. Changez les dates ou retirez ce véhicule.` });
+      }
+      const pending = pendingHoldsOf(db.bookings, client.id);
+      if (pending + bookings.length > MAX_PENDING_PER_CLIENT) {
+        const left = MAX_PENDING_PER_CLIENT - pending;
+        const advice = left > 0 ? `Vous pouvez encore en demander ${left}.` : 'Attendez notre réponse avant d’envoyer une autre demande.';
+        return sendJson(res, 409, { error: `Vous avez déjà ${pending} véhicule${pending > 1 ? 's' : ''} en attente, pour ${MAX_PENDING_PER_CLIENT} au maximum. ${advice}` });
       }
       // Limite par appareil ET par compte Discord
       const hold = holdDatesLimiter.hit(clientIp);
@@ -802,10 +822,10 @@ const server = http.createServer(async (req, res) => {
         logSecurity('rate_limit_booking', { ip: clientIp });
         return tooMany(res, Math.max(hold.allowed ? 0 : hold.retryAfterSec, holdAccount.allowed ? 0 : holdAccount.retryAfterSec), 'Trop de réservations depuis cet appareil. Réessayez plus tard.');
       }
-      db.bookings.unshift(result.booking);
+      db.bookings.unshift(...bookings);
       await saveDb(db);
-      discord.notify(bookingAlert(result.booking)); // en arrière-plan : la réponse n'attend pas Discord
-      return sendJson(res, 201, { booking: result.booking });
+      discord.notify(bookingAlert(bookings)); // en arrière-plan : la réponse n'attend pas Discord
+      return sendJson(res, 201, { bookings });
     }
 
     // Un particulier propose son véhicule : rien n'est publié avant la validation d'un admin

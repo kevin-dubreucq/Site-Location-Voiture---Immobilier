@@ -7,7 +7,9 @@ export const PENDING_HOLD_MS = 3 * 24 * HOUR_MS; // une demande sans réponse li
 // Une demande pas encore validée ne bloque que ses 14 premiers jours : une seule personne ne peut pas
 // rendre un véhicule indisponible pendant des mois avec une fausse demande.
 const PENDING_HOLD_MAX_MS = 14 * 24 * HOUR_MS;
-export const MAX_PENDING_PER_CLIENT = 2; // demandes en attente qui bloquent des dates, par compte Discord
+export const MAX_CARS_PER_REQUEST = 4; // identique à src/utils/availability.ts
+// Véhicules en attente qui bloquent des dates, par compte Discord : personne ne peut bloquer toute la flotte
+export const MAX_PENDING_PER_CLIENT = 4;
 
 const parisClock = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' });
 export const parisNow = (now = new Date()) => parisClock.format(now).replace(' ', 'T'); // AAAA-MM-JJTHH:MM
@@ -30,7 +32,7 @@ function periodOf(booking, now) {
 const wallOf = (ms) => new Date(ms).toISOString().slice(0, 16);
 const capPendingEnd = (from, to) => (wallMs(to) - wallMs(from) > PENDING_HOLD_MAX_MS ? wallOf(wallMs(from) + PENDING_HOLD_MAX_MS) : to);
 
-// Demandes en attente d'un compte Discord qui bloquent encore des dates
+// Véhicules en attente d'un compte Discord qui bloquent encore des dates (un dossier par véhicule)
 export const pendingHoldsOf = (bookings, discordId, now = new Date()) =>
   bookings.filter((b) => b.status === 'en_attente' && b.discord?.id === discordId && holdsDates(b, now)).length;
 

@@ -1,7 +1,7 @@
 // Briques de sécurité du serveur B & W : variables d'environnement, en-têtes HTTP,
 // journal des activités suspectes, limites de requêtes, CSRF, hachage des mots de passe
 // et validation stricte des données envoyées par les formulaires.
-import { parisNow, pickupPassed } from './availability.mjs';
+import { MAX_CARS_PER_REQUEST, parisNow, pickupPassed } from './availability.mjs';
 import crypto from 'crypto';
 import { promisify } from 'util';
 
@@ -412,8 +412,11 @@ function isTime(v) {
 // Renvoie { data } (champs propres) ou { error }. Pas d'email : le client est connu par son compte Discord.
 export function validateBookingRequest(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: 'Requête invalide.' };
-  const carId = cleanStr(body.carId, 80);
-  if (!CAR_ID_RE.test(carId)) return { error: 'Véhicule introuvable.' };
+  const carIds = Array.isArray(body.carIds) ? [...new Set(body.carIds.slice(0, 50).map((id) => cleanStr(id, 80)))] : [];
+  if (carIds.length === 0 || !carIds.every((id) => CAR_ID_RE.test(id))) return { error: 'Véhicule introuvable.' };
+  if (carIds.length > MAX_CARS_PER_REQUEST) return { error: `${MAX_CARS_PER_REQUEST} véhicules au maximum par demande.` };
+  if (body.acceptLiability !== true) return { error: 'Vous devez accepter la responsabilité du véhicule pour réserver.' };
+  if (body.acceptDisclosure !== true) return { error: 'Vous devez accepter la clause sur les affaires en justice pour réserver.' };
 
   const pickupDate = cleanStr(body.pickupDate, 10);
   const returnDate = cleanStr(body.returnDate, 10);
@@ -451,5 +454,5 @@ export function validateBookingRequest(body) {
   if (driver.birthDate && !isIsoDate(driver.birthDate)) return { error: 'Date de naissance invalide.' };
   if (driver.licenseYear && !/^\d{4}$/.test(driver.licenseYear)) return { error: 'Année du permis invalide.' };
 
-  return { data: { carId, pickupDate, returnDate, pickupTime, returnTime, pickupAgency, returnAgency, driver } };
+  return { data: { carIds, pickupDate, returnDate, pickupTime, returnTime, pickupAgency, returnAgency, driver } };
 }

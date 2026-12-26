@@ -26,7 +26,24 @@ export const bookingFields = (b) => [
   ...(b.car.external ? [field('Véhicule de particulier', 'Oui')] : []),
 ];
 
-export const bookingAlert = (b) => ({ title: `Nouvelle réservation ${b.id}`, color: COLORS.new, fields: bookingFields(b) });
+// Une seule alerte par demande, même avec plusieurs véhicules
+export const bookingAlert = (bookings) => {
+  const [b] = bookings;
+  if (bookings.length === 1) return { title: `Nouvelle réservation ${b.id}`, color: COLORS.new, fields: bookingFields(b) };
+  return {
+    title: `Nouvelle réservation de ${bookings.length} véhicules`,
+    color: COLORS.new,
+    fields: [
+      field('Départ', `${day(b.pickupDate)} à ${b.pickupTime}`),
+      field('Retour', `${day(b.returnDate)} à ${b.returnTime}`),
+      field('Montant total', dollars(bookings.reduce((sum, { totalEstimatedPrice }) => sum + totalEstimatedPrice, 0))),
+      ...bookings.map(({ id, car, totalEstimatedPrice }) => ({
+        name: id,
+        value: `${plain(car.name)}${car.external ? ' (véhicule de particulier)' : ''} · ${dollars(totalEstimatedPrice)}`,
+      })),
+    ],
+  };
+};
 export const cancelAlert = (b) => ({ title: `Réservation ${b.id} annulée par le client`, color: COLORS.cancelled, fields: bookingFields(b) });
 export const listingAlert = (l) => ({
   title: `Véhicule proposé par un particulier ${l.id}`,
