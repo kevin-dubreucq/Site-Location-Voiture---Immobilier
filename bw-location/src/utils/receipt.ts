@@ -1,7 +1,7 @@
 import { DEPOSIT_AMOUNT } from '../data/deposit';
 import { RENTAL_OPTIONS, computeOptionsPrice, optionPrice, selectedOptionLabels } from '../data/rentalOptions';
 import type { Booking } from '../types';
-import { bookingDurationLabel, computeCarPrice } from './pricing';
+import { bookingDurationLabel, bookingCarPrice } from './pricing';
 
 // Contenu du reçu, commun à la fenêtre (BookingConfirmationModal) et au PDF (receiptPdf)
 
@@ -56,7 +56,7 @@ export interface PriceLine {
 
 /** Détail du prix. Le total enregistré fait foi : s'il ne tombe pas juste (ancienne grille), aucun prix par ligne. */
 export function priceLines(b: Booking): PriceLine[] {
-  const rental = computeCarPrice(b.car, b.rateType || 'jour', b.days);
+  const rental = bookingCarPrice(b);
   const exact = rental + computeOptionsPrice(b.options || {}, b.days) === b.totalEstimatedPrice;
   const rentalLabel = `Location, ${bookingDurationLabel(b)}`;
   if (!exact) return [rentalLabel, ...selectedOptionLabels(b.options)].map((label) => ({ label, amount: null }));

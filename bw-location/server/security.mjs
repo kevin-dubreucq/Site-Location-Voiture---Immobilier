@@ -399,7 +399,6 @@ export function validateNameList(list, max = 50) {
 // Plus d'agences : le lieu de retrait est fixé au téléphone
 export const LOCATION_TBD = 'a-definir';
 const DAY_MS = 24 * 60 * 60 * 1000;
-export const RATE_TYPES = ['jour', 'semaine', 'mois'];
 
 function isIsoDate(v) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
@@ -430,8 +429,6 @@ export function validateBookingRequest(body) {
   if (pickupDate < today) return { error: 'La date de départ est déjà passée.' };
   if (Date.parse(pickupDate) - Date.parse(today) > 365 * DAY_MS) return { error: 'Réservation possible jusqu’à 1 an à l’avance.' };
 
-  const rateType = RATE_TYPES.includes(body.rateType) ? body.rateType : 'jour';
-
   const pickupAgency = LOCATION_TBD;
   const returnAgency = LOCATION_TBD;
 
@@ -454,5 +451,5 @@ export function validateBookingRequest(body) {
   if (driver.birthDate && !isIsoDate(driver.birthDate)) return { error: 'Date de naissance invalide.' };
   if (driver.licenseYear && !/^\d{4}$/.test(driver.licenseYear)) return { error: 'Année du permis invalide.' };
 
-  return { data: { carId, pickupDate, returnDate, pickupTime, returnTime, rateType, pickupAgency, returnAgency, driver } };
+  return { data: { carId, pickupDate, returnDate, pickupTime, returnTime, pickupAgency, returnAgency, driver } };
 }
