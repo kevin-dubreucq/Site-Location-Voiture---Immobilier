@@ -50,6 +50,6 @@ Légende : ✅ fait / corrigé · 🟢 était déjà correct · ➖ sans objet �
 ## Limites honnêtes
 
 - Les limites de requêtes sont en mémoire : elles repartent à zéro quand Render redémarre le service (veille gratuite). Suffisant pour ce site, pas pour une attaque massive (il faudrait Cloudflare devant).
-- Plusieurs comptes admin sont possibles (bouton « Comptes » de l'admin). Seul le compte principal peut en ajouter ou en supprimer, avec son mot de passe. Les autres comptes ont tous les droits sur le reste de l'admin. Il n'y a pas de double authentification : chaque compte doit avoir un mot de passe long et unique.
+- Plusieurs comptes admin sont possibles (bouton « Comptes » de l'admin). Seul le compte principal peut en ajouter ou en supprimer, avec son mot de passe. Les autres comptes ont tous les droits sur le reste de l'admin. Chaque compte peut activer la double authentification (code d'une application), mais elle n'est pas obligatoire : un compte qui ne l'a pas activée n'est protégé que par son mot de passe. La clé qui sert à calculer les codes est dans la base de données : l'accès à Neon et à Render doit donc rester protégé.
 - Le journal de sécurité en mémoire se vide au redémarrage ; les logs Render gardent l'historique quelques jours (offre gratuite).
 - Les réservations contiennent des données de joueurs (pseudo, téléphone en jeu). Elles ne sont visibles qu'avec le compte Discord du client, ou en admin.

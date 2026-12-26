@@ -4,6 +4,7 @@
 // Chaque compte a son propre secret de session : une déconnexion ne touche que ce compte.
 import crypto from 'crypto';
 import { checkPasswordStrength, cleanStr, hashPassword, safeEqual } from './security.mjs';
+import { twoFactorStatus } from './twoFactor.mjs';
 
 export const MAX_EXTRA_ACCOUNTS = 10;
 const LOGIN_RE = /^[a-z0-9][a-z0-9._+@-]{2,119}$/;
@@ -36,6 +37,7 @@ export function createAccounts({ get, set }) {
     owner: () => owner,
     all,
     isOwner,
+    extraById: (id) => extras.find((a) => a.id === id) || null,
     find: (login) => all().find((a) => safeEqual(login, a.email)) || null,
     // false si le compte a été supprimé entre-temps
     async update(account, patch) {
@@ -82,6 +84,7 @@ export function createAccounts({ get, set }) {
         owner: isOwner(a),
         createdAt: a.createdAt || null,
         lastLoginAt: a.lastLoginAt || null,
+        twoFactor: twoFactorStatus(a).enabled,
       })),
   };
 }
