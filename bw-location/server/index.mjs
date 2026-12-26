@@ -607,7 +607,11 @@ async function clientSessionSecret() {
   await store.set('client-auth', { sessionSecret });
   return sessionSecret;
 }
-const discordLogin = createDiscordLogin({ secret: await clientSessionSecret() });
+const discordLogin = createDiscordLogin({
+  secret: await clientSessionSecret(),
+  versions: (await store.get('client-sessions')) || {},
+  saveVersions: (versions) => persist('client-sessions', versions),
+});
 
 // Catalogue piloté par Google Sheets si GOOGLE_SHEET_CSV_URL est définie (voir server/sheetSync.mjs)
 const sheetSync = createSheetSync({ getDb: loadDb, saveDb });
@@ -710,6 +714,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (method === 'POST' && pathname === '/api/public/logout') {
+      await discordLogin.logout(parseCookies(req));
       return sendJson(res, 200, { success: true }, { 'Set-Cookie': discordLogin.logoutCookies });
     }
 
