@@ -30,7 +30,7 @@ const PAYOUT_LABELS: Record<Payout['kind'], string> = { owner: 'Propriétaire', 
 
 const sumOf = (list: { amount: number }[]) => list.reduce((t, x) => t + x.amount, 0);
 const emptyWeek = (start: string): AccountingWeek => ({
-  start, ca: 0, caVehicles: 0, caProperty: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, commissions: 0, profit: 0, remaining: 0, closed: null,
+  start, ca: 0, caVehicles: 0, caProperty: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, commissions: 0, bonuses: 0, profit: 0, remaining: 0, closed: null,
 });
 
 /** Comptabilité : le CA d'une semaine est l'argent reçu cette semaine-là, confirmé par un employé. */
@@ -91,6 +91,20 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
         onChange(await api.adminAddEntry({ kind: v.kind, amount: Number(v.amount), label: v.label, sector: v.sector as JournalRow['sector'], bookingId: v.bookingId || undefined, date: v.date })),
     });
   };
+
+  // Dans une semaine passée, la date proposée est son dernier jour : la prime reste dans la semaine affichée
+  const openBonus = () =>
+    setDialog({
+      title: 'Ajouter une prime',
+      description: 'Elle s’ajoute à la commission et baisse le bénéfice de la semaine.',
+      submitLabel: 'Ajouter',
+      fields: [
+        { name: 'label', label: 'Employé et motif', type: 'text' },
+        { name: 'amount', label: 'Montant en $', type: 'number', min: 1 },
+        { ...dateField('Date'), value: start < data.currentWeek ? addDays(start, 6) : data.today },
+      ],
+      onSubmit: async (v) => onChange(await api.adminAddEntry({ kind: 'prime', amount: Number(v.amount), label: v.label, date: v.date })),
+    });
 
   // Dossiers auxquels il reste quelque chose à payer, ou qui ont déjà une remise à modifier
   const payable = bookings.filter(
@@ -222,6 +236,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
   ].filter(Boolean);
   const weekUnpaid = data.unpaid.filter((p) => p.week === start);
   const weekJournal = data.journal.filter((r) => r.week === start);
+  const bonuses = weekJournal.filter((r) => r.type === 'prime');
   const rentedCars = new Set(weekJournal.filter((r) => r.type === 'paiement').map((r) => r.carId)).size;
   const propertyRows = weekJournal.filter((r) => r.type === 'loyer' || r.type === 'vente').length;
   const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
@@ -284,6 +299,18 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
                 <span className="text-sm">Total</span>
                 <span className="text-lg font-serif whitespace-nowrap">{dollars(week.ca)}</span>
               </li>
+            </Rows>
+          </Section>
+
+          <Section title="Employés">
+            <Rows>
+              <Row title="Commissions" details={['Sur les locations encaissées cette semaine']} amount={dollars(week.commissions)} />
+              <Row
+                title="Primes"
+                details={bonuses.length ? bonuses.map((r) => `${r.label} : ${dollars(-r.amount)}`) : ['Aucune prime cette semaine']}
+                amount={dollars(week.bonuses)}
+                actions={!week.closed && start <= data.currentWeek && <Button onClick={openBonus}><Plus className="w-4 h-4" /> Prime</Button>}
+              />
             </Rows>
           </Section>
 

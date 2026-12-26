@@ -147,7 +147,7 @@ export interface BookingOverlap extends BusyPeriod {
 
 // Comptabilité admin, calculée par server/accounting.mjs. Semaines du lundi au dimanche.
 export type AdjustmentKind = 'remise' | 'remboursement' | 'amende' | 'degats' | 'ajustement_plus' | 'ajustement_moins';
-export type ExpenseKind = 'salaire' | 'reparation' | 'achat' | 'autre';
+export type ExpenseKind = 'prime' | 'salaire' | 'reparation' | 'achat' | 'autre';
 
 export interface AccountingTotals {
   ca: number; // argent reçu : paiements + ajustements
@@ -159,6 +159,7 @@ export interface AccountingTotals {
   taxes: number;
   owner: number;
   commissions: number;
+  bonuses: number; // primes, déjà comptées dans expenses
   profit: number; // CA − taxes − part des propriétaires − commissions − dépenses
 }
 

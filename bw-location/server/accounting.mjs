@@ -45,6 +45,7 @@ const ENTRY_KINDS = {
   ajustement_moins: { sign: -1 },
   loyer: { sign: 1, sector: 'immobilier' },
   vente: { sign: 1, sector: 'immobilier' },
+  prime: { expense: true },
   salaire: { expense: true },
   reparation: { expense: true },
   achat: { expense: true },
@@ -143,10 +144,12 @@ function buildJournal(ledger) {
 }
 
 // ca = caVehicles + caProperty
-const emptyTotals = () => ({ ca: 0, caVehicles: 0, caProperty: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, commissions: 0, profit: 0 });
+const emptyTotals = () => ({ ca: 0, caVehicles: 0, caProperty: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, commissions: 0, bonuses: 0, profit: 0 });
 function addToTotals(t, row) {
-  if (row.expense) t.expenses -= row.amount;
-  else {
+  if (row.expense) {
+    t.expenses -= row.amount;
+    if (row.type === 'prime') t.bonuses -= row.amount;
+  } else {
     t.ca += row.amount;
     t[row.sector === 'immobilier' ? 'caProperty' : 'caVehicles'] += row.amount;
     t[['paiement', 'loyer', 'vente'].includes(row.type) ? 'payments' : 'adjustments'] += row.amount;

@@ -28,6 +28,7 @@ export const JOURNAL_LABELS: Record<JournalRow['type'], string> = {
   loyer: 'Loyer',
   vente: 'Vente ou commission',
   caution_retenue: 'Caution retenue',
+  prime: 'Prime',
   salaire: 'Salaire',
   reparation: 'Réparation',
   achat: 'Achat',
