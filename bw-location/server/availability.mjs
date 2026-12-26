@@ -83,3 +83,27 @@ export const overlappingBlocks = (blocks, booking, now = new Date()) =>
 // Locations en cours ou à venir qui tombent pendant un blocage
 export const bookingsDuring = (bookings, block, now = new Date()) =>
   bookings.filter((b) => b.car.id === block.carId && OPEN.includes(b.status) && overlaps(periodOf(b, now), block));
+
+// Prolongation sans supplément : le retour change, ni le prix ni les paiements.
+// Le retour prévu au départ est gardé dans booking.originalReturn ; on peut revenir jusqu'à lui, pas avant.
+const MAX_EXTENSION_MS = 365 * 24 * HOUR_MS;
+const isTime = (value) => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
+export function extendBooking(db, booking, { returnDate, returnTime }, now = new Date()) {
+  if (booking.status !== 'confirmée' && booking.status !== 'clés_remises') return { status: 400, error: 'Seul un dossier validé ou avec les clés remises peut être prolongé.' };
+  if (!isDate(returnDate) || !isTime(returnTime)) return { status: 400, error: 'Date ou heure de retour invalide.' };
+  const original = booking.originalReturn || returnOf(booking);
+  const wanted = `${returnDate}T${returnTime}`;
+  if (wanted === returnOf(booking)) return { status: 400, error: 'C’est déjà la date de retour prévue.' };
+  if (wanted < original) return { status: 400, error: 'Le nouveau retour doit être après le retour prévu au départ.' };
+  if (wallMs(wanted) - wallMs(original) > MAX_EXTENSION_MS) return { status: 400, error: 'Une prolongation dure un an au maximum.' };
+  if (wanted > returnOf(booking)) {
+    const others = { bookings: db.bookings.filter((b) => b.id !== booking.id), blocks: db.blocks };
+    const added = { car: booking.car, pickupDate: booking.returnDate, pickupTime: booking.returnTime, returnDate, returnTime };
+    const taken = busyConflict(others, added, now);
+    if (taken) return { status: 409, taken };
+  }
+  Object.assign(booking, { returnDate, returnTime, originalReturn: original });
+  if (wanted === original) delete booking.originalReturn;
+  return {};
+}

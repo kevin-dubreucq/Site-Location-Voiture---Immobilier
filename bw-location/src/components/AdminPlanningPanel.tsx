@@ -3,7 +3,7 @@ import { ArrowDownLeft, ArrowUpRight, Ban, ChevronLeft, ChevronRight, Phone, Tra
 import * as api from '../api';
 import { BOOKING_STATUS_LABELS } from '../types';
 import type { Booking, Car, VehicleBlock } from '../types';
-import { daysFrom, formatWall, parisNow, shiftDate } from '../utils/availability';
+import { daysFrom, formatWall, lateLabel, parisNow, shiftDate } from '../utils/availability';
 
 interface AdminPlanningPanelProps {
   cars: Car[];
@@ -144,7 +144,7 @@ export const AdminPlanningPanel: React.FC<AdminPlanningPanelProps> = ({ cars, bo
     }
   };
 
-  const isLate = (b: Booking) => b.status === 'clés_remises' && returnOf(b) < now;
+  const isLate = (b: Booking) => lateLabel(b, now) !== null;
 
   const departures = bookings
     .filter((b) => b.pickupDate === today && ['en_attente', 'confirmée', 'clés_remises'].includes(b.status))
@@ -157,7 +157,7 @@ export const AdminPlanningPanel: React.FC<AdminPlanningPanelProps> = ({ cars, bo
       booking,
       time: booking.returnTime,
       late: isLate(booking),
-      note: isLate(booking) ? `En retard, prévu le ${formatWall(returnOf(booking))}` : 'À rendre aujourd’hui',
+      note: isLate(booking) ? `En retard de ${lateLabel(booking, now)}, prévu le ${formatWall(returnOf(booking))}` : 'À rendre aujourd’hui',
     }));
 
   const lastDay = shiftDate(firstDay, DAYS_SHOWN - 1);
@@ -172,7 +172,7 @@ export const AdminPlanningPanel: React.FC<AdminPlanningPanelProps> = ({ cars, bo
         from: pickupOf(b),
         to: isLate(b) ? now : returnOf(b),
         label: clientOf(b),
-        title: `${b.id} · ${clientOf(b)} · du ${formatWall(pickupOf(b))} au ${formatWall(returnOf(b))} · ${isLate(b) ? 'En retard' : BOOKING_STATUS_LABELS[b.status]}`,
+        title: `${b.id} · ${clientOf(b)} · du ${formatWall(pickupOf(b))} au ${formatWall(returnOf(b))} · ${isLate(b) ? `En retard de ${lateLabel(b, now)}` : BOOKING_STATUS_LABELS[b.status]}`,
         color: isLate(b) ? LATE_COLOR : STATUS_COLORS[b.status],
         booking: b,
       })),
