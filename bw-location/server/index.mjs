@@ -50,10 +50,11 @@ import {
 } from './externalListings.mjs';
 import { bookingsDuring, buildBlock, busyConflict, busyPeriods, extendBooking, MAX_PENDING_PER_CLIENT, moveBooking, overlappingBlocks, overlappingBookings, parisNow, pendingHoldsOf, pickupPassed, recentBlocks, tooManyBlocks, wallMs } from './availability.mjs';
 import { createPhotoStore, withPhoto } from './photos.mjs';
-import { createDiscord, bookingAlert, cancelAlert, listingAlert, testAlert } from './discord.mjs';
+import { createDiscord, bookingAlert, cancelAlert, lateAlert, listingAlert, MAX_LATE_PER_ALERT, testAlert } from './discord.mjs';
 import { MAX_PROPERTIES, newPropertyId, publishedProperties, validateProperty } from './properties.mjs';
 import { createExternalSheet } from './externalSheet.mjs';
-import { applyAccounting, buildAccounting, emptyLedger, hasLedgerEntry, setBookingStatus } from './accounting.mjs';
+import { buildWeekPdf, pendingWeekReports, weekName } from './weekReport.mjs';
+import { applyAccounting, buildAccounting, emptyLedger, hasLedgerEntry, newLatePayments, setBookingStatus } from './accounting.mjs';
 
 // Vérifie les variables d'environnement avant tout (bloque le démarrage en production si invalide)
 validateEnv();
@@ -175,7 +176,6 @@ function buildInitialDb() {
             licenseYear: '2010',
             flightOrTrainNumber: 'VOL LSIA 402',
           },
-          paymentMethodAtCounter: 'cash_los_santos',
           totalEstimatedPrice: 270,
           amountPaidOnline: 0,
           createdAt: '2026-12-03T14:30:00.000Z',
@@ -310,7 +310,6 @@ function hasValidCsrf(req, session) {
 const BOOKING_STATUSES = ['en_attente', 'confirmée', 'clés_remises', 'terminée', 'annulée'];
 const CANCEL_NOTICE_MS = 2 * 60 * 60 * 1000; // annulation en ligne jusqu'à 2 h avant le départ
 const frenchWall = (wall) => `${wall.slice(8, 10)}/${wall.slice(5, 7)}/${wall.slice(0, 4)} à ${wall.slice(11, 16)}`;
-const PAYMENT_METHODS = ['cash_los_santos', 'maze_bank', 'facture_entreprise'];
 const ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BOOKING_ID_RE = /^BW-\d{4}-[A-Z0-9]{5,8}$/i;
 
@@ -345,10 +344,6 @@ function buildBookingFromRequest(body, db, discordUser) {
   const options = {};
   for (const k of OPTION_KEYS) options[k] = Boolean(body.options && body.options[k] === true);
 
-  const paymentMethodAtCounter = PAYMENT_METHODS.includes(body.paymentMethodAtCounter)
-    ? body.paymentMethodAtCounter
-    : 'maze_bank'; // virement par défaut
-
   const days = computeDays(pickupDate, pickupTime, returnDate, returnTime);
   const rental = rentalPrice(car, days);
 
@@ -366,7 +361,6 @@ function buildBookingFromRequest(body, db, discordUser) {
       billed: rental.billed, // mois, semaines et jours facturés
       options,
       driver,
-      paymentMethodAtCounter,
       totalEstimatedPrice: rental.price + computeOptionsPrice(options, days),
       // Véhicule de particulier : partage du prix de location, hors options
       ...(car.external ? { split: splitPrice(rental.price) } : {}),
@@ -608,12 +602,56 @@ async function clientSessionSecret() {
   await store.set('client-auth', { sessionSecret });
   return sessionSecret;
 }
-const discordLogin = createDiscordLogin({ secret: await clientSessionSecret() });
+const discordLogin = createDiscordLogin({
+  secret: await clientSessionSecret(),
+  versions: (await store.get('client-sessions')) || {},
+  saveVersions: (versions) => persist('client-sessions', versions),
+});
 
 // Catalogue piloté par Google Sheets si GOOGLE_SHEET_CSV_URL est définie (voir server/sheetSync.mjs)
 const sheetSync = createSheetSync({ getDb: loadDb, saveDb });
 const externalSheet = createExternalSheet({ getListings: () => dbCache.externalListings });
 const discord = createDiscord();
+
+// Paiements en retard : chacun est signalé une seule fois, et de nouveau essayé si Discord n'a pas répondu
+const HOURLY_MS = 60 * 60 * 1000;
+async function alertLatePayments() {
+  if (!discord.status().enabled) return;
+  const late = newLatePayments(dbCache).slice(0, MAX_LATE_PER_ALERT);
+  if (late.length === 0 || !(await discord.notify(lateAlert(late)))) return;
+  const db = loadDb();
+  for (const p of late) db.accounting.lateAlerts[p.bookingId] = p.number;
+  await saveDb(db);
+}
+const checkLatePayments = () => alertLatePayments().catch((err) => console.error('Alerte de retard impossible :', err.message));
+
+// PDF des semaines terminées : envoyé une fois la semaine finie, puis de nouveau si elle change (paiement annulé, clôture…)
+let weekReportsRunning = false;
+let weekReportsError = null;
+async function sendWeekReports() {
+  if (weekReportsRunning || !externalSheet.status().enabled) return;
+  weekReportsRunning = true;
+  try {
+    for (const report of pendingWeekReports(dbCache)) {
+      const { start } = report.week;
+      await externalSheet.sendWeekPdf(start, weekName(start), await buildWeekPdf(report));
+      const db = loadDb();
+      db.accounting.weekReports[start] = report.hash;
+      await saveDb(db);
+    }
+    weekReportsError = null;
+  } catch (err) {
+    weekReportsError = cleanStr(err && err.message, 300) || 'erreur inconnue';
+    logSecurity('week_report_failed', { ip: 'server', severity: 'info', reason: weekReportsError });
+  } finally {
+    weekReportsRunning = false;
+  }
+}
+const accountingView = (db) => ({
+  ...buildAccounting(db),
+  reports: { enabled: externalSheet.status().enabled, error: weekReportsError, pending: pendingWeekReports(db).map((r) => r.week.start) },
+});
+
 const SHEET_LOCKED_MSG = 'Le catalogue est géré depuis Google Sheets : modifie la feuille, le site se met à jour tout seul.';
 
 const server = http.createServer(async (req, res) => {
@@ -711,6 +749,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (method === 'POST' && pathname === '/api/public/logout') {
+      await discordLogin.logout(parseCookies(req));
       return sendJson(res, 200, { success: true }, { 'Set-Cookie': discordLogin.logoutCookies });
     }
 
@@ -1102,7 +1141,7 @@ const server = http.createServer(async (req, res) => {
 
       // Comptabilité : lecture, puis écritures (voir server/accounting.mjs)
       if (method === 'GET' && pathname === '/api/admin/accounting') {
-        return sendJson(res, 200, buildAccounting(dbCache));
+        return sendJson(res, 200, accountingView(dbCache));
       }
       if (isWrite && pathname.startsWith('/api/admin/accounting/')) {
         const body = method === 'DELETE' ? null : await readJsonBody(req, 32 * 1024);
@@ -1111,11 +1150,12 @@ const server = http.createServer(async (req, res) => {
         const { error, status } = applyAccounting(db, method, path, body, session.email);
         if (error) return sendJson(res, status, { error });
         await saveDb(db);
+        if (path[0] === 'weeks') sendWeekReports(); // en arrière-plan : la réponse n'attend pas Google
         // Les annulations, réouvertures et remises laissent une trace dans le journal de sécurité
         if (method === 'DELETE' || path[0] === 'discounts' || (path[0] === 'weeks' && body.closed === false)) {
           logSecurity(path[0] === 'discounts' ? 'admin_accounting_discount' : 'admin_accounting_undo', { ip: clientIp, path: pathname.slice(0, 200), severity: 'info' });
         }
-        return sendJson(res, 200, buildAccounting(db));
+        return sendJson(res, 200, accountingView(db));
       }
 
       const bookingMatch = pathname.match(/^\/api\/admin\/bookings\/([^/]+)$/);
@@ -1435,6 +1475,10 @@ server.listen(PORT, HOST, () => {
   console.log(`🔒 B & W Secure API Server running on http://${HOST}:${PORT} (stockage : ${store.kind})`);
   sheetSync.start();
   externalSheet.start();
+  checkLatePayments();
+  setInterval(checkLatePayments, HOURLY_MS);
+  sendWeekReports();
+  setInterval(sendWeekReports, HOURLY_MS);
 });
 
 async function shutdown() {

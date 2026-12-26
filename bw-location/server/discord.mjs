@@ -1,11 +1,11 @@
-// Alertes dans un salon Discord : réservation, annulation par le client, véhicule proposé par un particulier.
+// Alertes dans un salon Discord : réservation, annulation par le client, véhicule proposé par un particulier, paiement en retard.
 // Le lien du webhook (DISCORD_WEBHOOK_URL) permet d'écrire dans le salon : c'est un secret, jamais envoyé au navigateur.
 // Le message ne contient ni nom, ni téléphone, ni email : ces données restent dans l'admin.
 import { cleanStr, logSecurity } from './security.mjs';
 
 const TIMEOUT_MS = 10_000;
 const MAX_WAIT_MS = 30_000;
-const COLORS = { new: 0xd4a24e, cancelled: 0xc0392b, listing: 0x2e86c1 };
+const COLORS = { new: 0xd4a24e, cancelled: 0xc0392b, listing: 0x2e86c1, late: 0xe67e22 };
 
 export function normalizeWebhookUrl(raw) {
   const s = String(raw || '').trim();
@@ -32,6 +32,13 @@ export const listingAlert = (l) => ({
   title: `Véhicule proposé par un particulier ${l.id}`,
   color: COLORS.listing,
   fields: [field('Véhicule', plain(l.car.name)), field('Catégorie', plain(l.car.category)), field('Tarif / jour', dollars(l.car.pricePerDay))],
+});
+// Un seul message pour tous les nouveaux retards. Discord accepte 25 lignes au maximum
+export const MAX_LATE_PER_ALERT = 25;
+export const lateAlert = (payments) => ({
+  title: payments.length > 1 ? `${payments.length} paiements en retard` : 'Paiement en retard',
+  color: COLORS.late,
+  fields: payments.map((p) => ({ name: p.bookingId, value: `${plain(p.carName)} · départ le ${day(p.dueDate)} · ${dollars(p.amount)} à encaisser` })),
 });
 export const testAlert = () => ({ title: 'Test : les alertes du site arrivent bien ici', color: COLORS.new });
 
@@ -65,13 +72,15 @@ export function createDiscord() {
       if (!res.ok) throw new Error(res.status === 404 ? 'le webhook n’existe plus dans Discord' : `Discord a répondu HTTP ${res.status}`);
       status.lastSuccessAt = new Date().toISOString();
       status.lastError = null;
+      return true;
     } catch (err) {
       status.lastError = cleanStr(err && err.message, 200) || 'erreur inconnue';
       logSecurity('discord_alert_failed', { ip: 'server', severity: 'info', reason: status.lastError });
+      return false;
     }
   }
 
-  // Une alerte à la fois. N'échoue jamais : une panne de Discord ne doit pas bloquer une réservation
+  // Une alerte à la fois. Répond true si elle est partie. N'échoue jamais : une panne de Discord ne doit pas bloquer une réservation
   let queue = Promise.resolve();
   function notify(embed) {
     if (url) queue = queue.then(() => deliver(embed));

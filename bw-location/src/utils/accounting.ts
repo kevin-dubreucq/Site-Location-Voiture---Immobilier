@@ -28,6 +28,7 @@ export const JOURNAL_LABELS: Record<JournalRow['type'], string> = {
   loyer: 'Loyer',
   vente: 'Vente ou commission',
   caution_retenue: 'Caution retenue',
+  prime: 'Prime',
   salaire: 'Salaire',
   reparation: 'Réparation',
   achat: 'Achat',
@@ -45,10 +46,10 @@ const cell = (value: string | number) => {
 
 /** Télécharge les écritures en CSV (point-virgule + BOM : s'ouvre directement dans Excel en français). */
 export function downloadJournal(accounting: Accounting, week?: string) {
-  const header = ['Date', 'Semaine du', 'Activité', 'Type', 'Montant', 'Part B & W', 'Part propriétaire', 'Taxes', 'Client', 'Véhicule', 'Dossier', 'Détail', 'Employé'];
+  const header = ['Date', 'Semaine du', 'Activité', 'Type', 'Montant', 'Part B & W', 'Commission', 'Part propriétaire', 'Taxes', 'Client', 'Véhicule', 'Dossier', 'Détail', 'Employé'];
   const rows = accounting.journal
     .filter((r) => !week || r.week === week)
-    .map((r) => [r.date, r.week, SECTOR_LABELS[r.sector], JOURNAL_LABELS[r.type], r.amount, r.bw, r.owner, r.taxes, r.client, r.carName, r.bookingId, r.label, r.by]);
+    .map((r) => [r.date, r.week, SECTOR_LABELS[r.sector], JOURNAL_LABELS[r.type], r.amount, r.bw, r.commission ?? 0, r.owner, r.taxes, r.client, r.carName, r.bookingId, r.label, r.by]);
   const csv = '\ufeff' + [header, ...rows].map((r) => r.map(cell).join(';')).join('\r\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');

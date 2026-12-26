@@ -3,7 +3,7 @@ import { useBackToClose } from '../utils/useBackToClose';
 import React, { useEffect, useRef, useState } from 'react';
 import { amountDue, dollars } from '../utils/accounting';
 import { bookingDurationLabel } from '../utils/pricing';
-import { RECEIPT_STATES, formatDateTime, isUpcoming, paymentLabel, priceLines, receiptDeposit } from '../utils/receipt';
+import { RECEIPT_STATES, formatDateTime, isUpcoming, PAYMENT_LABELS, priceLines, receiptDeposit } from '../utils/receipt';
 import confetti from 'canvas-confetti';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Booking } from '../types';
@@ -84,7 +84,7 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto m-overlay">
+    <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto m-overlay">
       <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6 m-panel">
         
         {/* Modal Close Button */}
@@ -258,10 +258,12 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
                   <span>Caution, en plus du total</span>
                   <span className="font-semibold text-petrol-950 whitespace-nowrap">{dollars(receiptDeposit(booking))}</span>
                 </div>
-                <div className="flex justify-between gap-4">
-                  <span>Moyen de paiement, sur place</span>
-                  <span className="font-semibold text-petrol-950">{paymentLabel(booking)}</span>
-                </div>
+                {booking.paidWith && (
+                  <div className="flex justify-between gap-4">
+                    <span>Payé par</span>
+                    <span className="font-semibold text-petrol-950">{PAYMENT_LABELS[booking.paidWith]}</span>
+                  </div>
+                )}
               </>
             )}
           </div>

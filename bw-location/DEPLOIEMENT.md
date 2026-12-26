@@ -178,3 +178,17 @@ Un client doit se connecter avec son compte Discord pour réserver, proposer un 
 - Avec ton propre nom de domaine : ajoute aussi `DISCORD_REDIRECT_URI` = `https://ton-domaine.fr/api/auth/discord/callback`, et la même adresse dans *Redirects*.
 - Si la connexion échoue, cherche `discord_login` ou `Connexion Discord désactivée` dans les logs Render.
 - Rien à voir avec `DISCORD_WEBHOOK_URL`, qui sert aux alertes dans ton salon.
+
+## PDF de comptabilité dans le Google Sheet
+
+Chaque semaine terminée donne un PDF. Il est rangé dans un dossier Google Drive **« Comptabilité B&W »**, créé automatiquement et privé. L'onglet **« Comptabilité »** de la feuille, créé lui aussi tout seul, contient une ligne par semaine avec le lien du PDF. Aucun montant n'est écrit dans la feuille.
+
+**À faire une fois** (même script et même URL que « Location Externe »)
+1. Dans la feuille : *Extensions → Apps Script*. Remplace tout le contenu par celui de `google-apps-script/LocationExterne.gs`, puis enregistre.
+2. En haut, choisis la fonction **autoriser**, clique sur **Exécuter** et accepte l'accès à Google Drive.
+3. *Déployer → Gérer les déploiements → crayon → Version : Nouvelle version → Déployer*. L'URL ne change pas.
+
+**Bon à savoir**
+- Le PDF part dans l'heure qui suit la fin de la semaine (dimanche minuit), ou au réveil du site s'il était en veille. Si une semaine passée change, son PDF est remplacé.
+- Pour qu'un associé ouvre les PDF, partage le dossier avec son adresse Google. Voir la feuille ne suffit pas.
+- Tu peux déplacer ou renommer le dossier, mais pas l'onglet « Comptabilité ».

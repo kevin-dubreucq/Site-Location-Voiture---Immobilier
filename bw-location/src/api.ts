@@ -1,6 +1,6 @@
 // Petit client HTTP pour l'API B & W (server/index.mjs).
 // Toutes les écritures passent par ici : le serveur reste la source de vérité.
-import type { Accounting, AdminProperty, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ExternalListing, JournalRow, ListingInput, Property, PropertyInput, PublicReviews, ReviewInput, VehicleBlock } from './types';
+import type { Accounting, AdminProperty, AdminReview, Booking, BusyPeriod, BookingRequest, Car, ExternalListing, JournalRow, ListingInput, PaymentMethod, Property, PropertyInput, PublicReviews, ReviewInput, VehicleBlock } from './types';
 
 export class ApiError extends Error {
   status: number;
@@ -124,8 +124,8 @@ export const adminAccounting = () => request<Accounting>('GET', '/api/admin/acco
 const accountingWrite = (method: string, path: string, body?: unknown) =>
   request<Accounting>(method, `/api/admin/accounting/${path}`, body);
 
-export const adminPayInstallments = (items: { bookingId: string; number: number }[], date: string) =>
-  accountingWrite('POST', 'payments', { items, date });
+export const adminPayInstallments = (items: { bookingId: string; number: number }[], date: string, method: PaymentMethod) =>
+  accountingWrite('POST', 'payments', { items, date, method });
 export const adminAddEntry = (entry: { kind: string; amount: number; label: string; sector?: JournalRow['sector']; bookingId?: string; date: string }) =>
   accountingWrite('POST', 'entries', entry);
 export const adminSetDiscount = (bookingId: string, data: { unit: string; value: number; reason: string }) =>

@@ -5,6 +5,7 @@ import React from 'react';
 import { selectedOptionLabels } from '../data/rentalOptions';
 import { bookingDurationLabel } from '../utils/pricing';
 import { amountDue } from '../utils/accounting';
+import { PAYMENT_LABELS } from '../utils/receipt';
 import { Booking, BOOKING_STATUS_LABELS } from '../types';
 import { formatWall, lateLabel, parisNow } from '../utils/availability';
 import { locationLabel } from '../data/agencies';
@@ -16,7 +17,6 @@ import {
   User, 
   Phone, 
   Mail, 
-  CreditCard, 
   Calendar, 
   MapPin, 
   CheckCircle2, 
@@ -97,19 +97,6 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
         );
       default:
         return null;
-    }
-  };
-
-  const getPaymentLabel = (method: string) => {
-    switch (method) {
-      case 'cash_los_santos':
-        return '💵 Espèces / Cash In-Game';
-      case 'maze_bank':
-        return '🏦 Virement';
-      case 'facture_entreprise':
-        return '📑 Facture Entreprise / Faction';
-      default:
-        return '💵 Espèces';
     }
   };
 
@@ -383,14 +370,14 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
 
           {/* Section 4 : Montant In-Game & Mode de Paiement */}
           <div className="p-4 rounded-2xl bg-petrol-950 text-white space-y-3">
-            <div className="flex items-center justify-between gap-3 text-xs">
-              <span className="text-sand-300">Mode de règlement choisi par le client :</span>
-              <span className="font-bold text-sand-50 bg-petrol-900 px-3 py-1 rounded-lg border border-petrol-700">
-                {getPaymentLabel(booking.paymentMethodAtCounter)}
-              </span>
-            </div>
+            {booking.paidWith && (
+              <div className="flex items-center justify-between gap-3 text-xs pb-2 border-b border-petrol-800">
+                <span className="text-sand-300">Payé par :</span>
+                <span className="font-bold text-sand-50 bg-petrol-900 px-3 py-1 rounded-lg border border-petrol-700">{PAYMENT_LABELS[booking.paidWith]}</span>
+              </div>
+            )}
 
-            <div className="flex items-center justify-between text-xs pt-2 border-t border-petrol-800">
+            <div className="flex items-center justify-between text-xs">
               <span className="text-sand-300">Durée de la location :</span>
               <span className="font-bold text-white">{bookingDurationLabel(booking)}</span>
             </div>
