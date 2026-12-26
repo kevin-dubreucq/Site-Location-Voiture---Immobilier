@@ -59,11 +59,14 @@ function toUser(profile) {
 // Ce que gardent un dossier ou une demande : l'identifiant ne change jamais, le pseudo peut changer
 export const discordIdentity = ({ id, username, name }) => ({ id, username, name });
 
-export function createDiscordLogin({ secret }) {
+// versions = { [id Discord]: numéro } : la déconnexion augmente le numéro du compte, ce qui rend
+// inutilisables tous les cookies émis avant pour ce compte (y compris un cookie copié ailleurs).
+export function createDiscordLogin({ secret, versions = {}, saveVersions = async () => {} }) {
   const config = readConfig();
+  const versionOf = (id) => (Object.hasOwn(versions, id) ? versions[id] : 0);
 
   function sign(user) {
-    const payload = Buffer.from(JSON.stringify({ ...user, exp: Date.now() + SESSION_TTL_SEC * 1000 })).toString('base64url');
+    const payload = Buffer.from(JSON.stringify({ ...user, v: versionOf(user.id), exp: Date.now() + SESSION_TTL_SEC * 1000 })).toString('base64url');
     return `${payload}.${hmac(secret, payload)}`;
   }
 
@@ -71,8 +74,16 @@ export function createDiscordLogin({ secret }) {
   function user(cookies) {
     const [payload, signature, ...rest] = String(cookies[SESSION_COOKIE] || '').split('.');
     if (!config || !signature || rest.length || !safeEqual(signature, hmac(secret, payload))) return null;
-    const { exp, ...account } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return Date.now() < exp ? account : null;
+    const { exp, v = 0, ...account } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return Date.now() < exp && v === versionOf(account.id) ? account : null;
+  }
+
+  // Déconnexion : ferme la session sur tous les appareils de ce compte
+  async function logout(cookies) {
+    const account = user(cookies);
+    if (!account) return;
+    versions[account.id] = versionOf(account.id) + 1;
+    await saveVersions(versions);
   }
 
   // Départ vers Discord : `state` et le secret PKCE restent dans le navigateur qui a cliqué
@@ -121,5 +132,5 @@ export function createDiscordLogin({ secret }) {
     }
   }
 
-  return { enabled: Boolean(config), user, start, finish, logoutCookies: [sessionCookie('', 0)] };
+  return { enabled: Boolean(config), user, start, finish, logout, logoutCookies: [sessionCookie('', 0)] };
 }

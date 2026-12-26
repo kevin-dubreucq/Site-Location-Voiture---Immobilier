@@ -47,7 +47,7 @@ import {
   splitPrice,
   withOwner,
 } from './externalListings.mjs';
-import { bookingsDuring, buildBlock, busyConflict, busyPeriods, extendBooking, overlappingBlocks, overlappingBookings, parisNow, recentBlocks, tooManyBlocks, wallMs } from './availability.mjs';
+import { bookingsDuring, buildBlock, busyConflict, busyPeriods, extendBooking, MAX_PENDING_PER_CLIENT, overlappingBlocks, overlappingBookings, parisNow, pendingHoldsOf, recentBlocks, tooManyBlocks, wallMs } from './availability.mjs';
 import { createPhotoStore, withPhoto } from './photos.mjs';
 import { createDiscord, bookingAlert, cancelAlert, lateAlert, listingAlert, MAX_LATE_PER_ALERT, testAlert } from './discord.mjs';
 import { MAX_PROPERTIES, newPropertyId, publishedProperties, validateProperty } from './properties.mjs';
@@ -601,7 +601,11 @@ async function clientSessionSecret() {
   await store.set('client-auth', { sessionSecret });
   return sessionSecret;
 }
-const discordLogin = createDiscordLogin({ secret: await clientSessionSecret() });
+const discordLogin = createDiscordLogin({
+  secret: await clientSessionSecret(),
+  versions: (await store.get('client-sessions')) || {},
+  saveVersions: (versions) => persist('client-sessions', versions),
+});
 
 // Catalogue piloté par Google Sheets si GOOGLE_SHEET_CSV_URL est définie (voir server/sheetSync.mjs)
 const sheetSync = createSheetSync({ getDb: loadDb, saveDb });
@@ -744,6 +748,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (method === 'POST' && pathname === '/api/public/logout') {
+      await discordLogin.logout(parseCookies(req));
       return sendJson(res, 200, { success: true }, { 'Set-Cookie': discordLogin.logoutCookies });
     }
 
@@ -779,10 +784,15 @@ const server = http.createServer(async (req, res) => {
       if (result.error) return sendJson(res, 400, { error: result.error });
       const taken = busyConflict(db, result.booking);
       if (taken) return sendJson(res, 409, { error: `Ce véhicule n’est pas disponible du ${frenchWall(taken.from)} au ${frenchWall(taken.to)}. Choisissez d’autres dates.` });
+      if (pendingHoldsOf(db.bookings, client.id) >= MAX_PENDING_PER_CLIENT) {
+        return sendJson(res, 409, { error: `Vous avez déjà ${MAX_PENDING_PER_CLIENT} demandes en attente. Attendez notre réponse avant d’en envoyer une autre.` });
+      }
+      // Limite par appareil ET par compte Discord
       const hold = holdDatesLimiter.hit(clientIp);
-      if (!hold.allowed) {
+      const holdAccount = holdDatesLimiter.hit(`discord:${client.id}`);
+      if (!hold.allowed || !holdAccount.allowed) {
         logSecurity('rate_limit_booking', { ip: clientIp });
-        return tooMany(res, hold.retryAfterSec, 'Trop de réservations depuis cet appareil. Réessayez plus tard.');
+        return tooMany(res, Math.max(hold.allowed ? 0 : hold.retryAfterSec, holdAccount.allowed ? 0 : holdAccount.retryAfterSec), 'Trop de réservations depuis cet appareil. Réessayez plus tard.');
       }
       db.bookings.unshift(result.booking);
       await saveDb(db);
