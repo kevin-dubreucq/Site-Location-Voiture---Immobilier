@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Lock, LockOpen, Plus } from 'lucide-react';
-import { Accounting, AccountingWeek, Booking, JournalRow, UnpaidInstallment } from '../types';
+import { Accounting, AccountingWeek, Booking, JournalRow, PaymentMethod, Payout, UnpaidInstallment } from '../types';
 import * as api from '../api';
 import { JOURNAL_LABELS, SECTOR_LABELS, addDays, downloadJournal, dollars, formatDay, weekLabel } from '../utils/accounting';
+import { PAYMENT_LABELS } from '../utils/receipt';
 import { ActionDialog, DialogConfig, DialogField } from './accounting/ActionDialog';
 import { StatsView } from './accounting/StatsView';
 import { Button, Card, Row, Rows, Section } from './accounting/ui';
@@ -12,7 +13,7 @@ interface AdminAccountingPanelProps {
   failed: boolean;
   bookings: Booking[];
   onChange: (data: Accounting) => void;
-  /** Une remise modifie un dossier, pas seulement la comptabilité */
+  /** Une remise ou un paiement modifie un dossier, pas seulement la comptabilité */
   onBookingsChanged?: () => void;
   onOpenBooking: (booking: Booking) => void;
   onError?: (e: unknown) => void;
@@ -26,9 +27,11 @@ const STATE_LABELS: Record<UnpaidInstallment['state'], { text: string; className
   keys: { text: 'Clés non remises', className: 'text-stone-600' },
 };
 
+const PAYOUT_LABELS: Record<Payout['kind'], string> = { owner: 'Propriétaire', commission: 'Commission', taxes: '' };
+
 const sumOf = (list: { amount: number }[]) => list.reduce((t, x) => t + x.amount, 0);
 const emptyWeek = (start: string): AccountingWeek => ({
-  start, ca: 0, caVehicles: 0, caProperty: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, profit: 0, remaining: 0, closed: null,
+  start, ca: 0, caVehicles: 0, caProperty: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, commissions: 0, bonuses: 0, profit: 0, remaining: 0, employees: [], closed: null,
 });
 
 /** Comptabilité : le CA d'une semaine est l'argent reçu cette semaine-là, confirmé par un employé. */
@@ -53,6 +56,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
     if (!window.confirm(question)) return;
     try {
       onChange(await api.adminUndoAccounting(kind, id));
+      if (kind === 'payments') onBookingsChanged?.();
     } catch (e) {
       onError?.(e);
     }
@@ -63,16 +67,24 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
       title: 'Confirmer le paiement',
       description: `${items[0].client} a payé ${dollars(sumOf(items))}${items.length > 1 ? ` (${items.length} locations)` : ''}.`,
       submitLabel: 'Marquer comme payé',
-      fields: [dateField('Date du paiement')],
-      onSubmit: async (v) =>
-        onChange(await api.adminPayInstallments(items.map(({ bookingId, number }) => ({ bookingId, number })), v.date)),
+      fields: [
+        {
+          name: 'method', label: 'Moyen de paiement', type: 'select',
+          options: [{ value: '', label: 'Choisir…' }, ...Object.entries(PAYMENT_LABELS).map(([value, label]) => ({ value, label }))],
+        },
+        dateField('Date du paiement'),
+      ],
+      onSubmit: async (v) => {
+        onChange(await api.adminPayInstallments(items.map(({ bookingId, number }) => ({ bookingId, number })), v.date, v.method as PaymentMethod));
+        onBookingsChanged?.();
+      },
     });
 
   const openEntry = (expense: boolean) => {
     const kinds: JournalRow['type'][] = expense ? ['salaire', 'reparation', 'achat', 'autre'] : ['ajustement_plus', 'ajustement_moins', 'remboursement', 'amende', 'degats'];
     setDialog({
       title: expense ? 'Ajouter une dépense' : 'Ajouter un ajustement',
-      description: expense ? undefined : 'Un ajustement en moins ou un remboursement baisse le CA. Les autres l’augmentent. Pour baisser un prix pas encore payé, utilisez « Remise ».',
+      description: expense ? 'Les commissions des employés sont déjà comptées : ne les ajoutez pas ici en salaire.' : 'Un ajustement en moins ou un remboursement baisse le CA. Les autres l’augmentent. Pour baisser un prix pas encore payé, utilisez « Remise ».',
       submitLabel: 'Ajouter',
       fields: [
         { name: 'kind', label: 'Type', type: 'select', value: kinds[0], options: kinds.map((k) => ({ value: k, label: JOURNAL_LABELS[k] })) },
@@ -89,6 +101,20 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
         onChange(await api.adminAddEntry({ kind: v.kind, amount: Number(v.amount), label: v.label, sector: v.sector as JournalRow['sector'], bookingId: v.bookingId || undefined, date: v.date })),
     });
   };
+
+  // Dans une semaine passée, la date proposée est son dernier jour : la prime reste dans la semaine affichée
+  const openBonus = () =>
+    setDialog({
+      title: 'Ajouter une prime',
+      description: 'Elle s’ajoute à la commission et baisse le bénéfice de la semaine.',
+      submitLabel: 'Ajouter',
+      fields: [
+        { name: 'label', label: 'Employé et motif', type: 'text' },
+        { name: 'amount', label: 'Montant en $', type: 'number', min: 1 },
+        { ...dateField('Date'), value: start < data.currentWeek ? addDays(start, 6) : data.today },
+      ],
+      onSubmit: async (v) => onChange(await api.adminAddEntry({ kind: 'prime', amount: Number(v.amount), label: v.label, date: v.date })),
+    });
 
   // Dossiers auxquels il reste quelque chose à payer, ou qui ont déjà une remise à modifier
   const payable = bookings.filter(
@@ -213,8 +239,14 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
     { id: 'stats', label: 'Analyse' },
   ];
 
+  const deducted = [
+    week.commissions > 0 && `${dollars(week.commissions)} de commissions`,
+    week.owner > 0 && `${dollars(week.owner)} aux propriétaires`,
+    week.taxes > 0 && `${dollars(week.taxes)} de taxes`,
+  ].filter(Boolean);
   const weekUnpaid = data.unpaid.filter((p) => p.week === start);
   const weekJournal = data.journal.filter((r) => r.week === start);
+  const bonuses = weekJournal.filter((r) => r.type === 'prime');
   const rentedCars = new Set(weekJournal.filter((r) => r.type === 'paiement').map((r) => r.carId)).size;
   const propertyRows = weekJournal.filter((r) => r.type === 'loyer' || r.type === 'vente').length;
   const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
@@ -265,7 +297,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
             <Card
               label="Bénéfice"
               value={dollars(week.profit)}
-              note={week.owner + week.taxes > 0 ? `Après ${dollars(week.owner)} aux propriétaires et ${dollars(week.taxes)} de taxes` : 'CA moins dépenses'}
+              note={deducted.length ? `Après ${deducted.join(', ')}` : 'CA moins dépenses'}
             />
           </div>
 
@@ -277,6 +309,18 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
                 <span className="text-sm">Total</span>
                 <span className="text-lg font-serif whitespace-nowrap">{dollars(week.ca)}</span>
               </li>
+            </Rows>
+          </Section>
+
+          <Section title="Employés">
+            <Rows>
+              <Row title="Commissions" details={['Sur les locations encaissées cette semaine']} amount={dollars(week.commissions)} />
+              <Row
+                title="Primes"
+                details={bonuses.length ? bonuses.map((r) => `${r.label} : ${dollars(-r.amount)}`) : ['Aucune prime cette semaine']}
+                amount={dollars(week.bonuses)}
+                actions={!week.closed && start <= data.currentWeek && <Button onClick={openBonus}><Plus className="w-4 h-4" /> Prime</Button>}
+              />
             </Rows>
           </Section>
 
@@ -293,6 +337,16 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
               </Button>
             )}
           </div>
+
+          {start < data.currentWeek && (weekJournal.length > 0 || week.closed) && data.reports.enabled && (
+            <p className="text-xs text-stone-600">
+              {!data.reports.pending.includes(start)
+                ? 'Le PDF de cette semaine est rangé dans le Google Sheet, onglet « Comptabilité ».'
+                : data.reports.error
+                  ? `Le PDF de cette semaine n’est pas encore dans le Google Sheet : ${data.reports.error}.`
+                  : 'Le PDF de cette semaine sera mis à jour dans le Google Sheet d’ici une heure.'}
+            </p>
+          )}
 
           <Section title="Paiements attendus" empty={weekUnpaid.length === 0 ? 'Rien à encaisser sur cette semaine.' : undefined}>
             <Rows>{weekUnpaid.map(unpaidRow)}</Rows>
@@ -428,14 +482,14 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
 
       {view === 'payouts' && (
         <>
-          <Card label="Total à reverser" value={dollars(sumOf(data.outstanding))} note="Sur les locations de véhicules de particuliers déjà payées" />
+          <Card label="Total à reverser" value={dollars(sumOf(data.outstanding))} note="Commissions, propriétaires et taxes, sur les locations déjà payées" />
           <Section title="À verser" empty={data.outstanding.length === 0 ? 'Rien à reverser pour l’instant.' : undefined}>
             <Rows>
               {data.outstanding.map((g) => (
                 <Row
                   key={g.key}
                   title={g.name}
-                  details={[[g.phone, `${g.paymentIds.length} paiement${g.paymentIds.length > 1 ? 's' : ''} reçu${g.paymentIds.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')]}
+                  details={[[PAYOUT_LABELS[g.kind], g.phone, `${g.paymentIds.length} paiement${g.paymentIds.length > 1 ? 's' : ''} reçu${g.paymentIds.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')]}
                   amount={dollars(g.amount)}
                   actions={
                     <Button
@@ -464,7 +518,7 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
                   <Row
                     key={p.id}
                     title={p.name}
-                    details={[`Versé le ${formatDay(p.date)} par ${p.by}`]}
+                    details={[[`Versé le ${formatDay(p.date)} par ${p.by}`, PAYOUT_LABELS[p.kind]].filter(Boolean).join(' · ')]}
                     amount={dollars(p.amount)}
                     actions={<Button onClick={() => undo('Annuler ce versement ?', 'payouts', p.id)}>Annuler</Button>}
                   />

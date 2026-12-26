@@ -28,6 +28,8 @@ export interface TuningSpecs {
   turbo?: boolean;           // Turbo installé
 }
 
+export type PaymentMethod = 'cash_los_santos' | 'maze_bank' | 'facture_entreprise';
+
 export type RateType = 'jour' | 'semaine' | 'mois';
 
 export const RATE_LABELS: Record<RateType, { unit: string; units: string; days: number }> = {
@@ -111,7 +113,7 @@ export interface Booking {
   periods?: number;
   options: BookingOptions;
   driver: DriverInfo;
-  paymentMethodAtCounter: 'cash_los_santos' | 'maze_bank' | 'facture_entreprise';
+  paidWith?: PaymentMethod; // choisi par l'employé en cliquant sur « Payé »
   totalEstimatedPrice: number; // prix avant remise
   discount?: number; // remise en $, accordée depuis la comptabilité
   amountPaidOnline: 0; // Toujours 0$ en ligne
@@ -147,7 +149,7 @@ export interface BookingOverlap extends BusyPeriod {
 
 // Comptabilité admin, calculée par server/accounting.mjs. Semaines du lundi au dimanche.
 export type AdjustmentKind = 'remise' | 'remboursement' | 'amende' | 'degats' | 'ajustement_plus' | 'ajustement_moins';
-export type ExpenseKind = 'salaire' | 'reparation' | 'achat' | 'autre';
+export type ExpenseKind = 'prime' | 'salaire' | 'reparation' | 'achat' | 'autre';
 
 export interface AccountingTotals {
   ca: number; // argent reçu : paiements + ajustements
@@ -158,11 +160,14 @@ export interface AccountingTotals {
   expenses: number;
   taxes: number;
   owner: number;
-  profit: number; // CA − taxes − part des propriétaires − dépenses
+  commissions: number;
+  bonuses: number; // primes, déjà comptées dans expenses
+  profit: number; // CA − taxes − part des propriétaires − commissions − dépenses
 }
 
 export interface AccountingWeek extends AccountingTotals {
   start: string; // lundi, AAAA-MM-JJ
+  employees: EmployeeRevenue[];
   remaining: number; // échéances de la semaine pas encore payées
   closed: { by: string; at: string } | null;
 }
@@ -172,6 +177,14 @@ export interface VehicleRevenue {
   carName: string;
   amount: number;
   payments: number;
+}
+
+// Locations encaissées par un employé
+export interface EmployeeRevenue {
+  name: string;
+  amount: number;
+  payments: number;
+  commission: number;
 }
 
 export interface JournalRow {
@@ -185,6 +198,7 @@ export interface JournalRow {
   taxes: number;
   owner: number;
   bw: number;
+  commission?: number; // paiements de location seulement
   bookingId: string;
   client: string;
   carId: string;
@@ -229,7 +243,7 @@ export interface Deposit extends ExpectedDeposit {
 
 export interface OutstandingShare {
   key: string;
-  kind: 'owner' | 'taxes';
+  kind: 'owner' | 'taxes' | 'commission';
   name: string;
   phone: string;
   amount: number;
@@ -238,7 +252,7 @@ export interface OutstandingShare {
 
 export interface Payout {
   id: string;
-  kind: 'owner' | 'taxes';
+  kind: 'owner' | 'taxes' | 'commission';
   name: string;
   amount: number;
   date: string;
@@ -260,8 +274,9 @@ export interface Accounting {
   today: string;
   currentWeek: string;
   weeks: AccountingWeek[];
-  months: (AccountingTotals & { month: string; vehicles: VehicleRevenue[] })[];
+  months: (AccountingTotals & { month: string; vehicles: VehicleRevenue[]; employees: EmployeeRevenue[] })[];
   vehicles: VehicleRevenue[];
+  employees: EmployeeRevenue[];
   journal: JournalRow[];
   unpaid: UnpaidInstallment[];
   expectedDeposits: ExpectedDeposit[];
@@ -269,6 +284,7 @@ export interface Accounting {
   outstanding: OutstandingShare[];
   payouts: Payout[];
   discounts: Discount[];
+  reports: { enabled: boolean; error: string | null; pending: string[] }; // PDF des semaines dans Google Drive
 }
 
 export interface ListingOwner {
@@ -397,7 +413,6 @@ export interface BookingRequest {
   returnTime: string;
   options: BookingOptions;
   driver: DriverInfo;
-  paymentMethodAtCounter: Booking['paymentMethodAtCounter'];
 }
 
 export const BOOKING_STATUS_LABELS: Record<Booking['status'], string> = {

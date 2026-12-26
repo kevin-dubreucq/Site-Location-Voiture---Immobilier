@@ -6,6 +6,7 @@ import { bookingDurationLabel } from '../utils/pricing';
 import React, { useEffect, useState } from 'react';
 import { Accounting, Car, Booking, Property, PublicReviews } from '../types';
 import { amountDue, dollars } from '../utils/accounting';
+import { PAYMENT_LABELS } from '../utils/receipt';
 import { AdminReviewsPanel } from './AdminReviewsPanel';
 import { lateLabel } from '../utils/availability';
 import { AdminPlanningPanel } from './AdminPlanningPanel';
@@ -936,9 +937,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               {amountDue(booking)} $
                             </div>
                             {booking.discount && <div className="text-[11px] text-stone-500">Remise de {booking.discount} $ déduite</div>}
-                            <span className="text-[10px] text-stone-400">
-                              {booking.paymentMethodAtCounter === 'cash_los_santos' ? '💵 Cash' : booking.paymentMethodAtCounter === 'maze_bank' ? '🏦 Virement' : '📑 Facture'}
-                            </span>
+                            {booking.paidWith && <div className="text-[11px] text-stone-500">Payé par {PAYMENT_LABELS[booking.paidWith].toLowerCase()}</div>}
                           </td>
 
                           <td className="m-full p-3.5">

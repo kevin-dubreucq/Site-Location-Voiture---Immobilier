@@ -9,6 +9,8 @@ import { ownerKey } from './externalListings.mjs';
 import { cleanStr } from './security.mjs';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// Mêmes valeurs que PAYMENT_LABELS (src/utils/receipt.ts)
+const PAYMENT_METHODS = { cash_los_santos: 'espèces', maze_bank: 'virement', facture_entreprise: 'facture entreprise' };
 const PICKED_UP = ['clés_remises', 'terminée'];
 const ENDED = ['terminée', 'annulée'];
 
@@ -45,15 +47,19 @@ const ENTRY_KINDS = {
   ajustement_moins: { sign: -1 },
   loyer: { sign: 1, sector: 'immobilier' },
   vente: { sign: 1, sector: 'immobilier' },
+  prime: { expense: true },
   salaire: { expense: true },
   reparation: { expense: true },
   achat: { expense: true },
   autre: { expense: true },
 };
+// Commission de l'employé qui encaisse une location, prise sur la part de B & W (après taxes et part du propriétaire).
+// Le montant est enregistré avec le paiement : changer ce taux ne modifie pas les commissions passées.
+const COMMISSION_RATE = 0.7;
 const MAX_ENTRY = 1_000_000_000;
 
 export function emptyLedger() {
-  return { payments: [], entries: [], deposits: [], payouts: [], closedWeeks: {}, discounts: {} };
+  return { payments: [], entries: [], deposits: [], payouts: [], closedWeeks: {}, discounts: {}, lateAlerts: {}, weekReports: {} };
 }
 
 const clientOf = (booking) => ({
@@ -116,9 +122,9 @@ function buildJournal(ledger) {
   const rows = [];
   for (const p of ledger.payments) {
     rows.push({
-      id: p.id, type: 'paiement', sector: 'vehicules', date: p.date, amount: p.amount, taxes: p.taxes, owner: p.owner, bw: p.bw,
+      id: p.id, type: 'paiement', sector: 'vehicules', date: p.date, amount: p.amount, taxes: p.taxes, owner: p.owner, bw: p.bw, commission: p.commission || 0,
       bookingId: p.bookingId, client: p.client, carId: p.carId, carName: p.carName, by: p.by,
-      label: `${paymentLabel(p)}${p.discount ? `, remise de ${p.discount} $ déduite` : ''}`,
+      label: `${paymentLabel(p)}${p.method ? `, ${PAYMENT_METHODS[p.method]}` : ''}${p.discount ? `, remise de ${p.discount} $ déduite` : ''}`,
     });
   }
   for (const e of ledger.entries) {
@@ -140,17 +146,20 @@ function buildJournal(ledger) {
 }
 
 // ca = caVehicles + caProperty
-const emptyTotals = () => ({ ca: 0, caVehicles: 0, caProperty: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, profit: 0 });
+const emptyTotals = () => ({ ca: 0, caVehicles: 0, caProperty: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, commissions: 0, bonuses: 0, profit: 0 });
 function addToTotals(t, row) {
-  if (row.expense) t.expenses -= row.amount;
-  else {
+  if (row.expense) {
+    t.expenses -= row.amount;
+    if (row.type === 'prime') t.bonuses -= row.amount;
+  } else {
     t.ca += row.amount;
     t[row.sector === 'immobilier' ? 'caProperty' : 'caVehicles'] += row.amount;
     t[['paiement', 'loyer', 'vente'].includes(row.type) ? 'payments' : 'adjustments'] += row.amount;
   }
   t.taxes += row.taxes;
   t.owner += row.owner;
-  t.profit += row.bw; // CA − taxes − part des propriétaires − dépenses
+  t.commissions += row.commission || 0;
+  t.profit += row.bw - (row.commission || 0); // CA − taxes − part des propriétaires − commissions − dépenses
 }
 
 // Part B & W encaissée par véhicule (paiements de location seulement)
@@ -166,7 +175,21 @@ function rankVehicles(journal) {
   return [...cars.values()].sort((a, b) => b.amount - a.amount).slice(0, 10);
 }
 
-// Parts à reverser : une ligne par propriétaire, plus une pour les taxes
+// Locations encaissées par employé. Les paiements d'avant les commissions gardent le nom tapé à la main, sans commission.
+function rankEmployees(journal) {
+  const employees = new Map();
+  for (const r of journal) {
+    if (r.type !== 'paiement') continue;
+    if (!employees.has(r.by)) employees.set(r.by, { name: r.by, amount: 0, payments: 0, commission: 0 });
+    const e = employees.get(r.by);
+    e.amount += r.amount;
+    e.payments += 1;
+    e.commission += r.commission;
+  }
+  return [...employees.values()].sort((a, b) => b.amount - a.amount);
+}
+
+// À reverser : une ligne par propriétaire, une par employé (commissions), plus une pour les taxes
 function buildOutstanding(ledger) {
   const groups = new Map();
   const add = (key, base, p, amount) => {
@@ -178,6 +201,9 @@ function buildOutstanding(ledger) {
   for (const p of ledger.payments) {
     if (p.owner > 0 && !payoutOf(ledger, 'owner', p.id)) {
       add(`owner:${p.ownerKey}`, { kind: 'owner', name: p.ownerName, phone: p.ownerPhone }, p, p.owner);
+    }
+    if (p.commission > 0 && !payoutOf(ledger, 'commission', p.id)) {
+      add(`commission:${p.by}`, { kind: 'commission', name: p.by, phone: '' }, p, p.commission);
     }
     if (p.taxes > 0 && !payoutOf(ledger, 'taxes', p.id)) add('taxes', { kind: 'taxes', name: 'Taxes', phone: '' }, p, p.taxes);
   }
@@ -218,11 +244,14 @@ export function buildAccounting(db, now = new Date()) {
   return {
     today,
     currentWeek: mondayOf(today),
-    weeks: [...weeks.values()].sort((a, b) => a.start.localeCompare(b.start)),
+    weeks: [...weeks.values()]
+      .sort((a, b) => a.start.localeCompare(b.start))
+      .map((w) => ({ ...w, employees: rankEmployees(journal.filter((r) => r.week === w.start)) })),
     months: [...months.values()]
       .sort((a, b) => b.month.localeCompare(a.month))
-      .map(({ rows, ...m }) => ({ ...m, vehicles: rankVehicles(rows) })),
+      .map(({ rows, ...m }) => ({ ...m, vehicles: rankVehicles(rows), employees: rankEmployees(rows) })),
     vehicles: rankVehicles(journal),
+    employees: rankEmployees(journal),
     journal,
     unpaid,
     expectedDeposits,
@@ -234,6 +263,10 @@ export function buildAccounting(db, now = new Date()) {
       .map((b) => ({ bookingId: b.id, ...clientOf(b), ...carOf(b), amount: b.discount, used: usedDiscount(ledger, b.id), ...ledger.discounts[b.id] })),
   };
 }
+
+// Paiements en retard dont l'équipe n'a pas encore été prévenue. lateAlerts : dossier → numéro du paiement signalé
+export const newLatePayments = (db, now = new Date()) =>
+  buildAccounting(db, now).unpaid.filter((p) => p.state === 'late' && db.accounting.lateAlerts[p.bookingId] !== p.number);
 
 const fail = (error, status = 400) => ({ error, status });
 const newId = () => crypto.randomBytes(8).toString('hex');
@@ -268,6 +301,8 @@ export function applyAccounting(db, method, path, body, by, now = new Date()) {
     const bad = checkDated();
     if (bad) return bad;
     if (isClosed(date)) return fail(CLOSED, 409);
+    const { method: paidWith } = body;
+    if (!Object.hasOwn(PAYMENT_METHODS, String(paidWith))) return fail('Choisissez le moyen de paiement.');
     const items = Array.isArray(body.items) ? body.items.slice(0, 200) : [];
     if (items.length === 0) return fail('Aucun paiement choisi.');
     const added = [];
@@ -278,8 +313,8 @@ export function applyAccounting(db, method, path, body, by, now = new Date()) {
       const listing = booking.car.external && db.externalListings.find((l) => l.car.id === booking.car.id);
       added.push({
         id: newId(), bookingId: booking.id, number: p.number, dueDate: p.dueDate,
-        amount: p.amount, taxes: p.taxes, owner: p.owner, bw: p.bw, ...(p.discount > 0 && { discount: p.discount }),
-        ...clientOf(booking), ...carOf(booking), date, by, at: now.toISOString(),
+        amount: p.amount, taxes: p.taxes, owner: p.owner, bw: p.bw, commission: Math.round(p.bw * COMMISSION_RATE), ...(p.discount > 0 && { discount: p.discount }),
+        ...clientOf(booking), ...carOf(booking), date, by, at: now.toISOString(), method: paidWith,
         ...(p.owner > 0 && {
           ownerKey: listing ? ownerKey(listing.owner) : booking.car.id,
           ownerName: listing ? `${listing.owner.firstName} ${listing.owner.lastName}` : `Propriétaire de ${booking.car.name} (fiche supprimée)`,
@@ -288,6 +323,8 @@ export function applyAccounting(db, method, path, body, by, now = new Date()) {
       });
     }
     ledger.payments.push(...added);
+    // Copié sur le dossier : le client le voit sur son reçu
+    for (const { bookingId } of added) db.bookings.find((b) => b.id === bookingId).paidWith = paidWith;
     return {};
   }
 
@@ -295,10 +332,15 @@ export function applyAccounting(db, method, path, body, by, now = new Date()) {
     const p = ledger.payments.find((x) => x.id === id);
     if (!p) return fail('Paiement introuvable.', 404);
     if (isClosed(p.date)) return fail(CLOSED, 409);
-    if (payoutOf(ledger, 'owner', id) || payoutOf(ledger, 'taxes', id)) {
+    if (['owner', 'taxes', 'commission'].some((kind) => payoutOf(ledger, kind, id))) {
       return fail('Une part de ce paiement a déjà été versée. Annulez d’abord ce versement.', 409);
     }
     ledger.payments = ledger.payments.filter((x) => x.id !== id);
+    const booking = db.bookings.find((b) => b.id === p.bookingId);
+    if (booking) {
+      booking.paidWith = ledger.payments.filter((x) => x.bookingId === booking.id).at(-1)?.method;
+      if (!booking.paidWith) delete booking.paidWith;
+    }
     return {};
   }
 
@@ -402,7 +444,7 @@ export function applyAccounting(db, method, path, body, by, now = new Date()) {
     return {};
   }
 
-  // Versement à un propriétaire ou des taxes. Le client envoie les paiements qu'il a vus :
+  // Versement à un propriétaire, à un employé ou des taxes. Le client envoie les paiements qu'il a vus :
   // un paiement arrivé entre-temps n'est pas marqué comme versé.
   if (resource === 'payouts' && method === 'POST' && !id) {
     const bad = checkDated();

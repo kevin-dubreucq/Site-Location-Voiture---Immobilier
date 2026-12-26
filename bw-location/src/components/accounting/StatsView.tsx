@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Accounting } from '../../types';
 import { addDays, dollars, formatDay, monthLabel, weekLabel } from '../../utils/accounting';
-import { Card, Section } from './ui';
+import { Card, Row, Rows, Section } from './ui';
 
 const WEEKS_SHOWN = 8;
 
@@ -21,6 +21,7 @@ export const StatsView: React.FC<{ data: Accounting; onSelectWeek: (start: strin
 
   const months = [...new Set([data.today.slice(0, 7), ...data.months.map((m) => m.month)])].sort().reverse();
   const month = data.months.find((m) => m.month === period);
+  const employees = period === 'all' ? data.employees : month?.employees ?? [];
   const vehicles = period === 'all' ? data.vehicles : month?.vehicles ?? [];
 
   return (
@@ -72,10 +73,24 @@ export const StatsView: React.FC<{ data: Accounting; onSelectWeek: (start: strin
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             <Card label="CA encaissé" value={dollars(sum('ca'))} />
             <Card label="Dépenses" value={dollars(sum('expenses'))} />
-            <Card label="Bénéfice" value={dollars(sum('profit'))} note="Après taxes, propriétaires et dépenses" />
+            <Card label="Bénéfice" value={dollars(sum('profit'))} note="Après commissions, taxes, propriétaires et dépenses" />
           </div>
         );
       })()}
+
+      <Section title="Encaissé par employé" empty={employees.length === 0 ? 'Aucun paiement encaissé sur cette période.' : undefined}>
+        <Rows>
+          {employees.map((e) => (
+            <Row
+              key={e.name}
+              title={e.name}
+              details={[`${e.payments} paiement${e.payments > 1 ? 's' : ''} · commission de ${dollars(e.commission)}`]}
+              amount={dollars(e.amount)}
+            />
+          ))}
+        </Rows>
+      </Section>
+      <p className="text-xs text-stone-500">La commission va au compte qui marque la location comme payée : 70 % de la part de B & W.</p>
 
       <Section title="Véhicules qui rapportent le plus" empty={vehicles.length === 0 ? 'Aucun paiement encaissé sur cette période.' : undefined}>
         <ol className="divide-y divide-sand-200">
@@ -89,7 +104,7 @@ export const StatsView: React.FC<{ data: Accounting; onSelectWeek: (start: strin
           ))}
         </ol>
       </Section>
-      <p className="text-xs text-stone-500">Classement selon la part de B & W, avant dépenses.</p>
+      <p className="text-xs text-stone-500">Classement selon la part de B & W, avant commissions et dépenses.</p>
     </div>
   );
 };

@@ -141,8 +141,6 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
     specialRequests: ''
   });
 
-  // Le mode de règlement n'est plus demandé au client : virement (Maze Bank) par défaut
-  const paymentAtCounter = 'maze_bank' as const;
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -223,7 +221,6 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
         returnTime,
         options,
         driver,
-        paymentMethodAtCounter: paymentAtCounter,
       });
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : 'La réservation a échoué.');
