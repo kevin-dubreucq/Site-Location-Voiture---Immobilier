@@ -1,6 +1,6 @@
 // Dates déjà prises d'un véhicule. Marge et règle de chevauchement identiques à server/availability.mjs :
 // garder les deux identiques. Le serveur revérifie toujours à l'enregistrement.
-import type { BusyPeriod } from '../types';
+import type { Booking, BusyPeriod } from '../types';
 
 const TURNAROUND_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -36,5 +36,16 @@ export const parisNow = () => parisClock.format(new Date()).replace(' ', 'T');
 
 /** Nombre de jours (avec décimales) entre un jour à 00:00 et une heure « murale ». */
 export const daysFrom = (date: string, wall: string) => (wallMs(wall) - wallMs(`${date}T00:00`)) / DAY_MS;
+
+/** Retard d'un véhicule pas encore rendu, en texte (« 3 h », « 2 j 5 h »), ou null. */
+export const lateLabel = (b: Pick<Booking, 'status' | 'returnDate' | 'returnTime'>, now = parisNow()) => {
+  const minutes = b.status === 'clés_remises' ? (wallMs(now) - wallMs(`${b.returnDate}T${b.returnTime}`)) / 60_000 : 0;
+  if (minutes <= 0) return null;
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  if (days === 0) return `${hours} h`;
+  return hours % 24 === 0 ? `${days} j` : `${days} j ${hours % 24} h`;
+};
 
 export const formatWall = (wall: string) => `${wall.slice(8, 10)}/${wall.slice(5, 7)} à ${wall.slice(11, 16)}`;

@@ -47,7 +47,7 @@ import {
   splitPrice,
   withOwner,
 } from './externalListings.mjs';
-import { bookingsDuring, buildBlock, busyConflict, busyPeriods, overlappingBlocks, overlappingBookings, parisNow, recentBlocks, tooManyBlocks, wallMs } from './availability.mjs';
+import { bookingsDuring, buildBlock, busyConflict, busyPeriods, extendBooking, overlappingBlocks, overlappingBookings, parisNow, recentBlocks, tooManyBlocks, wallMs } from './availability.mjs';
 import { createPhotoStore, withPhoto } from './photos.mjs';
 import { createDiscord, bookingAlert, cancelAlert, listingAlert, testAlert } from './discord.mjs';
 import { MAX_PROPERTIES, newPropertyId, publishedProperties, validateProperty } from './properties.mjs';
@@ -1141,6 +1141,21 @@ const server = http.createServer(async (req, res) => {
         setBookingStatus(current, body.status);
         await saveDb(db);
         return sendJson(res, 200, { booking: adminBooking(db.bookings[idx], db) });
+      }
+
+      const extendMatch = pathname.match(/^\/api\/admin\/bookings\/([^/]+)\/return$/);
+      if (method === 'PUT' && extendMatch) {
+        const id = decodeId(extendMatch);
+        const body = await readJsonBody(req);
+        const db = loadDb();
+        const booking = db.bookings.find((b) => b.id === id);
+        if (!booking) return sendJson(res, 404, { error: 'Dossier introuvable.' });
+        const { status, error, taken } = extendBooking(db, booking, body);
+        if (taken) return sendJson(res, 409, { error: `Prolongation impossible : ce véhicule est pris ou bloqué du ${frenchWall(taken.from)} au ${frenchWall(taken.to)}.` });
+        if (error) return sendJson(res, status, { error });
+        await saveDb(db);
+        logSecurity('admin_extend_booking', { ip: clientIp, id, severity: 'info' });
+        return sendJson(res, 200, { booking: adminBooking(booking, db) });
       }
 
       if (method === 'DELETE' && bookingMatch) {

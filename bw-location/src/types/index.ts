@@ -104,6 +104,7 @@ export interface Booking {
   pickupTime: string;
   returnDate: string;
   returnTime: string;
+  originalReturn?: string; // retour prévu au départ (AAAA-MM-JJTHH:MM), si la location a été prolongée
   days: number;
   billed?: BilledPeriods; // découpage facturé, fixé par le serveur
   rateType?: RateType; // dossiers d'avant la conversion automatique : formule choisie

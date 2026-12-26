@@ -5,8 +5,9 @@ import React from 'react';
 import { selectedOptionLabels } from '../data/rentalOptions';
 import { bookingDurationLabel } from '../utils/pricing';
 import { Booking, BOOKING_STATUS_LABELS } from '../types';
-import { formatWall } from '../utils/availability';
+import { formatWall, lateLabel } from '../utils/availability';
 import { locationLabel } from '../data/agencies';
+import { ExtendBookingForm } from './ExtendBookingForm';
 import { GtaTuningBadge } from './GtaTuningBadge';
 import { 
   X, 
@@ -31,6 +32,7 @@ interface AdminBookingDetailModalProps {
   booking: Booking | null;
   onClose: () => void;
   onUpdateStatus: (bookingId: string, newStatus: Booking['status']) => void;
+  onExtend: (bookingId: string, returnDate: string, returnTime: string) => Promise<boolean>;
   onDeleteBooking: (bookingId: string) => void;
   onPrintVoucher: (booking: Booking) => void;
 }
@@ -39,12 +41,14 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
   booking,
   onClose,
   onUpdateStatus,
+  onExtend,
   onDeleteBooking,
   onPrintVoucher
 }) => {
   useBackToClose(booking !== null, onClose);
 
   if (!booking) return null;
+  const late = lateLabel(booking);
 
 
   const getStatusBadge = (status: Booking['status']) => {
@@ -195,6 +199,16 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               </button>
             </div>
           </div>
+
+          {late && (
+            <p role="alert" className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
+              <strong>En retard de {late}.</strong> Le retour était prévu le {formatWall(`${booking.returnDate}T${booking.returnTime}`)}. Client : {booking.driver.phone || 'téléphone non renseigné'}.
+            </p>
+          )}
+
+          {(booking.status === 'confirmée' || booking.status === 'clés_remises') && (
+            <ExtendBookingForm key={`${booking.id}-${booking.returnDate}-${booking.returnTime}`} booking={booking} onExtend={onExtend} />
+          )}
 
           {Boolean(booking.overlaps?.length) && (
             <div role="alert" className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1">
