@@ -85,6 +85,13 @@ Dans l'admin, le bouton **Comptes** (en haut à droite) permet de :
 
 **Mot de passe principal perdu** : sur Render → *Environment*, change `ADMIN_PASSWORD`, ajoute `ADMIN_RESET` = `1`, sauvegarde (le service redémarre). Une fois connecté, **supprime `ADMIN_RESET`**, sinon le compte principal est réinitialisé à chaque redémarrage. Les autres comptes ne sont pas touchés.
 
+**Double authentification** : dans **Comptes**, chacun peut l'activer pour son propre compte. Le site demande alors, en plus du mot de passe, un code à 6 chiffres affiché par une application (Google Authenticator, Microsoft Authenticator, Authy…). À l'activation, 10 codes de secours s'affichent une seule fois : garde-les ailleurs que sur le téléphone.
+
+**Téléphone perdu** :
+- avec un code de secours : à la connexion, clique sur « Téléphone perdu ? Utiliser un code de secours » ;
+- un employé sans code de secours : le compte principal retire sa double authentification dans **Comptes** ;
+- le compte principal sans code de secours : la procédure `ADMIN_RESET` ci-dessus la retire aussi.
+
 Modifier seulement `ADMIN_PASSWORD` ne suffit pas : une fois le compte créé, c'est la base qui fait foi.
 
 ## Sécurité
