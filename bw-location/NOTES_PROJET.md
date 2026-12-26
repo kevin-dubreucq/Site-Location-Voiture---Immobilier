@@ -30,7 +30,7 @@
   - **Publiques :** `GET /api/public/catalog`, `POST /api/public/bookings`, `POST /api/public/bookings/claim` (`{id, email}`), `POST /api/public/bookings/:id/cancel` (connexion Discord, voir §12)
   - **Auth :** `GET /api/admin/me`, `POST /api/admin/login`, `POST /api/admin/change-password`
   - **Protégées (cookie requis, + `X-CSRF-Token` en écriture) :** `POST /api/admin/logout`, `GET /api/admin/security-events`, `GET/PATCH/DELETE /api/admin/bookings`, `POST/PUT/DELETE /api/admin/cars`, `POST /api/admin/cars/reset`, `PUT /api/admin/categories`, `PUT /api/admin/collections`, `GET/POST /api/admin/sheet-sync`
-- **Réservations (serveur = source de vérité) :** le client envoie un `BookingRequest` (`carId`, dates, options, conducteur, paiement). Le serveur génère l'ID (`BW-AAAA-XXXXXX`, 6 caractères aléatoires), relit le véhicule dans `db.json` (refus si indisponible), recalcule `days` et `totalEstimatedPrice` (grille identique à `BookingModal.tsx`, à garder synchronisée) et force `status: en_attente`.
+- **Réservations (serveur = source de vérité) :** le client envoie un `BookingRequest` (`carId`, dates, options, conducteur, paiement). Le serveur génère l'ID (`BW-AAAA-XXXXXX`, 6 caractères aléatoires), relit le véhicule dans `db.json` (refus si indisponible), recalcule `days` et `totalEstimatedPrice` (voir §13) et force `status: en_attente`.
 - **Accès client à un dossier :** compte Discord obligatoire (voir §12). Annulation client possible seulement si `en_attente` ou `confirmée`.
 - **Validation admin :** statut de dossier limité aux 5 valeurs du type `Booking['status']`, véhicule = nom + prix requis, ID véhicule généré/dédoublonné côté serveur.
 
@@ -128,7 +128,7 @@
 
 ## 9. Comptabilité (23/12/2026)
 - Admin : onglet « Comptabilité » (`AdminAccountingPanel` + `src/components/accounting/`), textes, dates et export CSV dans `src/utils/accounting.ts`. Tout le calcul et toutes les règles sont dans `server/accounting.mjs`. Les données sont chargées par `AdminDashboard`, qui affiche aussi le CA de la semaine en haut.
-- **Dû** : recalculé depuis les dossiers. Un paiement le jour du départ, puis tous les 7 jours. Tarif semaine : parts égales ; tarif jour ou mois : prorata des jours ; options au forfait dans le premier paiement. `en_attente` ne compte pas. États : `late` (clés remises et date passée), `due`, `keys` (clés non remises). Annulation ou restitution anticipée : les échéances après `endedAt` disparaissent.
+- **Dû** : recalculé depuis les dossiers. Un paiement le jour du départ, puis tous les 7 jours. Prorata des jours (anciens dossiers à la formule semaine : parts égales) ; options au forfait dans le premier paiement. `en_attente` ne compte pas. États : `late` (clés remises et date passée), `due`, `keys` (clés non remises). Annulation ou restitution anticipée : les échéances après `endedAt` disparaissent.
 - **Payé** : écrit dans `db.accounting` (`payments`, `entries`, `deposits`, `payouts`, `closedWeeks`) avec une copie du client et du véhicule. Supprimer un dossier ou changer son statut ne modifie donc jamais ce qui est encaissé.
 - **CA d'une semaine** = argent reçu cette semaine-là (date du paiement, lundi → dimanche, heure de Paris) + amendes + dégâts + cautions retenues − remises − remboursements. **Bénéfice** = CA − taxes − part des propriétaires − dépenses. Les ajustements sont entièrement pour B & W, même sur un véhicule de particulier.
 - Clôture : semaines terminées seulement ; aucune écriture ne peut plus y être datée ni annulée. Réouverture possible, tracée dans le journal de sécurité.
@@ -164,3 +164,9 @@
 - **Dossiers d'avant, faits par email** : `POST /api/public/bookings/claim` (`{id, email}`) les rattache au compte connecté, une fois pour toutes. Automatique pour ceux gardés sur l'appareil (`bw_my_bookings_v2`, vidé ensuite), sinon formulaire dans « Mes réservations ». Les demandes de véhicules faites par email restent modifiables dans l'admin.
 - Une personne = son identifiant Discord, sinon son email (`ownerKey`, `clientKey` : une demande en attente par personne, regroupement en comptabilité). Le tableur reçoit « pseudo (identifiant) » dans la colonne « Email / Discord ».
 - Front : `src/utils/discordLogin.ts` (départ, retour au même endroit), `DiscordAccount.tsx` (bandeau), boutons dans `Navbar`.
+
+## 13. Prix selon la durée (26/12/2026)
+- La durée est convertie en mois de 30 jours, semaines et jours : `rentalPrice` dans `server/pricing.mjs` = `src/utils/pricing.ts`, à garder identiques. On retient le découpage le moins cher : 10 jours = 1 semaine + 3 jours, 5 ou 6 jours = 1 semaine, 20 jours = 1 mois (3 semaines dépassent le tarif mois).
+- Un véhicule sans tarif semaine ou mois reste au tarif jour. Les options par jour comptent les jours réels.
+- Le choix jour / semaine / mois de `BookingModal` ne sert qu'à choisir la durée : même durée, même prix.
+- `booking.billed` = `{mois, semaine, jour}` facturés. Les dossiers sans `billed` sont d'avant : leur prix ne change pas et le reçu garde leur formule (`rateType`, `periods`).

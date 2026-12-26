@@ -14,7 +14,7 @@ import { RATE_LABELS, type BusyPeriod, type RateType } from '../types';
 import { daysUntilFree, findConflict, formatWall, shiftDate } from '../utils/availability';
 import { AvailabilityCalendar } from './AvailabilityCalendar';
 import { RENTAL_OPTIONS, computeOptionsPrice, optionPrice } from '../data/rentalOptions';
-import { computeCarPrice, computePeriods, periodLabel, unitPrice } from '../utils/pricing';
+import { durationLabel, periodLabel, rentalPrice, unitPrice } from '../utils/pricing';
 import { 
   X, 
   ShieldCheck, 
@@ -92,7 +92,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
   const pickupAgency = LOCATION_TBD_ID;
   const returnAgency = LOCATION_TBD_ID;
 
-  // Formule de location : au jour, à la semaine ou au mois
+  // Façon de choisir la durée : une date de retour, ou un nombre de semaines ou de mois. Le prix ne dépend que de la durée.
   const [rateType, setRateType] = useState<RateType>('jour');
   const [periodCount, setPeriodCount] = useState(1);
   const [pickupDate, setPickupDate] = useState(defaultPickup);
@@ -146,10 +146,10 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // Calculate rental duration in days
+  // Durée en jours, comme le serveur (Z : le changement d’heure n’ajoute pas de jour)
   const calculateDays = () => {
-    const start = new Date(`${pickupDate}T${pickupTime}`);
-    const end = new Date(`${returnDate}T${returnTime}`);
+    const start = new Date(`${pickupDate}T${pickupTime}Z`);
+    const end = new Date(`${returnDate}T${returnTime}Z`);
     const diffMs = end.getTime() - start.getTime();
     if (diffMs <= 0) return 1;
     const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
@@ -159,9 +159,9 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
   const days = calculateDays();
 
   // Price calculation
-  const periods = computePeriods(rateType, days);
-  const baseCarPrice = computeCarPrice(car, rateType, days);
-  const durationLabel = rateType === 'jour' ? `${days} jour${days > 1 ? 's' : ''}` : periodLabel(rateType, periods);
+  const { billed, price: baseCarPrice } = rentalPrice(car, days);
+  const duration = durationLabel(days, billed);
+  const saved = car.pricePerDay * days - baseCarPrice;
   const optionsPrice = computeOptionsPrice(options, days);
 
   const totalEstimatedPrice = baseCarPrice + optionsPrice;
@@ -221,7 +221,6 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
         pickupTime,
         returnDate,
         returnTime,
-        rateType,
         options,
         driver,
         paymentMethodAtCounter: paymentAtCounter,
@@ -441,10 +440,15 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                 onPickDay={(date) => moveTrip((Date.parse(date) - Date.parse(pickupDate)) / 86400000)}
               />
 
-              <div className="p-3.5 rounded-xl bg-petrol-900/5 border border-petrol-900/10 flex items-center justify-between text-xs">
-                <span className="font-medium text-petrol-950">Durée : <strong className="text-terracotta-600">{durationLabel}</strong></span>
+              <div className="p-3.5 rounded-xl bg-petrol-900/5 border border-petrol-900/10 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
+                <span className="font-medium text-petrol-950">Durée : <strong className="text-terracotta-600">{duration}</strong></span>
                 <span className="font-semibold text-petrol-950">Sous-total véhicule : {baseCarPrice} €</span>
               </div>
+              {saved > 0 && (
+                <p className="text-xs text-stone-600">
+                  Tarif {billed.mois > 0 ? 'mois' : 'semaine'} appliqué automatiquement : {saved} € de moins qu’au tarif jour.
+                </p>
+              )}
             </div>
           )}
 
@@ -623,7 +627,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
               {/* Order breakdown */}
               <div className="bg-sand-50 p-4 rounded-2xl border border-sand-200 text-xs space-y-2">
                 <div className="flex justify-between text-stone-600">
-                  <span>Véhicule : {car.name} ({durationLabel})</span>
+                  <span>Véhicule : {car.name} ({duration})</span>
                   <span className="font-semibold text-petrol-950">{baseCarPrice} €</span>
                 </div>
 

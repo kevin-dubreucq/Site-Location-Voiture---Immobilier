@@ -34,6 +34,7 @@ import {
   PHOTO_PATH_RE,
 } from './security.mjs';
 import { validateReview, buildReview, withReview, publicReviews } from './reviews.mjs';
+import { rentalPrice } from './pricing.mjs';
 import { OPTION_KEYS, computeOptionsPrice } from './rentalOptions.mjs';
 import {
   LISTING_STATUSES,
@@ -324,39 +325,17 @@ function generateBookingId(existing) {
 }
 
 function computeDays(pickupDate, pickupTime, returnDate, returnTime) {
-  const start = new Date(`${pickupDate}T${pickupTime}`);
-  const end = new Date(`${returnDate}T${returnTime}`);
+  const start = new Date(`${pickupDate}T${pickupTime}Z`);
+  const end = new Date(`${returnDate}T${returnTime}Z`);
   const diffMs = end.getTime() - start.getTime();
   if (diffMs <= 0) return 1;
   return Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
 }
 
-// Formule jour / semaine / mois : nombre de périodes facturées (arrondi au-dessus)
-const RATE_DAYS = { jour: 1, semaine: 7, mois: 30 };
-function computePeriods(rateType, days) {
-  return Math.max(1, Math.ceil(days / RATE_DAYS[rateType]));
-}
-
-// Tarif du véhicule pour la formule choisie (sans tarif semaine / mois : tarif jour × nb de jours)
-function computeCarPrice(car, rateType, days) {
-  const periods = computePeriods(rateType, days);
-  if (rateType === 'semaine' && car.pricePerWeek) return car.pricePerWeek * periods;
-  if (rateType === 'mois' && car.pricePerMonth) return car.pricePerMonth * periods;
-  return car.pricePerDay * periods * RATE_DAYS[rateType];
-}
-
-// Same pricing grid as BookingModal.tsx / utils/pricing.ts (keep both in sync)
-function computeTotalPrice(car, days, options, rateType = 'jour') {
-  return (
-    computeCarPrice(car, rateType, days) +
-    computeOptionsPrice(options, days)
-  );
-}
-
 function buildBookingFromRequest(body, db, discordUser) {
   const v = validateBookingRequest(body);
   if (v.error) return { error: v.error };
-  const { carId, pickupDate, returnDate, pickupTime, returnTime, rateType, pickupAgency, returnAgency, driver } = v.data;
+  const { carId, pickupDate, returnDate, pickupTime, returnTime, pickupAgency, returnAgency, driver } = v.data;
 
   const car = [...photoCars(db), ...publishedCars(db.externalListings)].find((c) => c.id === carId);
   if (!car) return { error: 'Véhicule introuvable.' };
@@ -370,6 +349,7 @@ function buildBookingFromRequest(body, db, discordUser) {
     : 'maze_bank'; // virement par défaut
 
   const days = computeDays(pickupDate, pickupTime, returnDate, returnTime);
+  const rental = rentalPrice(car, days);
 
   return {
     booking: {
@@ -382,14 +362,13 @@ function buildBookingFromRequest(body, db, discordUser) {
       returnDate,
       returnTime,
       days,
-      rateType,
-      periods: computePeriods(rateType, days),
+      billed: rental.billed, // mois, semaines et jours facturés
       options,
       driver,
       paymentMethodAtCounter,
-      totalEstimatedPrice: computeTotalPrice(car, days, options, rateType),
+      totalEstimatedPrice: rental.price + computeOptionsPrice(options, days),
       // Véhicule de particulier : partage du prix de location, hors options
-      ...(car.external ? { split: splitPrice(computeCarPrice(car, rateType, days)) } : {}),
+      ...(car.external ? { split: splitPrice(rental.price) } : {}),
       amountPaidOnline: 0,
       createdAt: new Date().toISOString(),
       status: 'en_attente',
