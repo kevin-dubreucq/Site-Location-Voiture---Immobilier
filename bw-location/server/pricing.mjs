@@ -78,3 +78,21 @@ export function ratesFromNewPrice(newPrice, { tuning, category, collection }) {
     pricePerMonth: monthFromWeek(pricePerWeek),
   };
 }
+
+// --- Prix d'une location (flotte et particuliers) ---
+// La durée est convertie en mois (30 jours), semaines et jours, et on retient le découpage le moins cher :
+// 10 jours = 1 semaine + 3 jours, mais 5 jours = 1 semaine, car 5 × jour dépasse le tarif semaine.
+// Rester plus longtemps ne coûte donc jamais moins cher. Même calcul que src/utils/pricing.ts.
+export function rentalPrice(car, days) {
+  const { pricePerDay, pricePerWeek, pricePerMonth } = car;
+  let best = null;
+  for (let mois = 0; mois <= (pricePerMonth ? Math.ceil(days / 30) : 0); mois++) {
+    const afterMonths = Math.max(0, days - mois * 30);
+    for (let semaine = 0; semaine <= (pricePerWeek ? Math.ceil(afterMonths / 7) : 0); semaine++) {
+      const jour = Math.max(0, afterMonths - semaine * 7);
+      const price = mois * (pricePerMonth || 0) + semaine * (pricePerWeek || 0) + jour * pricePerDay;
+      if (!best || price < best.price) best = { billed: { mois, semaine, jour }, price };
+    }
+  }
+  return best;
+}
