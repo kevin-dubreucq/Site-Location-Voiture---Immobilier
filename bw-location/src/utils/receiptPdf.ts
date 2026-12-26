@@ -1,39 +1,11 @@
 import { jsPDF } from 'jspdf';
 import { locationLabel } from '../data/agencies';
-import { CONTACTS } from '../data/contacts';
 import type { Booking } from '../types';
 import { amountDue, dollars } from './accounting';
+import { COL, COL_W, GREY, INK, MARGIN, PAGE_H, PAPER, RIGHT, WIDTH, clean, pdfTools } from './pdf';
 import { NO_REFUND, RECEIPT_STATES, extensionNote, formatDateTime, isUpcoming, priceLines, settlementLines, showNoRefund } from './receipt';
 
-// Reçu en PDF, une page A4 (en mm), deux s'il est très chargé. Chargé seulement au clic : jsPDF est lourd.
-const PAGE_W = 210;
-const PAGE_H = 297;
-const MARGIN = 16;
-const RIGHT = PAGE_W - MARGIN;
-const WIDTH = PAGE_W - 2 * MARGIN;
-const COL = WIDTH / 2 + 4; // début de la deuxième colonne, depuis la marge
-const COL_W = WIDTH / 2 - 4;
-
-const INK = '#09090b';
-const GREY = '#5c5c66';
-const GOLD = '#8c6d35';
-const LINE = '#d6d3cb';
-const PAPER = '#f3f2ee';
-
-// Les polices du PDF ne connaissent que l'alphabet occidental : ć devient c, un emoji disparaît
-const WESTERN = /[\x20-\x7e\xa0-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/;
-const clean = (text: string) =>
-  Array.from(text.normalize('NFC').replace(/\s+/g, ' '))
-    .map((c) => (WESTERN.test(c) ? c : Array.from(c.normalize('NFD')).filter((d) => WESTERN.test(d)).join('')))
-    .join('')
-    .trim();
-
-async function loadLogo() {
-  const img = new Image();
-  img.src = `${import.meta.env.BASE_URL}bw-logo-nav.png`;
-  await img.decode();
-  return img;
-}
+// Reçu en PDF, une page A4, deux s'il est très chargé. Chargé seulement au clic : jsPDF est lourd.
 
 /** qrCode : image PNG du QR code du dossier, absente si le reçu n'est plus à présenter. */
 export async function buildReceiptPdf(booking: Booking, qrCode?: string): Promise<jsPDF> {
@@ -43,41 +15,11 @@ export async function buildReceiptPdf(booking: Booking, qrCode?: string): Promis
   doc.setProperties({ title: `Reçu ${booking.id}`, author: 'B & W' });
   doc.setLanguage('fr');
 
-  const style = (size: number, color = INK, bold = false) => {
-    doc.setFont('helvetica', bold ? 'bold' : 'normal');
-    doc.setFontSize(size);
-    doc.setTextColor(color);
-  };
-  // Écrit un texte sur `max` lignes au plus et renvoie la hauteur prise
-  const write = (text: string, x: number, y: number, width: number, max = 2) => {
-    const all: string[] = doc.splitTextToSize(clean(text), width);
-    const lines = all.slice(0, max);
-    if (all.length > max) lines[max - 1] = `${lines[max - 1].slice(0, -1).trimEnd()}…`;
-    doc.text(lines, x, y);
-    return lines.length * doc.getFontSize() * 0.3528 * 1.15;
-  };
-  const right = (text: string, y: number) => doc.text(clean(text), RIGHT, y, { align: 'right' });
-  const rule = (y: number) => {
-    doc.setDrawColor(LINE);
-    doc.setLineWidth(0.2);
-    doc.line(MARGIN, y, RIGHT, y);
-  };
-  const heading = (text: string, x: number, y: number) => {
-    style(9, GOLD, true);
-    doc.text(text, x, y);
-  };
-
-  // En-tête noir : le logo est clair
-  doc.setFillColor(INK);
-  doc.rect(0, 0, PAGE_W, 36, 'F');
-  // Le reçu reste utile sans son logo
-  const logo = await loadLogo().catch(() => null);
-  if (logo) doc.addImage(logo, 'PNG', MARGIN, 8, (20 * logo.naturalWidth) / logo.naturalHeight, 20);
-  style(17, '#ffffff', true);
-  right('Reçu de réservation', 16);
-  style(10, '#e9d6ae');
-  right(`Dossier ${booking.id}`, 23);
-  right(`Demande du ${new Date(booking.createdAt).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })}`, 28.5);
+  const { style, write, right, rule, heading, header, footer } = pdfTools(doc);
+  await header('Reçu de réservation', [
+    `Dossier ${booking.id}`,
+    `Demande du ${new Date(booking.createdAt).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })}`,
+  ]);
 
   let y = 46;
   style(12, INK, true);
@@ -194,9 +136,7 @@ export async function buildReceiptPdf(booking: Booking, qrCode?: string): Promis
     if (qrCode) doc.addImage(qrCode, 'PNG', RIGHT - 30, y - 9, 30, 30);
   }
 
-  rule(PAGE_H - 20);
-  style(9, GREY);
-  doc.text(clean(`B & W  •  ${CONTACTS.map((c) => `${c.name} : ${c.phone}`).join('  •  ')}`), PAGE_W / 2, PAGE_H - 13, { align: 'center' });
+  footer();
   return doc;
 }
 
