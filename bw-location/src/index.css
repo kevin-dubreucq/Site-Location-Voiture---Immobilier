@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Polices servies par le site : aucun appel à Google */
+@import "@fontsource-variable/saira/wdth.css";
+@import "@fontsource-variable/hanken-grotesk/wght.css";
 
 /*
  * Design « Carbone & Champagne » (proposition premium du 19/12/2026)
@@ -8,10 +11,10 @@
  * fenêtres (réservation, admin…) suivent la nouvelle palette sans être réécrites.
  */
 @theme {
-  --font-sans: 'Hanken Grotesk', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-serif: 'Saira', 'Hanken Grotesk', system-ui, sans-serif;
-  --font-display: 'Saira', 'Hanken Grotesk', system-ui, sans-serif;
-  --font-mono: 'Saira', 'Hanken Grotesk', system-ui, sans-serif;
+  --font-sans: 'Hanken Grotesk Variable', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: 'Saira Variable', 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --font-display: 'Saira Variable', 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --font-mono: 'Saira Variable', 'Hanken Grotesk Variable', system-ui, sans-serif;
 
   /* Noirs graphite (ex-« petrol ») */
   --color-petrol-950: #09090b;
