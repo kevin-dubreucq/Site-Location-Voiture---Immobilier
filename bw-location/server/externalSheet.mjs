@@ -59,14 +59,14 @@ export function sheetRows(listings) {
     });
 }
 
-async function send(url, token, rows) {
+async function send(url, token, payload) {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   let res = await fetch(url, {
     method: 'POST',
     redirect: 'manual',
     signal,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(token ? { token, rows } : { rows }),
+    body: JSON.stringify(token ? { token, ...payload } : payload),
   });
   // Apps Script répond par une redirection vers la page qui contient le résultat
   if (res.status >= 300 && res.status < 400) {
@@ -106,7 +106,7 @@ export function createExternalSheet({ getListings }) {
     do {
       again = false;
       try {
-        await send(url, token, sheetRows(getListings()));
+        await send(url, token, { rows: sheetRows(getListings()) });
         status.lastSuccessAt = new Date().toISOString();
         status.lastError = null;
       } catch (err) {
@@ -125,5 +125,13 @@ export function createExternalSheet({ getListings }) {
     }, RETRY_MS).unref();
   }
 
-  return { push, start, status: () => ({ ...status }) };
+  // PDF de comptabilité d'une semaine : le script le range dans un dossier Drive privé et met son lien dans l'onglet « Comptabilité »
+  async function sendWeekPdf(start, name, pdf) {
+    await send(url, token, { compta: { start, name, pdf: pdf.toString('base64') } }).catch((err) => {
+      // Réponse de l'ancien script, qui ne connaît que la liste des véhicules
+      throw err.message === 'liste invalide' ? new Error('le script Google est à mettre à jour (voir DEPLOIEMENT.md)') : err;
+    });
+  }
+
+  return { push, sendWeekPdf, start, status: () => ({ ...status }) };
 }

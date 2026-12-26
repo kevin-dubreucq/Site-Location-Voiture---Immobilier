@@ -165,6 +165,7 @@ export interface AccountingTotals {
 
 export interface AccountingWeek extends AccountingTotals {
   start: string; // lundi, AAAA-MM-JJ
+  employees: EmployeeRevenue[];
   remaining: number; // échéances de la semaine pas encore payées
   closed: { by: string; at: string } | null;
 }
@@ -281,6 +282,7 @@ export interface Accounting {
   outstanding: OutstandingShare[];
   payouts: Payout[];
   discounts: Discount[];
+  reports: { enabled: boolean; error: string | null; pending: string[] }; // PDF des semaines dans Google Drive
 }
 
 export interface ListingOwner {

@@ -52,6 +52,7 @@ import { createPhotoStore, withPhoto } from './photos.mjs';
 import { createDiscord, bookingAlert, cancelAlert, lateAlert, listingAlert, MAX_LATE_PER_ALERT, testAlert } from './discord.mjs';
 import { MAX_PROPERTIES, newPropertyId, publishedProperties, validateProperty } from './properties.mjs';
 import { createExternalSheet } from './externalSheet.mjs';
+import { buildWeekPdf, pendingWeekReports, weekName } from './weekReport.mjs';
 import { applyAccounting, buildAccounting, emptyLedger, hasLedgerEntry, newLatePayments, setBookingStatus } from './accounting.mjs';
 
 // Vérifie les variables d'environnement avant tout (bloque le démarrage en production si invalide)
@@ -615,7 +616,7 @@ const externalSheet = createExternalSheet({ getListings: () => dbCache.externalL
 const discord = createDiscord();
 
 // Paiements en retard : chacun est signalé une seule fois, et de nouveau essayé si Discord n'a pas répondu
-const LATE_CHECK_MS = 60 * 60 * 1000;
+const HOURLY_MS = 60 * 60 * 1000;
 async function alertLatePayments() {
   if (!discord.status().enabled) return;
   const late = newLatePayments(dbCache).slice(0, MAX_LATE_PER_ALERT);
@@ -625,6 +626,34 @@ async function alertLatePayments() {
   await saveDb(db);
 }
 const checkLatePayments = () => alertLatePayments().catch((err) => console.error('Alerte de retard impossible :', err.message));
+
+// PDF des semaines terminées : envoyé une fois la semaine finie, puis de nouveau si elle change (paiement annulé, clôture…)
+let weekReportsRunning = false;
+let weekReportsError = null;
+async function sendWeekReports() {
+  if (weekReportsRunning || !externalSheet.status().enabled) return;
+  weekReportsRunning = true;
+  try {
+    for (const report of pendingWeekReports(dbCache)) {
+      const { start } = report.week;
+      await externalSheet.sendWeekPdf(start, weekName(start), await buildWeekPdf(report));
+      const db = loadDb();
+      db.accounting.weekReports[start] = report.hash;
+      await saveDb(db);
+    }
+    weekReportsError = null;
+  } catch (err) {
+    weekReportsError = cleanStr(err && err.message, 300) || 'erreur inconnue';
+    logSecurity('week_report_failed', { ip: 'server', severity: 'info', reason: weekReportsError });
+  } finally {
+    weekReportsRunning = false;
+  }
+}
+const accountingView = (db) => ({
+  ...buildAccounting(db),
+  reports: { enabled: externalSheet.status().enabled, error: weekReportsError, pending: pendingWeekReports(db).map((r) => r.week.start) },
+});
+
 const SHEET_LOCKED_MSG = 'Le catalogue est géré depuis Google Sheets : modifie la feuille, le site se met à jour tout seul.';
 
 const server = http.createServer(async (req, res) => {
@@ -1108,7 +1137,7 @@ const server = http.createServer(async (req, res) => {
 
       // Comptabilité : lecture, puis écritures (voir server/accounting.mjs)
       if (method === 'GET' && pathname === '/api/admin/accounting') {
-        return sendJson(res, 200, buildAccounting(dbCache));
+        return sendJson(res, 200, accountingView(dbCache));
       }
       if (isWrite && pathname.startsWith('/api/admin/accounting/')) {
         const body = method === 'DELETE' ? null : await readJsonBody(req, 32 * 1024);
@@ -1117,11 +1146,12 @@ const server = http.createServer(async (req, res) => {
         const { error, status } = applyAccounting(db, method, path, body, session.email);
         if (error) return sendJson(res, status, { error });
         await saveDb(db);
+        if (path[0] === 'weeks') sendWeekReports(); // en arrière-plan : la réponse n'attend pas Google
         // Les annulations, réouvertures et remises laissent une trace dans le journal de sécurité
         if (method === 'DELETE' || path[0] === 'discounts' || (path[0] === 'weeks' && body.closed === false)) {
           logSecurity(path[0] === 'discounts' ? 'admin_accounting_discount' : 'admin_accounting_undo', { ip: clientIp, path: pathname.slice(0, 200), severity: 'info' });
         }
-        return sendJson(res, 200, buildAccounting(db));
+        return sendJson(res, 200, accountingView(db));
       }
 
       const bookingMatch = pathname.match(/^\/api\/admin\/bookings\/([^/]+)$/);
@@ -1421,7 +1451,9 @@ server.listen(PORT, HOST, () => {
   sheetSync.start();
   externalSheet.start();
   checkLatePayments();
-  setInterval(checkLatePayments, LATE_CHECK_MS);
+  setInterval(checkLatePayments, HOURLY_MS);
+  sendWeekReports();
+  setInterval(sendWeekReports, HOURLY_MS);
 });
 
 async function shutdown() {

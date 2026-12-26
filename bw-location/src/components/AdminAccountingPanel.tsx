@@ -30,7 +30,7 @@ const PAYOUT_LABELS: Record<Payout['kind'], string> = { owner: 'Propriétaire', 
 
 const sumOf = (list: { amount: number }[]) => list.reduce((t, x) => t + x.amount, 0);
 const emptyWeek = (start: string): AccountingWeek => ({
-  start, ca: 0, caVehicles: 0, caProperty: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, commissions: 0, bonuses: 0, profit: 0, remaining: 0, closed: null,
+  start, ca: 0, caVehicles: 0, caProperty: 0, payments: 0, adjustments: 0, expenses: 0, taxes: 0, owner: 0, commissions: 0, bonuses: 0, profit: 0, remaining: 0, employees: [], closed: null,
 });
 
 /** Comptabilité : le CA d'une semaine est l'argent reçu cette semaine-là, confirmé par un employé. */
@@ -327,6 +327,16 @@ export const AdminAccountingPanel: React.FC<AdminAccountingPanelProps> = ({ data
               </Button>
             )}
           </div>
+
+          {start < data.currentWeek && (weekJournal.length > 0 || week.closed) && data.reports.enabled && (
+            <p className="text-xs text-stone-600">
+              {!data.reports.pending.includes(start)
+                ? 'Le PDF de cette semaine est rangé dans le Google Sheet, onglet « Comptabilité ».'
+                : data.reports.error
+                  ? `Le PDF de cette semaine n’est pas encore dans le Google Sheet : ${data.reports.error}.`
+                  : 'Le PDF de cette semaine sera mis à jour dans le Google Sheet d’ici une heure.'}
+            </p>
+          )}
 
           <Section title="Paiements attendus" empty={weekUnpaid.length === 0 ? 'Rien à encaisser sur cette semaine.' : undefined}>
             <Rows>{weekUnpaid.map(unpaidRow)}</Rows>

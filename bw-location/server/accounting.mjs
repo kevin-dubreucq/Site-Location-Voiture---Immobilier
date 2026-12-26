@@ -57,7 +57,7 @@ const COMMISSION_RATE = 0.7;
 const MAX_ENTRY = 1_000_000_000;
 
 export function emptyLedger() {
-  return { payments: [], entries: [], deposits: [], payouts: [], closedWeeks: {}, discounts: {}, lateAlerts: {} };
+  return { payments: [], entries: [], deposits: [], payouts: [], closedWeeks: {}, discounts: {}, lateAlerts: {}, weekReports: {} };
 }
 
 const clientOf = (booking) => ({
@@ -242,7 +242,9 @@ export function buildAccounting(db, now = new Date()) {
   return {
     today,
     currentWeek: mondayOf(today),
-    weeks: [...weeks.values()].sort((a, b) => a.start.localeCompare(b.start)),
+    weeks: [...weeks.values()]
+      .sort((a, b) => a.start.localeCompare(b.start))
+      .map((w) => ({ ...w, employees: rankEmployees(journal.filter((r) => r.week === w.start)) })),
     months: [...months.values()]
       .sort((a, b) => b.month.localeCompare(a.month))
       .map(({ rows, ...m }) => ({ ...m, vehicles: rankVehicles(rows), employees: rankEmployees(rows) })),
