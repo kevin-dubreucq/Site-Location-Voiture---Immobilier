@@ -32,6 +32,8 @@ import {
 
 interface AdminBookingDetailModalProps {
   booking: Booking | null;
+  contractBookings: Booking[]; // dossiers de la même demande, celui-ci compris
+  onSelectBooking: (bookingId: string) => void;
   onClose: () => void;
   onUpdateStatus: (bookingId: string, newStatus: Booking['status']) => void;
   onExtend: (bookingId: string, returnDate: string, returnTime: string) => Promise<boolean>;
@@ -42,6 +44,8 @@ interface AdminBookingDetailModalProps {
 
 export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = ({
   booking,
+  contractBookings,
+  onSelectBooking,
   onClose,
   onUpdateStatus,
   onExtend,
@@ -196,6 +200,28 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               )}
             </div>
           </div>
+
+          {contractBookings.length > 1 && (
+            <div className="p-4 rounded-2xl border border-sand-300 text-xs space-y-2">
+              <p className="text-stone-700">
+                <strong className="text-petrol-950">Demande de {contractBookings.length} véhicules</strong>, contrat {booking.contract?.id}. Chaque dossier se valide séparément.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {contractBookings.map((b) => (
+                  <button
+                    key={b.id}
+                    onClick={() => onSelectBooking(b.id)}
+                    aria-pressed={b.id === booking.id}
+                    className={`max-sm:min-h-11 px-3 py-1.5 rounded-lg font-semibold cursor-pointer transition-colors ${
+                      b.id === booking.id ? 'bg-petrol-900 text-white' : 'bg-sand-100 text-stone-700 hover:bg-sand-200'
+                    }`}
+                  >
+                    {b.car.name} · {BOOKING_STATUS_LABELS[b.status]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {late && (
             <p role="alert" className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
@@ -414,7 +440,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               className="px-3.5 max-sm:px-2 py-2 rounded-xl border border-sand-300 bg-white hover:bg-sand-100 text-stone-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <FileText className="w-3.5 h-3.5 text-petrol-800" />
-              <span>Voir le reçu (PDF)</span>
+              <span>{booking.contract ? 'Reçu et contrat' : 'Voir le reçu (PDF)'}</span>
             </button>
 
             <button
