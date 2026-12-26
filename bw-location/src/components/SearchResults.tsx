@@ -351,7 +351,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ cars, categories, 
           )}
 
           {hiddenUnavailable > 0 && !showUnavailable && (
-            <button onClick={() => setShowUnavailable(true)} className="mt-6 text-[13px] text-white/50 hover:text-white underline underline-offset-4 cursor-pointer">
+            <button onClick={() => setShowUnavailable(true)} className="mt-6 max-sm:min-h-11 max-sm:text-left text-[13px] text-white/50 hover:text-white underline underline-offset-4 cursor-pointer">
               Afficher aussi {hiddenUnavailable} véhicule{hiddenUnavailable > 1 ? 's' : ''} indisponible{hiddenUnavailable > 1 ? 's' : ''} en ce moment
             </button>
           )}

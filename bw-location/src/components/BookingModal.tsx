@@ -298,8 +298,8 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                   </div>
                   <div className="text-terracotta-700 font-semibold">
                     {car.pricePerDay} $ / jour
-                    {car.pricePerWeek ? ` • ${car.pricePerWeek} $ / semaine` : ''}
-                    {car.pricePerMonth ? ` • ${car.pricePerMonth} $ / mois` : ''}
+                    {car.pricePerWeek ? <> • <span className="whitespace-nowrap">{car.pricePerWeek} $ / semaine</span></> : ''}
+                    {car.pricePerMonth ? <> • <span className="whitespace-nowrap">{car.pricePerMonth} $ / mois</span></> : ''}
                   </div>
                 </div>
               </div>
@@ -325,7 +325,7 @@ const BookingModalContent: React.FC<Omit<BookingModalProps, 'car'> & { car: Car 
                           : 'border-sand-300 bg-white text-stone-600 hover:border-terracotta-300'
                       }`}
                     >
-                      <span className="block">Au {RATE_LABELS[t].unit}</span>
+                      <span className="block">{t === 'semaine' ? 'À la semaine' : `Au ${RATE_LABELS[t].unit}`}</span>
                       <span className="block text-[11px] font-semibold text-terracotta-700">
                         {unitPrice(car, t)} $ / {RATE_LABELS[t].unit}
                       </span>
