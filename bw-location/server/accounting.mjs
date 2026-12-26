@@ -53,7 +53,7 @@ const ENTRY_KINDS = {
 const MAX_ENTRY = 1_000_000_000;
 
 export function emptyLedger() {
-  return { payments: [], entries: [], deposits: [], payouts: [], closedWeeks: {}, discounts: {} };
+  return { payments: [], entries: [], deposits: [], payouts: [], closedWeeks: {}, discounts: {}, lateAlerts: {} };
 }
 
 const clientOf = (booking) => ({
@@ -234,6 +234,10 @@ export function buildAccounting(db, now = new Date()) {
       .map((b) => ({ bookingId: b.id, ...clientOf(b), ...carOf(b), amount: b.discount, used: usedDiscount(ledger, b.id), ...ledger.discounts[b.id] })),
   };
 }
+
+// Paiements en retard dont l'équipe n'a pas encore été prévenue. lateAlerts : dossier → numéro du paiement signalé
+export const newLatePayments = (db, now = new Date()) =>
+  buildAccounting(db, now).unpaid.filter((p) => p.state === 'late' && db.accounting.lateAlerts[p.bookingId] !== p.number);
 
 const fail = (error, status = 400) => ({ error, status });
 const newId = () => crypto.randomBytes(8).toString('hex');

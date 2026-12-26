@@ -49,10 +49,10 @@ import {
 } from './externalListings.mjs';
 import { bookingsDuring, buildBlock, busyConflict, busyPeriods, overlappingBlocks, overlappingBookings, parisNow, recentBlocks, tooManyBlocks, wallMs } from './availability.mjs';
 import { createPhotoStore, withPhoto } from './photos.mjs';
-import { createDiscord, bookingAlert, cancelAlert, listingAlert, testAlert } from './discord.mjs';
+import { createDiscord, bookingAlert, cancelAlert, lateAlert, listingAlert, MAX_LATE_PER_ALERT, testAlert } from './discord.mjs';
 import { MAX_PROPERTIES, newPropertyId, publishedProperties, validateProperty } from './properties.mjs';
 import { createExternalSheet } from './externalSheet.mjs';
-import { applyAccounting, buildAccounting, emptyLedger, hasLedgerEntry, setBookingStatus } from './accounting.mjs';
+import { applyAccounting, buildAccounting, emptyLedger, hasLedgerEntry, newLatePayments, setBookingStatus } from './accounting.mjs';
 
 // Vérifie les variables d'environnement avant tout (bloque le démarrage en production si invalide)
 validateEnv();
@@ -613,6 +613,18 @@ const discordLogin = createDiscordLogin({ secret: await clientSessionSecret() })
 const sheetSync = createSheetSync({ getDb: loadDb, saveDb });
 const externalSheet = createExternalSheet({ getListings: () => dbCache.externalListings });
 const discord = createDiscord();
+
+// Paiements en retard : chacun est signalé une seule fois, et de nouveau essayé si Discord n'a pas répondu
+const LATE_CHECK_MS = 60 * 60 * 1000;
+async function alertLatePayments() {
+  if (!discord.status().enabled) return;
+  const late = newLatePayments(dbCache).slice(0, MAX_LATE_PER_ALERT);
+  if (late.length === 0 || !(await discord.notify(lateAlert(late)))) return;
+  const db = loadDb();
+  for (const p of late) db.accounting.lateAlerts[p.bookingId] = p.number;
+  await saveDb(db);
+}
+const checkLatePayments = () => alertLatePayments().catch((err) => console.error('Alerte de retard impossible :', err.message));
 const SHEET_LOCKED_MSG = 'Le catalogue est géré depuis Google Sheets : modifie la feuille, le site se met à jour tout seul.';
 
 const server = http.createServer(async (req, res) => {
@@ -1393,6 +1405,8 @@ server.listen(PORT, HOST, () => {
   console.log(`🔒 B & W Secure API Server running on http://${HOST}:${PORT} (stockage : ${store.kind})`);
   sheetSync.start();
   externalSheet.start();
+  checkLatePayments();
+  setInterval(checkLatePayments, LATE_CHECK_MS);
 });
 
 async function shutdown() {
