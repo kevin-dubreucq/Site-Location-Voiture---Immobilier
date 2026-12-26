@@ -64,8 +64,8 @@ const CSP = [
   "default-src 'self'",
   "script-src 'self'",
   // React pose des attributs style="" : 'unsafe-inline' est nécessaire pour les styles uniquement
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
   // Les photos des véhicules sont des liens externes choisis par l'admin (https uniquement)
   "img-src 'self' data: https:",
   "connect-src 'self'",
@@ -439,17 +439,13 @@ export function validateBookingRequest(body) {
     lastName: cleanStr(d.lastName, 60),
     email: '',
     phone: cleanStr(d.phone, 30),
-    birthDate: cleanStr(d.birthDate, 10),
     licenseNumber: cleanStr(d.licenseNumber, 40),
-    licenseYear: cleanStr(d.licenseYear, 4),
     flightOrTrainNumber: cleanStr(d.flightOrTrainNumber, 60),
     specialRequests: cleanStr(d.specialRequests, 500),
   };
   if (!driver.firstName || !driver.lastName) return { error: 'Prénom et nom requis.' };
   if (driver.phone.length < 8 || /[<>]/.test(driver.phone)) return { error: 'Numéro de téléphone invalide.' };
   if (!driver.licenseNumber) return { error: 'Numéro de permis requis.' };
-  if (driver.birthDate && !isIsoDate(driver.birthDate)) return { error: 'Date de naissance invalide.' };
-  if (driver.licenseYear && !/^\d{4}$/.test(driver.licenseYear)) return { error: 'Année du permis invalide.' };
 
   return { data: { carId, pickupDate, returnDate, pickupTime, returnTime, pickupAgency, returnAgency, driver } };
 }
