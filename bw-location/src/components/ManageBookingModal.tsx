@@ -271,7 +271,7 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
                       className="max-sm:w-full max-sm:min-h-11 max-sm:justify-center px-3.5 py-2 rounded-xl bg-petrol-900 text-white text-xs font-semibold hover:bg-petrol-800 transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <FileText className="w-3.5 h-3.5 text-terracotta-400" />
-                      <span>Voir le reçu (PDF)</span>
+                      <span>{selectedBooking.contract ? 'Voir le reçu et le contrat' : 'Voir le reçu (PDF)'}</span>
                     </button>
 
                     {(selectedBooking.status === 'confirmée' || selectedBooking.status === 'en_attente') && (

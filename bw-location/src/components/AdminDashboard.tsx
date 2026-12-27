@@ -16,6 +16,7 @@ import { AdminListingsPanel } from './AdminListingsPanel';
 import { AdminPropertiesPanel } from './AdminPropertiesPanel';
 import { AdminAccountingPanel } from './AdminAccountingPanel';
 import * as api from '../api';
+import { contractBookings } from '../data/contract';
 import { AdminBookingDetailModal } from './AdminBookingDetailModal';
 import { 
   Car as CarIcon, 
@@ -1292,6 +1293,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {selectedBookingForModal && (
         <AdminBookingDetailModal
           booking={selectedBookingForModal}
+          contractBookings={contractBookings(selectedBookingForModal, bookings)}
+          onSelectBooking={setSelectedBookingId}
           onClose={() => setSelectedBookingId(null)}
           onUpdateStatus={onUpdateBookingStatus}
           onExtend={onExtendBooking}
