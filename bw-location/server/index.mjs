@@ -316,7 +316,7 @@ const BOOKING_STATUSES = ['en_attente', 'confirmée', 'clés_remises', 'terminé
 const CANCEL_NOTICE_MS = 2 * 60 * 60 * 1000; // annulation en ligne jusqu'à 2 h avant le départ
 const frenchWall = (wall) => `${wall.slice(8, 10)}/${wall.slice(5, 7)}/${wall.slice(0, 4)} à ${wall.slice(11, 16)}`;
 const ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CONTRACT_VERSION = 1; // texte accepté par le client : voir src/data/contract.ts
+const CONTRACT_VERSION = 2; // texte accepté par le client : voir src/data/contract.ts
 const BOOKING_ID_RE = /^BW-\d{4}-[A-Z0-9]{5,8}$/i;
 
 // Référence unique : BW-2026-K7Q2MX pour un dossier, CT-2026-… pour un contrat
