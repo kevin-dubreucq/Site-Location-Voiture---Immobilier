@@ -28,6 +28,8 @@ const SITE_PHOTOS = {
   'v-8989': '/vehicules/hermes-hudson-hornet-doc.jpg',
   'v-11008': '/vehicules/stafford.jpg',
   'v-9141': '/vehicules/comet-s2-sally.jpg',
+  'v-2187': '/vehicules/xa-21.jpg',
+  'v-7597': '/vehicules/woodlander.jpg',
 };
 
 export function withPhoto(car, photos) {
