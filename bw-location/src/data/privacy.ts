@@ -1,6 +1,6 @@
 import { CONTACTS } from './contacts';
 
-export const PRIVACY_UPDATED = '26 décembre 2026';
+export const PRIVACY_UPDATED = '27 décembre 2026';
 export const RETENTION = '12 mois'; // = RETENTION_MONTHS, server/privacy.mjs
 
 // Qui répond des données, et où lui écrire hors du jeu (obligatoire : article 13 du RGPD)
@@ -26,8 +26,8 @@ export const DATA_USES: DataUse[] = [
   },
   {
     title: 'Réservation d’un véhicule',
-    data: 'Civilité, nom, prénom, téléphone et numéro de permis ou d’ID citoyen de votre personnage, demande spéciale, compte Discord, dates, véhicule, paiements et caution en argent du jeu. Une ancienne réservation peut aussi contenir un email.',
-    why: 'Traiter votre demande, vous appeler, remettre le véhicule et tenir la comptabilité du jeu.',
+    data: 'Civilité, nom, prénom, téléphone et numéro de permis ou d’ID citoyen de votre personnage, demande spéciale, compte Discord, dates, véhicule, paiements et caution en argent du jeu, référence du contrat et date à laquelle vous l’avez accepté. Une ancienne réservation peut aussi contenir un email.',
+    why: 'Traiter votre demande, vous appeler, remettre le véhicule, établir le contrat et tenir la comptabilité du jeu. En cas d’affaire en justice dans le jeu, transmettre les coordonnées de votre personnage, comme prévu au contrat.',
     basis: 'Service que vous demandez (contrat)',
     kept: `${RETENTION} après la fin de la réservation. Seuls le véhicule, les dates et les montants restent ensuite.`,
   },
@@ -56,6 +56,7 @@ export const DATA_USES: DataUse[] = [
 
 export const RECIPIENTS = [
   { name: 'L’équipe B&W', use: 'les comptes administrateurs du site' },
+  { name: 'Les autorités de San Andreas, dans le jeu', use: 'en cas d’affaire en justice liée à une location : nom, prénom, téléphone et numéro de permis ou d’ID citoyen de votre personnage, jamais votre compte Discord' },
   { name: 'Render et Neon', use: 'l’hébergement du site et de sa base de données' },
   { name: 'Google', use: 'le tableau des véhicules de particuliers et la comptabilité, dans un espace privé' },
   { name: 'Discord', use: 'la connexion, et les alertes de l’équipe, sans nom ni téléphone' },

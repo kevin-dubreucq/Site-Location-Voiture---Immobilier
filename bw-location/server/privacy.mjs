@@ -15,6 +15,7 @@ function eraseBooking(db, booking) {
   const b = bookings.find((x) => x.id === booking.id);
   b.driver = { ...ERASED_CLIENT };
   delete b.discord;
+  delete b.contract; // un contrat sans client n'a plus de sens
   b.erasedAt = new Date().toISOString();
   for (const r of reviews) if (r.bookingId === b.id) r.author = 'Client';
   for (const row of [...accounting.payments, ...accounting.entries, ...accounting.deposits]) {
