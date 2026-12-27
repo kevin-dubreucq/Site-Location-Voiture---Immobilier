@@ -25,6 +25,9 @@ const SITE_PHOTOS = {
   'v-10166': '/vehicules/zr350.jpg',
   'v-9143': '/vehicules/eudora-flo.jpg',
   'v-16938': '/vehicules/sugoi.jpg',
+  'v-8989': '/vehicules/hermes-hudson-hornet-doc.jpg',
+  'v-11008': '/vehicules/stafford.jpg',
+  'v-9141': '/vehicules/comet-s2-sally.jpg',
 };
 
 export function withPhoto(car, photos) {
