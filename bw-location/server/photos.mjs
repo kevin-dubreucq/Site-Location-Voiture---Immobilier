@@ -3,10 +3,18 @@
 // db.carPhotos = { [id du véhicule]: adresse } : à part de db.cars, que la synchro Google Sheets remplace en entier.
 const MAX_CACHED = 40;
 
+// Photos de nos propres véhicules, rangées dans public/vehicules/ : { [id du véhicule]: adresse }.
+// Elles passent avant la photo de la feuille Google ; un choix fait dans l'admin passe avant elles.
+const SITE_PHOTOS = {
+  'v-9142': '/vehicules/banshee-900r-flash-mcqueen.jpg',
+};
+
 export function withPhoto(car, photos) {
-  const url = Object.hasOwn(photos, car.id) ? photos[car.id] : null;
+  const chosen = Object.hasOwn(photos, car.id) ? photos[car.id] : null;
+  const url = chosen || (Object.hasOwn(SITE_PHOTOS, car.id) ? SITE_PHOTOS[car.id] : null);
   if (!url) return car;
-  return { ...car, image: url, gallery: [url, ...(car.gallery ?? []).filter((u) => u !== car.image && u !== url)], customPhoto: true };
+  const gallery = [url, ...(car.gallery ?? []).filter((u) => u !== car.image && u !== url)];
+  return { ...car, image: url, gallery, ...(chosen && { customPhoto: true }) };
 }
 
 export function createPhotoStore({ get }) {

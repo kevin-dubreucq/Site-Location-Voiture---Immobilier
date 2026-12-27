@@ -301,8 +301,11 @@ export function defaultCollection({ name, category, fuelType }) {
 export const PHOTO_PATH_RE = /^\/photos\/([a-f0-9]{32})$/;
 // Pictogramme de voiture grise (public/), affiché pour tout véhicule sans photo
 export const DEFAULT_PHOTO = '/vehicule-sans-photo.svg';
+// Photo de la flotte livrée avec le site (public/vehicules/)
+const SITE_PHOTO_RE = /^\/vehicules\/[a-z0-9-]+\.jpg$/;
 export function photoUrl(value) {
   if (value === DEFAULT_PHOTO) return value;
+  if (typeof value === 'string' && SITE_PHOTO_RE.test(value)) return value;
   return typeof value === 'string' && PHOTO_PATH_RE.test(value) ? value : safeHttpsUrl(value);
 }
 
