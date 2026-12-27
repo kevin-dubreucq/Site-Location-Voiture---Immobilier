@@ -31,6 +31,22 @@ const SITE_PHOTOS = {
   'v-2187': '/vehicules/xa-21.jpg',
   'v-7597': '/vehicules/woodlander.jpg',
   'v-8992': '/vehicules/gauntlet-classique.jpg',
+  'v-8990': '/vehicules/gauntlet-classique-custom-le-king.jpg',
+  'v-8988': '/vehicules/imperator-apocalypse-snot-rod.jpg',
+  'v-9704': '/vehicules/massacro-course-nigel-gearsley.jpg',
+  'v-9705': '/vehicules/asbo-dj.jpg',
+  'v-9146': '/vehicules/voodoo-custom-ramone.jpg',
+  'v-9706': '/vehicules/vectre-boost.jpg',
+  'v-9147': '/vehicules/hustler-lizzie.jpg',
+  'v-9703': '/vehicules/jb-700w-finn-mcmissile.jpg',
+  'v-9520': '/vehicules/tulip-m-100-chicks.jpg',
+  'v-10169': '/vehicules/dominator-asp-wingo.jpg',
+  'v-10172': '/vehicules/manana-custom-patron-dinoco.jpg',
+  'v-10171': '/vehicules/slamvan-custom-martin-japon.jpg',
+  'v-10170': '/vehicules/slamvan-custom-smokey.jpg',
+  'v-10307': '/vehicules/khamelion-holley-shiftwell.jpg',
+  'v-10173': '/vehicules/buccaneer-custom-darrell-cartrip.jpg',
+  'v-9040': '/vehicules/packer-mac.jpg',
 };
 
 export function withPhoto(car, photos) {
