@@ -129,6 +129,7 @@
 ## 8. Photos modifiables depuis l'admin (23/12/2026)
 - Flotte : bouton « Photo » (`CarPhotoModal`) → `PUT /api/admin/car-photos/:id` (`url` ou `null`), autorisé même quand la feuille Google fait foi. Les choix sont dans `db.carPhotos` (id → adresse), **à part de `db.cars`**, et appliqués à la lecture par `photoCars` / `withPhoto`. La photo choisie passe avant la colonne Photo de la feuille ; « Remettre la photo d'origine » la supprime.
 - Pas d'envoi de fichier. Les photos envoyées avant le 25/12/2026 restent dans le stockage (`photo-<id>`) et lisibles sur `GET /photos/<id>`.
+- Photos livrées avec le site : fichier dans `public/vehicules/` (JPG 16:10) + une ligne dans `SITE_PHOTOS` (`server/photos.mjs`). Ordre : choix de l'admin, puis `SITE_PHOTOS`, puis colonne Photo de la feuille.
 - Véhicules de particuliers : même champ (`PhotoField`) dans « Modifier ». Le formulaire public n'accepte qu'un lien, pas d'envoi de fichier.
 
 ## 9. Comptabilité (23/12/2026)
