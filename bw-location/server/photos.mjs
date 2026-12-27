@@ -31,6 +31,7 @@ const SITE_PHOTOS = {
   'v-2187': '/vehicules/xa-21.jpg',
   'v-7597': '/vehicules/woodlander.jpg',
   'v-8992': '/vehicules/gauntlet-classique.jpg',
+  'v-11033': '/vehicules/remus-ff.jpg',
   'v-17774': '/vehicules/blista.jpg',
   'v-15145': '/vehicules/uranus-lozspeed-15145.jpg',
   'v-14670': '/vehicules/pounder-custom.jpg',
