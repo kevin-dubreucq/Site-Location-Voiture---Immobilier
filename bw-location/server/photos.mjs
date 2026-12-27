@@ -7,6 +7,16 @@ const MAX_CACHED = 40;
 // Elles passent avant la photo de la feuille Google ; un choix fait dans l'admin passe avant elles.
 const SITE_PHOTOS = {
   'v-9142': '/vehicules/banshee-900r-flash-mcqueen.jpg',
+  'v-9140': '/vehicules/brioso-300-luigi.jpg',
+  'v-9145': '/vehicules/surfer-custom.jpg',
+  'v-9041': '/vehicules/winky-le-general.jpg',
+  'v-9519': '/vehicules/flash-gt-raoul-caroule.jpg',
+  'v-9707': '/vehicules/specter-custom.jpg',
+  'v-5658': '/vehicules/buffalo-stx.jpg',
+  'v-6929': '/vehicules/turismo-classique.jpg',
+  'v-11003': '/vehicules/penumbra-ff.jpg',
+  'v-10711': '/vehicules/jester-classique-ff.jpg',
+  'v-8581': '/vehicules/monstrociti.jpg',
 };
 
 export function withPhoto(car, photos) {
