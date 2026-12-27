@@ -30,6 +30,7 @@ const SITE_PHOTOS = {
   'v-9141': '/vehicules/comet-s2-sally.jpg',
   'v-2187': '/vehicules/xa-21.jpg',
   'v-7597': '/vehicules/woodlander.jpg',
+  'v-8992': '/vehicules/gauntlet-classique.jpg',
 };
 
 export function withPhoto(car, photos) {
