@@ -1,3 +1,4 @@
+import { PrivacyNotice } from './ui/PrivacyNotice';
 import { Logo } from './ui/Logo';
 import React, { useEffect, useRef, useState } from 'react';
 import { useBackToClose } from '../utils/useBackToClose';
@@ -160,9 +161,7 @@ const BookingModalContent: React.FC<BookingModalProps> = ({
     lastName: '',
     email: '', // le client est connu par son compte Discord
     phone: '',
-    birthDate: '1992-05-15',
     licenseNumber: '',
-    licenseYear: '2014',
     flightOrTrainNumber: '',
     specialRequests: ''
   });
@@ -606,6 +605,8 @@ const BookingModalContent: React.FC<BookingModalProps> = ({
                   className="w-full p-2.5 rounded-xl border border-sand-300 text-xs sm:text-sm bg-sand-50/50"
                 />
               </div>
+
+              <PrivacyNotice purpose="traiter votre demande et tenir la comptabilité du jeu" keptAfter="la fin de la réservation" />
             </div>
           )}
 

@@ -41,6 +41,8 @@ import { ListVehicleBanner } from './components/ListVehicleBanner';
 import { ListVehiclePage } from './components/ListVehiclePage';
 import { PropertyBanner } from './components/PropertyBanner';
 import { PropertiesPage } from './components/PropertiesPage';
+import { CookiesPage } from './components/CookiesPage';
+import { PrivacyPage } from './components/PrivacyPage';
 import { FaqSection } from './components/FaqSection';
 import { Footer } from './components/Footer';
 import { VehicleDetailModal } from './components/VehicleDetailModal';
@@ -246,11 +248,11 @@ export const App: React.FC = () => {
   };
 
   // Pages du site public : accueil (réservation directe), résultats d'une recherche, catalogue complet.
-  // Le hash (#resultats, #catalogue, #immobilier, #proposer) permet d'utiliser le bouton Retour du navigateur.
-  type View = 'accueil' | 'resultats' | 'catalogue' | 'immobilier' | 'proposer';
+  // Le hash (#resultats, #catalogue, #immobilier, #proposer, #cookies, #confidentialite) permet d'utiliser le bouton Retour du navigateur.
+  type View = 'accueil' | 'resultats' | 'catalogue' | 'immobilier' | 'proposer' | 'cookies' | 'confidentialite';
   const viewFromHash = (): View => {
     const hash = window.location.hash.slice(1);
-    return hash === 'catalogue' || hash === 'resultats' || hash === 'immobilier' || hash === 'proposer' ? hash : 'accueil';
+    return hash === 'catalogue' || hash === 'resultats' || hash === 'immobilier' || hash === 'proposer' || hash === 'cookies' || hash === 'confidentialite' ? hash : 'accueil';
   };
   const [view, setViewState] = useState<View>(viewFromHash);
   const [lastSearch, setLastSearch] = useState<TripSearch | undefined>(undefined);
@@ -286,7 +288,7 @@ export const App: React.FC = () => {
       setView('catalogue');
       return;
     }
-    if (sectionId === 'proposer' || sectionId === 'immobilier') {
+    if (sectionId === 'proposer' || sectionId === 'immobilier' || sectionId === 'cookies' || sectionId === 'confidentialite') {
       setView(sectionId);
       return;
     }
@@ -436,6 +438,16 @@ export const App: React.FC = () => {
       loadAdminBookings();
       loadAvailability();
       setToastMessage(`Dossier de réservation ${bookingId} supprimé.`);
+    } catch (e) {
+      handleAdminError(e);
+    }
+  };
+
+  const handleEraseClient = async (bookingId: string) => {
+    try {
+      await api.adminEraseClient(bookingId);
+      await loadAdminBookings();
+      setToastMessage('Les données de ce client sont effacées. Les montants restent en comptabilité.');
     } catch (e) {
       handleAdminError(e);
     }
@@ -694,6 +706,10 @@ export const App: React.FC = () => {
 
         {effectiveView === 'immobilier' && <PropertiesPage properties={properties} />}
 
+        {effectiveView === 'cookies' && <CookiesPage />}
+
+        {effectiveView === 'confidentialite' && <PrivacyPage onOpenCookies={() => setView('cookies')} />}
+
         {effectiveView === 'proposer' && <ListVehiclePage categories={categories} collections={collections} onBrowseCatalog={openCatalog} discord={discord} onDiscordLogin={() => startDiscordLogin()} onSubmit={handleSubmitListing} />}
       </main>
 
@@ -806,6 +822,7 @@ export const App: React.FC = () => {
           onExtendBooking={handleExtendBooking}
           onMoveBooking={handleMoveBooking}
           onDeleteBooking={handleDeleteBooking}
+          onEraseClient={handleEraseClient}
           onAddCategory={handleAddCategory}
           onRenameCategory={handleRenameCategory}
           onDeleteCategory={handleDeleteCategory}

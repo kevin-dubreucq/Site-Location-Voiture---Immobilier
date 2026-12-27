@@ -1,3 +1,4 @@
+import { PrivacyNotice } from './ui/PrivacyNotice';
 import React, { useState } from 'react';
 import { DiscordContact } from './DiscordAccount';
 import { DiscordIdentity, ExternalListing, FuelType, ListingInput } from '../types';
@@ -340,6 +341,7 @@ export const ListingForm: React.FC<ListingFormProps> = ({ categories, collection
             J’accepte le partage de chaque location : 20 % de taxes, 40 % pour moi et 40 % pour B & W.
           </label>
         )}
+        {!listing && <PrivacyNotice purpose="étudier votre demande et vous verser votre part" keptAfter="le retrait du véhicule ou le refus de la demande" />}
         {needsAgreement && <p id="accord-partage" className="text-xs text-stone-600">Cochez la case pour pouvoir envoyer votre demande.</p>}
         {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
         <div className="flex flex-wrap gap-3">

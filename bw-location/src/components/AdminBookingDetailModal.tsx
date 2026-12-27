@@ -39,6 +39,7 @@ interface AdminBookingDetailModalProps {
   onExtend: (bookingId: string, returnDate: string, returnTime: string) => Promise<boolean>;
   onMove: (bookingId: string, pickupDate: string, pickupTime: string) => Promise<boolean>;
   onDeleteBooking: (bookingId: string) => void;
+  onEraseClient: (bookingId: string) => void;
   onPrintVoucher: (booking: Booking) => void;
 }
 
@@ -51,6 +52,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
   onExtend,
   onMove,
   onDeleteBooking,
+  onEraseClient,
   onPrintVoucher
 }) => {
   useBackToClose(booking !== null, onClose);
@@ -102,6 +104,13 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
       default:
         return null;
     }
+  };
+
+  const handleErase = () => {
+    const ok = window.confirm(
+      `Effacer les données de ${booking.driver.firstName} ${booking.driver.lastName} ? Le nom, le téléphone, le permis et le compte Discord sont retirés de tous ses dossiers terminés ou annulés, et ses fiches de véhicule sont supprimées. Les montants restent en comptabilité. C’est définitif.`
+    );
+    if (ok) onEraseClient(booking.id);
   };
 
   const handleDelete = () => {
@@ -450,6 +459,16 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
               <Trash2 className="w-3.5 h-3.5" />
               <span>Supprimer le dossier</span>
             </button>
+
+            {!booking.erasedAt && (booking.status === 'terminée' || booking.status === 'annulée') && (
+              <button
+                onClick={handleErase}
+                className="px-3.5 max-sm:px-2 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>Effacer les données du client</span>
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-2 max-sm:w-full max-sm:*:flex-1">
