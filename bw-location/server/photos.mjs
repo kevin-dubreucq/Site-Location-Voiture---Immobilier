@@ -7,6 +7,27 @@ const MAX_CACHED = 40;
 // Elles passent avant la photo de la feuille Google ; un choix fait dans l'admin passe avant elles.
 const SITE_PHOTOS = {
   'v-9142': '/vehicules/banshee-900r-flash-mcqueen.jpg',
+  'v-9140': '/vehicules/brioso-300-luigi.jpg',
+  'v-9145': '/vehicules/surfer-custom.jpg',
+  'v-9041': '/vehicules/winky-le-general.jpg',
+  'v-9519': '/vehicules/flash-gt-raoul-caroule.jpg',
+  'v-9707': '/vehicules/specter-custom.jpg',
+  'v-5658': '/vehicules/buffalo-stx.jpg',
+  'v-6929': '/vehicules/turismo-classique.jpg',
+  'v-11003': '/vehicules/penumbra-ff.jpg',
+  'v-10711': '/vehicules/jester-classique-ff.jpg',
+  'v-8581': '/vehicules/monstrociti.jpg',
+  'v-10168': '/vehicules/cheburek.jpg',
+  'v-11000': '/vehicules/elegy-retro-custom-ff.jpg',
+  'v-10714': '/vehicules/cinquemila.jpg',
+  'v-10167': '/vehicules/club.jpg',
+  'v-10165': '/vehicules/zr350.jpg',
+  'v-10166': '/vehicules/zr350.jpg',
+  'v-9143': '/vehicules/eudora-flo.jpg',
+  'v-16938': '/vehicules/sugoi.jpg',
+  'v-8989': '/vehicules/hermes-hudson-hornet-doc.jpg',
+  'v-11008': '/vehicules/stafford.jpg',
+  'v-9141': '/vehicules/comet-s2-sally.jpg',
 };
 
 export function withPhoto(car, photos) {
