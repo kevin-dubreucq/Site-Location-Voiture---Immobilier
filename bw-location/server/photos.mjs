@@ -17,6 +17,14 @@ const SITE_PHOTOS = {
   'v-11003': '/vehicules/penumbra-ff.jpg',
   'v-10711': '/vehicules/jester-classique-ff.jpg',
   'v-8581': '/vehicules/monstrociti.jpg',
+  'v-10168': '/vehicules/cheburek.jpg',
+  'v-11000': '/vehicules/elegy-retro-custom-ff.jpg',
+  'v-10714': '/vehicules/cinquemila.jpg',
+  'v-10167': '/vehicules/club.jpg',
+  'v-10165': '/vehicules/zr350.jpg',
+  'v-10166': '/vehicules/zr350.jpg',
+  'v-9143': '/vehicules/eudora-flo.jpg',
+  'v-16938': '/vehicules/sugoi.jpg',
 };
 
 export function withPhoto(car, photos) {
