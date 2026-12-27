@@ -9,7 +9,7 @@ export type ContractTerms = NonNullable<Booking['contract']>;
 export const ACCEPT_LIABILITY =
   'B & W n’est pas responsable de ce qui est fait avec le véhicule. Je prends l’entière responsabilité de tout dégât et de toute action illégale, y compris si le véhicule finit en fourrière.';
 export const ACCEPT_DISCLOSURE =
-  'En cas d’affaire en justice, j’accepte que B & W communique mes coordonnées (nom, prénom, numéro de téléphone, numéro de permis ou d’ID citoyen).';
+  'En cas d’affaire en justice, j’accepte que B & W communique les coordonnées de mon personnage (nom, prénom, numéro de téléphone, numéro de permis ou d’ID citoyen).';
 
 export const CONTRACT_COMPANY = `B & W, location de véhicules, Legion Square, Pillbox Hill, Los Santos. Agrément loueur n° LS-9428-BW. Représentée par ${CONTACTS[0].name}, ${CONTACTS[0].role}.`;
 export const CONTRACT_NOTICE = 'Document de jeu de rôle (GTA RP), sans valeur juridique réelle.';
@@ -43,7 +43,7 @@ const ARTICLES: Record<number, ContractArticle[]> = {
     },
     {
       title: '6. Affaire en justice',
-      text: 'En cas d’affaire en justice liée à la location, le client accepte que B & W communique ses coordonnées aux autorités de San Andreas : nom, prénom, numéro de téléphone et numéro de permis ou d’ID citoyen.',
+      text: 'En cas d’affaire en justice liée à la location, le client accepte que B & W communique les coordonnées de son personnage aux autorités de San Andreas : nom, prénom, numéro de téléphone et numéro de permis ou d’ID citoyen. Son compte Discord n’est jamais communiqué.',
     },
   ],
 };

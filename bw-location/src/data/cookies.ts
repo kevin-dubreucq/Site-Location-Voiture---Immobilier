@@ -1,6 +1,6 @@
 // Ce que le site enregistre vraiment dans le navigateur. À mettre à jour à chaque cookie ajouté, retiré ou modifié
 // (server/discordLogin.mjs, server/index.mjs, src/utils/discordLogin.ts, src/App.tsx), avec la date ci-dessous.
-export const COOKIES_UPDATED = '26 décembre 2026';
+export const COOKIES_UPDATED = '27 décembre 2026';
 
 export interface StoredItem {
   name: string;
@@ -37,7 +37,7 @@ export const STORED_GROUPS: StoredGroup[] = [
     items: [
       {
         name: 'bw_before_discord',
-        purpose: 'Retient la page, le véhicule et les dates choisis, pour vous ramener au même endroit après la connexion Discord.',
+        purpose: 'Retient la page, les véhicules et les dates choisis, pour vous ramener au même endroit après la connexion Discord.',
         duration: 'Effacé à votre retour sur le site, ou à la fermeture de l’onglet',
       },
       {
