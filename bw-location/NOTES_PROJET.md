@@ -84,7 +84,7 @@
 - `src/components/Navbar.tsx` : Navigation + lien `Collections` + accès Admin.
 - `src/components/Hero.tsx` : Recherche avec date départ = veille du retour + catégories dynamiques.
 - `src/components/CollectionsMenu.tsx` : Menu interactif par collection.
-- `src/components/FleetCatalog.tsx` : Catalogue filtrable (marque GTA, catégorie, collection, carburant, prix). Badge « Indisponible pour le moment » et bouton Réserver désactivé si `available` est faux.
+- `src/components/FleetCatalog.tsx` : Catalogue filtrable (marque GTA, catégorie, collection, carburant, prix). Tri par défaut « Par catégorie » : sous « Toutes », un titre et un nombre de véhicules par catégorie, dans l’ordre des onglets (ordre de la feuille). Badge « Indisponible pour le moment » et bouton Réserver désactivé si `available` est faux.
 - `src/components/BookingModal.tsx` : Formulaire client en 4 étapes (envoie un `BookingRequest`).
 - `src/components/ManageBookingModal.tsx` : Dossiers du compte Discord, annulation, ajout d'un ancien dossier fait par email.
 - `src/components/AdminLoginModal.tsx` : Connexion admin via `/api/admin/login`.
