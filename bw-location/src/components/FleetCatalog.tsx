@@ -128,6 +128,166 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
     'w-full min-w-0 h-11 px-3 max-sm:px-2 rounded-md border border-white/10 bg-ink-950 text-[13px] font-medium text-white focus:outline-hidden focus:border-ember-500 cursor-pointer';
   const DEFAULT_TUNING = { engineLevel: 3, transmissionLevel: 3, brakesLevel: 3, suspensionLevel: 3 };
 
+  const renderCarCard = (car: CarType) => {
+    const isCompared = comparedCarIds.includes(car.id);
+    const t = car.tuning || DEFAULT_TUNING;
+    const specs = [
+      { k: 'MOT', v: t.engineLevel },
+      { k: 'TRA', v: t.transmissionLevel },
+      { k: 'FRE', v: t.brakesLevel },
+      { k: 'SUS', v: t.suspensionLevel },
+    ];
+
+    return (
+      <article
+        key={car.id}
+        className={`group relative rounded-lg border bg-ink-950 flex flex-col overflow-hidden transition-colors ${
+          isCompared ? 'border-ember-500' : 'border-white/10 hover:border-white/25'
+        } ${car.available ? '' : 'opacity-75'}`}
+      >
+        {/* Photo */}
+        <button
+          type="button"
+          onClick={() => onSelectCarDetails(car)}
+          className="relative block text-left cursor-pointer"
+          aria-label={`Voir la fiche ${car.name}`}
+        >
+          <CarImage src={car.image} alt={car.name} className="aspect-[16/10]" />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-transparent to-ink-950/40" />
+
+          <div className="absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
+            {car.tag ? (
+              <span className="px-2 py-1 rounded-sm bg-ink-950/75 backdrop-blur-sm border border-white/10 text-[10px] font-semibold uppercase tracking-[0.12em] text-white">
+                {car.tag}
+              </span>
+            ) : <span />}
+            <span className="flex items-center gap-1 px-2 py-1 rounded-sm bg-ink-950/75 backdrop-blur-sm border border-white/10 text-[11px] font-mono text-white">
+              <Star className="w-3 h-3 fill-ember-500 text-ember-500" />
+              {car.reviewsCount > 0 ? (
+                <>
+                  {car.rating.toLocaleString('fr-FR')}
+                  <span className="text-white/40">({car.reviewsCount})</span>
+                </>
+              ) : (
+                <span className="text-white/60">Pas encore noté</span>
+              )}
+            </span>
+          </div>
+
+          <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[10px] uppercase tracking-[0.18em] text-white/55">{car.brand}</div>
+              <h3 className="font-display text-[22px] text-white line-clamp-2">
+                {car.name.replace(car.brand, '').trim() || car.name}
+              </h3>
+            </div>
+            {t.turbo && (
+              <span className="shrink-0 px-1.5 py-0.5 rounded-sm bg-ember-500 text-ink-950 text-[9px] font-bold uppercase tracking-[0.14em]">
+                Turbo
+              </span>
+            )}
+          </div>
+        </button>
+
+        {/* Corps */}
+        <div className="p-4 pt-3 flex-1 flex flex-col">
+          <div className="flex items-center gap-2 text-[11px] text-white/45 mb-3">
+            <span className="text-ember-400 font-semibold">{car.category}</span>
+            {car.collection && (
+              <>
+                <span className="w-1 h-1 rounded-full bg-white/20" />
+                <span>{car.collection}</span>
+              </>
+            )}
+          </div>
+
+          <p className="text-[13px] text-white/55 line-clamp-2 leading-relaxed mb-4 sm:min-h-[2.6em] max-sm:empty:hidden">{car.highlightText}</p>
+
+          {/* Niveaux moteur, transmission, freins, suspension */}
+          <div className="grid grid-cols-4 gap-px rounded-md overflow-hidden bg-white/10 mb-4">
+            {specs.map((sp) => (
+              <div key={sp.k} className="bg-ink-900 px-2.5 py-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] font-semibold tracking-[0.14em] text-white/40">{sp.k}</span>
+                  <span className="font-mono text-[11px] text-white">{sp.v}</span>
+                </div>
+                <div className="flex gap-[2px] mt-1.5">
+                  {[1, 2, 3, 4, 5].map((l) => (
+                    <span key={l} className={`h-1 flex-1 rounded-[1px] ${l <= sp.v ? 'bg-ember-500' : 'bg-white/10'}`} />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-white/55 mb-4">
+            <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-white/35" />{car.seats}</span>
+            <span className="flex items-center gap-1.5"><DoorOpen className="w-3.5 h-3.5 text-white/35" />{car.doors}</span>
+            <span className="flex items-center gap-1.5"><Briefcase className="w-3.5 h-3.5 text-white/35" />{car.luggage}</span>
+            <span className="flex items-center gap-1.5">
+              {car.fuelType === 'Électrique' ? <Zap className="w-3.5 h-3.5 text-amber-300" /> : <Fuel className="w-3.5 h-3.5 text-white/35" />}
+              {car.fuelType}
+            </span>
+          </div>
+
+          <div className="text-[12px] text-white/45 space-y-1 mb-4">
+            <div className="flex items-center gap-1.5 text-emerald-300/90">
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              {car.includedKm}
+            </div>
+            <div>Caution : <span className="font-mono text-white/70">{car.depositAmount} $</span></div>
+          </div>
+
+          {/* Prix + actions */}
+          <div className="mt-auto pt-4 border-t border-white/10 flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              {car.available ? (
+                <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-emerald-300 mb-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  Disponible
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-white/45 mb-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white/30" />
+                  Indisponible pour le moment
+                </span>
+              )}
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-mono text-2xl text-white whitespace-nowrap">{car.pricePerDay} $</span>
+                <span className="text-[11px] text-white/40 whitespace-nowrap">/ jour</span>
+                {car.originalPrice && (
+                  <span className="font-mono text-[12px] text-white/35 line-through whitespace-nowrap">{car.originalPrice} $</span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                onClick={() => onToggleCompare(car.id)}
+                title={isCompared ? 'Retirer du comparateur' : 'Ajouter au comparateur'}
+                aria-label={isCompared ? 'Retirer du comparateur' : 'Ajouter au comparateur'}
+                aria-pressed={isCompared}
+                className={`w-11 h-11 sm:w-10 sm:h-10 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
+                  isCompared ? 'border-ember-500 bg-ember-500/15 text-ember-400' : 'border-white/10 text-white/55 hover:text-white hover:border-white/30'
+                }`}
+              >
+                <Scale className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => onSelectCarToBook(car)}
+                disabled={!car.available}
+                className="h-11 sm:h-10 px-4 rounded-md bg-ember-500 hover:bg-ember-400 disabled:bg-white/10 disabled:text-white/35 disabled:cursor-not-allowed text-ink-950 text-[13px] font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                Réserver
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
   return (
     <section id="flotte" className="relative py-14 sm:py-24 bg-ink-900 text-bone border-b border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -262,165 +422,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredCars.map((car) => {
-              const isCompared = comparedCarIds.includes(car.id);
-              const t = car.tuning || DEFAULT_TUNING;
-              const specs = [
-                { k: 'MOT', v: t.engineLevel },
-                { k: 'TRA', v: t.transmissionLevel },
-                { k: 'FRE', v: t.brakesLevel },
-                { k: 'SUS', v: t.suspensionLevel },
-              ];
-
-              return (
-                <article
-                  key={car.id}
-                  className={`group relative rounded-lg border bg-ink-950 flex flex-col overflow-hidden transition-colors ${
-                    isCompared ? 'border-ember-500' : 'border-white/10 hover:border-white/25'
-                  } ${car.available ? '' : 'opacity-75'}`}
-                >
-                  {/* Photo */}
-                  <button
-                    type="button"
-                    onClick={() => onSelectCarDetails(car)}
-                    className="relative block text-left cursor-pointer"
-                    aria-label={`Voir la fiche ${car.name}`}
-                  >
-                    <CarImage src={car.image} alt={car.name} className="aspect-[16/10]" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-transparent to-ink-950/40" />
-
-                    <div className="absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
-                      {car.tag ? (
-                        <span className="px-2 py-1 rounded-sm bg-ink-950/75 backdrop-blur-sm border border-white/10 text-[10px] font-semibold uppercase tracking-[0.12em] text-white">
-                          {car.tag}
-                        </span>
-                      ) : <span />}
-                      <span className="flex items-center gap-1 px-2 py-1 rounded-sm bg-ink-950/75 backdrop-blur-sm border border-white/10 text-[11px] font-mono text-white">
-                        <Star className="w-3 h-3 fill-ember-500 text-ember-500" />
-                        {car.reviewsCount > 0 ? (
-                          <>
-                            {car.rating.toLocaleString('fr-FR')}
-                            <span className="text-white/40">({car.reviewsCount})</span>
-                          </>
-                        ) : (
-                          <span className="text-white/60">Pas encore noté</span>
-                        )}
-                      </span>
-                    </div>
-
-                    <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="text-[10px] uppercase tracking-[0.18em] text-white/55">{car.brand}</div>
-                        <h3 className="font-display text-[22px] text-white line-clamp-2">
-                          {car.name.replace(car.brand, '').trim() || car.name}
-                        </h3>
-                      </div>
-                      {t.turbo && (
-                        <span className="shrink-0 px-1.5 py-0.5 rounded-sm bg-ember-500 text-ink-950 text-[9px] font-bold uppercase tracking-[0.14em]">
-                          Turbo
-                        </span>
-                      )}
-                    </div>
-                  </button>
-
-                  {/* Corps */}
-                  <div className="p-4 pt-3 flex-1 flex flex-col">
-                    <div className="flex items-center gap-2 text-[11px] text-white/45 mb-3">
-                      <span className="text-ember-400 font-semibold">{car.category}</span>
-                      {car.collection && (
-                        <>
-                          <span className="w-1 h-1 rounded-full bg-white/20" />
-                          <span>{car.collection}</span>
-                        </>
-                      )}
-                    </div>
-
-                    <p className="text-[13px] text-white/55 line-clamp-2 leading-relaxed mb-4 sm:min-h-[2.6em] max-sm:empty:hidden">{car.highlightText}</p>
-
-                    {/* Niveaux moteur, transmission, freins, suspension */}
-                    <div className="grid grid-cols-4 gap-px rounded-md overflow-hidden bg-white/10 mb-4">
-                      {specs.map((sp) => (
-                        <div key={sp.k} className="bg-ink-900 px-2.5 py-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[9px] font-semibold tracking-[0.14em] text-white/40">{sp.k}</span>
-                            <span className="font-mono text-[11px] text-white">{sp.v}</span>
-                          </div>
-                          <div className="flex gap-[2px] mt-1.5">
-                            {[1, 2, 3, 4, 5].map((l) => (
-                              <span key={l} className={`h-1 flex-1 rounded-[1px] ${l <= sp.v ? 'bg-ember-500' : 'bg-white/10'}`} />
-                            ))}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-white/55 mb-4">
-                      <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-white/35" />{car.seats}</span>
-                      <span className="flex items-center gap-1.5"><DoorOpen className="w-3.5 h-3.5 text-white/35" />{car.doors}</span>
-                      <span className="flex items-center gap-1.5"><Briefcase className="w-3.5 h-3.5 text-white/35" />{car.luggage}</span>
-                      <span className="flex items-center gap-1.5">
-                        {car.fuelType === 'Électrique' ? <Zap className="w-3.5 h-3.5 text-amber-300" /> : <Fuel className="w-3.5 h-3.5 text-white/35" />}
-                        {car.fuelType}
-                      </span>
-                    </div>
-
-                    <div className="text-[12px] text-white/45 space-y-1 mb-4">
-                      <div className="flex items-center gap-1.5 text-emerald-300/90">
-                        <Check className="w-3.5 h-3.5 shrink-0" />
-                        {car.includedKm}
-                      </div>
-                      <div>Caution : <span className="font-mono text-white/70">{car.depositAmount} $</span></div>
-                    </div>
-
-                    {/* Prix + actions */}
-                    <div className="mt-auto pt-4 border-t border-white/10 flex items-end justify-between gap-3">
-                      <div className="min-w-0">
-                        {car.available ? (
-                          <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-emerald-300 mb-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                            Disponible
-                          </span>
-                        ) : (
-                          <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-white/45 mb-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-white/30" />
-                            Indisponible pour le moment
-                          </span>
-                        )}
-                        <div className="flex flex-wrap items-baseline gap-x-2">
-                          <span className="font-mono text-2xl text-white whitespace-nowrap">{car.pricePerDay} $</span>
-                          <span className="text-[11px] text-white/40 whitespace-nowrap">/ jour</span>
-                          {car.originalPrice && (
-                            <span className="font-mono text-[12px] text-white/35 line-through whitespace-nowrap">{car.originalPrice} $</span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          onClick={() => onToggleCompare(car.id)}
-                          title={isCompared ? 'Retirer du comparateur' : 'Ajouter au comparateur'}
-                          aria-label={isCompared ? 'Retirer du comparateur' : 'Ajouter au comparateur'}
-                          aria-pressed={isCompared}
-                          className={`w-11 h-11 sm:w-10 sm:h-10 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
-                            isCompared ? 'border-ember-500 bg-ember-500/15 text-ember-400' : 'border-white/10 text-white/55 hover:text-white hover:border-white/30'
-                          }`}
-                        >
-                          <Scale className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => onSelectCarToBook(car)}
-                          disabled={!car.available}
-                          className="h-11 sm:h-10 px-4 rounded-md bg-ember-500 hover:bg-ember-400 disabled:bg-white/10 disabled:text-white/35 disabled:cursor-not-allowed text-ink-950 text-[13px] font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
-                        >
-                          Réserver
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+            {filteredCars.map(renderCarCard)}
           </div>
         )}
       </div>
