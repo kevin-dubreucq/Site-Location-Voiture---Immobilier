@@ -53,7 +53,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
   }, [cars]);
   const maxPrice = maxPriceChoice === null ? priceCeiling : Math.min(maxPriceChoice, priceCeiling);
   const setMaxPrice = (v: number) => setMaxPriceChoice(v >= priceCeiling ? null : v);
-  const [sortBy, setSortBy] = useState<'popular' | 'price_asc' | 'price_desc' | 'rating'>('popular');
+  const [sortBy, setSortBy] = useState<'category' | 'popular' | 'price_asc' | 'price_desc' | 'rating'>('category');
 
   const availableBrands = useMemo(
     () => Array.from(new Set(cars.map((c) => (c.brand || '').trim()).filter(Boolean))).sort((x, y) => x.localeCompare(y, 'fr')),
@@ -109,10 +109,22 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
       if (sortBy === 'price_asc') return a.pricePerDay - b.pricePerDay;
       if (sortBy === 'price_desc') return b.pricePerDay - a.pricePerDay;
       if (sortBy === 'rating') return b.rating - a.rating || b.reviewsCount - a.reviewsCount;
-      // 'popular'
+      // 'popular', et ordre dans chaque catégorie
       return b.reviewsCount - a.reviewsCount;
     });
   }, [cars, selectedCategory, selectedCollection, selectedBrand, selectedFuel, maxPrice, searchQuery, sortBy]);
+
+  // Un groupe par catégorie, dans l'ordre des onglets
+  const carGroups = useMemo(() => {
+    const groups = new Map<string, CarType[]>(categories.map((cat) => [cat, []]));
+    filteredCars.forEach((car) => {
+      const group = groups.get(car.category);
+      if (group) group.push(car);
+      else groups.set(car.category, [car]);
+    });
+    return [...groups].filter(([, list]) => list.length > 0);
+  }, [filteredCars, categories]);
+  const isGrouped = sortBy === 'category' && selectedCategory === 'Toutes';
 
   const resetFilters = () => {
     onSelectCategory('Toutes');
@@ -121,7 +133,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
     setSelectedFuel('Tous');
     setMaxPriceChoice(null);
     setSearchQuery('');
-    setSortBy('popular');
+    setSortBy('category');
   };
 
   const selectCls =
@@ -374,6 +386,7 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
             </select>
 
             <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className={selectCls} aria-label="Tri">
+              <option value="category">Par catégorie</option>
               <option value="popular">Les plus loués</option>
               <option value="price_asc">Prix croissant</option>
               <option value="price_desc">Prix décroissant</option>
@@ -419,6 +432,20 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
             >
               Voir toute la flotte
             </button>
+          </div>
+        ) : isGrouped ? (
+          <div className="space-y-12 sm:space-y-16">
+            {carGroups.map(([cat, list]) => (
+              <section key={cat} aria-label={cat}>
+                <div className="flex items-baseline gap-3 pb-3 mb-4 border-b border-white/10">
+                  <h3 className="font-display text-2xl sm:text-3xl text-white">{cat}</h3>
+                  <span className="text-[13px] text-white/55 whitespace-nowrap">
+                    <span className="font-mono text-ember-400">{list.length}</span> véhicule{list.length > 1 ? 's' : ''}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">{list.map(renderCarCard)}</div>
+              </section>
+            ))}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
