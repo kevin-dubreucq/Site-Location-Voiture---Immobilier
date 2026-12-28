@@ -265,8 +265,8 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ cars, categories, 
                       car.available ? '' : 'opacity-60'
                     }`}
                   >
-                    <button type="button" onClick={() => onDetails(car)} className="relative cursor-pointer" aria-label={`Voir la fiche ${car.name}`}>
-                      <CarImage src={car.image} alt={car.name} className="h-full min-h-[190px]" />
+                    <button type="button" onClick={() => onDetails(car)} className="relative flex items-center bg-ink-950 cursor-pointer" aria-label={`Voir la fiche ${car.name}`}>
+                      <CarImage src={car.image} alt={car.name} className="w-full aspect-[16/10]" />
                       {car.tag && (
                         <span className="absolute top-3 left-3 px-2 py-1 rounded-sm bg-ink-950/75 backdrop-blur-sm border border-white/10 text-[10px] font-semibold uppercase tracking-[0.12em] text-white">
                           {car.tag}
