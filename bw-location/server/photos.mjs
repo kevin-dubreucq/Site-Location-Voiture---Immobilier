@@ -31,6 +31,7 @@ const SITE_PHOTOS = {
   'v-2187': '/vehicules/xa-21.jpg',
   'v-7597': '/vehicules/woodlander.jpg',
   'v-8992': '/vehicules/gauntlet-classique.jpg',
+  'v-8582': '/vehicules/remorque-ts3.jpg',
   'v-8593': '/vehicules/bobcat-xl.jpg',
   'v-9144': '/vehicules/slamvan-custom-martin.jpg',
   'v-12652': '/vehicules/bf400.jpg',
