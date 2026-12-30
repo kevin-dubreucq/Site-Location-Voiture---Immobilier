@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { CARS } from './data/cars';
-import { Car, CarCategory, Booking, BookingRequest, BusyPeriod, ListingInput, Property, PublicReviews, ReviewInput, DEFAULT_CATEGORIES, DEFAULT_COLLECTIONS } from './types';
+import { Car, CarCategory, Booking, BookingRequest, BusyPeriod, ListingInput, Property, PublicReviews, ReviewInput } from './types';
 import * as api from './api';
 import { contractBookings } from './data/contract';
 import { findConflict, formatWall } from './utils/availability';
@@ -34,6 +33,7 @@ import { SearchResults } from './components/SearchResults';
 import { FeaturedSelection } from './components/FeaturedSelection';
 import { TripSearch } from './components/SearchForm';
 import { CollectionsMenu } from './components/CollectionsMenu';
+import { CatalogStatus } from './components/CatalogStatus';
 import { FleetCatalog } from './components/FleetCatalog';
 import { HowItWorks } from './components/HowItWorks';
 import { CustomerReviews } from './components/CustomerReviews';
@@ -64,7 +64,8 @@ type View = (typeof VIEWS)[number];
 
 export const App: React.FC = () => {
   // Public catalog state loaded from secure backend API
-  const [catalogCars, setCars] = useState<Car[]>(CARS);
+  const [catalogCars, setCars] = useState<Car[]>([]);
+  const [catalogStatus, setCatalogStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   // Avis clients : la note affichée d'un véhicule vient toujours des avis, jamais de sa fiche
   const [publicReviews, setPublicReviews] = useState<PublicReviews>({ reviews: [], carRatings: {}, serviceRating: null });
   // Véhicules de particuliers validés : à part de la flotte B & W, que la feuille Google remplace en entier
@@ -83,8 +84,8 @@ export const App: React.FC = () => {
   const fleetCars = useMemo(() => cars.filter((car) => !car.external), [cars]);
   const applyReviews = ({ reviews, carRatings, serviceRating }: PublicReviews) =>
     setPublicReviews({ reviews, carRatings, serviceRating });
-  const [categories, setCategories] = useState<string[]>([...DEFAULT_CATEGORIES]);
-  const [collections, setCollections] = useState<string[]>([...DEFAULT_COLLECTIONS]);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [collections, setCollections] = useState<string[]>([]);
   // Catégories des filtres publics : une catégorie portée seulement par un véhicule de particulier reste visible
   const publicCategories = useMemo(() => [...new Set([...categories, ...externalCars.map((c) => c.category)])], [categories, externalCars]);
   // true quand le catalogue vient de la feuille Google Sheets (l'admin ne modifie plus les véhicules)
@@ -170,25 +171,33 @@ export const App: React.FC = () => {
     setBookings(claimed.filter((b) => b !== null).reduce(upsertBooking, session.bookings));
   };
 
+  // Véhicules, catégories, collections, biens et avis. Sans réponse, on le dit : jamais de véhicules d'exemple.
+  const loadCatalog = async () => {
+    setCatalogStatus('loading');
+    try {
+      const res = await fetch('/api/public/catalog');
+      const data = res.ok ? await res.json() : null;
+      if (!Array.isArray(data?.cars)) throw new Error(`HTTP ${res.status}`);
+      setCars(data.cars);
+      if (Array.isArray(data.externalCars)) setExternalCars(data.externalCars);
+      if (Array.isArray(data.properties)) setProperties(data.properties);
+      if (Array.isArray(data.categories)) setCategories(data.categories);
+      if (Array.isArray(data.collections)) setCollections(data.collections);
+      setManagedBySheet(data.managedBySheet === true);
+      if (Array.isArray(data.reviews)) applyReviews(data);
+      setCatalogStatus('ready');
+    } catch (e) {
+      console.error('Failed to load catalog', e);
+      setCatalogStatus('failed');
+    }
+  };
+
   useEffect(() => {
     if (scannedBookingId) window.history.replaceState(null, '', window.location.pathname + window.location.search);
     loadAvailability();
 
     // 1. Load public catalog (cars, categories, collections)
-    fetch('/api/public/catalog')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data) {
-          if (Array.isArray(data.cars)) setCars(data.cars);
-          if (Array.isArray(data.externalCars)) setExternalCars(data.externalCars);
-          if (Array.isArray(data.properties)) setProperties(data.properties);
-          if (Array.isArray(data.categories)) setCategories(data.categories);
-          if (Array.isArray(data.collections)) setCollections(data.collections);
-          setManagedBySheet(data.managedBySheet === true);
-          if (Array.isArray(data.reviews)) applyReviews(data);
-        }
-      })
-      .catch((e) => console.error('Failed to load catalog', e));
+    loadCatalog();
 
     // 2. Verify HttpOnly admin session cookie
     fetch('/api/admin/me', { credentials: 'include' })
@@ -229,10 +238,10 @@ export const App: React.FC = () => {
 
   // Retour de Discord : rouvre la réservation ou « Mes réservations », une fois le compte et le catalogue chargés
   useEffect(() => {
-    if (!discord || catalogCars === CARS || !carIdsToReopen) return;
+    if (!discord || catalogStatus !== 'ready' || !carIdsToReopen) return;
     setCarIdsToReopen(undefined);
     setCarsToBook(cars.filter((c) => c.available && carIdsToReopen.includes(c.id)));
-  }, [discord, catalogCars, cars, carIdsToReopen]);
+  }, [discord, catalogStatus, cars, carIdsToReopen]);
 
   useEffect(() => {
     if (discord && discordReturn?.context.manage) setIsManageBookingOpen(true);
@@ -639,6 +648,9 @@ export const App: React.FC = () => {
   // Un admin connecté a tous les dossiers dans `bookings` : « Mes réservations » ne montre que ceux de son compte Discord
   const myBookings = discord?.user ? bookings.filter((b) => b.discord?.id === discord.user?.id) : [];
 
+  const catalogReady = catalogStatus === 'ready';
+  const catalogNotice = <CatalogStatus failed={catalogStatus === 'failed'} onRetry={loadCatalog} />;
+
   const comparedCars = cars.filter(c => comparedCarIds.includes(c.id));
 
   return (
@@ -676,14 +688,18 @@ export const App: React.FC = () => {
               cars={cars}
               initialSearch={lastSearch}
             />
-            <BrandMarquee cars={cars} />
-            <CollectionsMenu
-              cars={cars}
-              collections={collections}
-              selectedCollection={selectedCollection}
-              onSelectCollection={handleSelectCollection}
-            />
-            <FeaturedSelection cars={cars} onDetails={(car) => setCarForDetails(car)} onBrowseCatalog={openCatalog} />
+            {catalogReady ? (
+              <>
+                <BrandMarquee cars={cars} />
+                <CollectionsMenu
+                  cars={cars}
+                  collections={collections}
+                  selectedCollection={selectedCollection}
+                  onSelectCollection={handleSelectCollection}
+                />
+                <FeaturedSelection cars={cars} onDetails={(car) => setCarForDetails(car)} onBrowseCatalog={openCatalog} />
+              </>
+            ) : catalogNotice}
             <WhyNoPayment />
             <HowItWorks />
             <CustomerReviews data={publicReviews} onLeaveReview={() => setIsManageBookingOpen(true)} />
@@ -693,7 +709,9 @@ export const App: React.FC = () => {
           </>
         )}
 
-        {effectiveView === 'resultats' && lastSearch && (
+        {(effectiveView === 'resultats' || effectiveView === 'catalogue') && !catalogReady && catalogNotice}
+
+        {effectiveView === 'resultats' && lastSearch && catalogReady && (
           <SearchResults
             cars={tripCars}
             categories={publicCategories}
@@ -706,7 +724,7 @@ export const App: React.FC = () => {
           />
         )}
 
-        {effectiveView === 'catalogue' && (
+        {effectiveView === 'catalogue' && catalogReady && (
           <FleetCatalog
             cars={cars}
             categories={publicCategories}
@@ -724,7 +742,9 @@ export const App: React.FC = () => {
           />
         )}
 
-        {effectiveView === 'immobilier' && <PropertiesPage properties={properties} />}
+        {(effectiveView === 'immobilier' || effectiveView === 'proposer') && catalogStatus === 'failed' && catalogNotice}
+
+        {effectiveView === 'immobilier' && catalogStatus !== 'failed' && <PropertiesPage properties={properties} />}
 
         {effectiveView === 'cookies' && <CookiesPage />}
 
@@ -738,7 +758,7 @@ export const App: React.FC = () => {
           <TextPage title={<>Conditions <span className="text-outline">de réservation</span></>} intro="Les règles à accepter pour réserver un véhicule chez B & W, dans le jeu." sections={BOOKING_TERMS} />
         )}
 
-        {effectiveView === 'proposer' && <ListVehiclePage categories={categories} collections={collections} onBrowseCatalog={openCatalog} discord={discord} onDiscordLogin={() => startDiscordLogin()} onSubmit={handleSubmitListing} />}
+        {effectiveView === 'proposer' && catalogStatus !== 'failed' && <ListVehiclePage categories={categories} collections={collections} onBrowseCatalog={openCatalog} discord={discord} onDiscordLogin={() => startDiscordLogin()} onSubmit={handleSubmitListing} />}
       </main>
 
       {/* Footer */}
