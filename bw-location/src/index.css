@@ -152,6 +152,14 @@
   cursor: pointer;
 }
 
+/* Au clavier, on voit quel champ de la recherche est actif (la date et l'heure partagent la même case) */
+.dark-inputs input:focus-visible,
+.dark-inputs select:focus-visible {
+  outline: 2px solid var(--color-ember-400);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
 /* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 8px;

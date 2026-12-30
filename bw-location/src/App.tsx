@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { CARS } from './data/cars';
 import { Car, CarCategory, Booking, BookingRequest, BusyPeriod, ListingInput, Property, PublicReviews, ReviewInput, DEFAULT_CATEGORIES, DEFAULT_COLLECTIONS } from './types';
 import * as api from './api';
@@ -274,6 +274,14 @@ export const App: React.FC = () => {
 
   // Pas de recherche en mémoire (ex. : page rechargée sur #resultats) : retour à l'accueil
   const effectiveView: View = view === 'resultats' && !lastSearch ? 'accueil' : view;
+
+  // Nouvelle page : le clavier et les lecteurs d'écran repartent de son début, pas du lien cliqué
+  const mainRef = useRef<HTMLElement>(null);
+  const shownView = useRef(effectiveView);
+  useEffect(() => {
+    if (shownView.current !== effectiveView) mainRef.current?.focus({ preventScroll: true });
+    shownView.current = effectiveView;
+  }, [effectiveView]);
 
   const scrollToSection = (sectionId: string) => {
     const el = document.getElementById(sectionId);
@@ -634,6 +642,16 @@ export const App: React.FC = () => {
   return (
     <div className="min-h-screen bg-ink-950 text-stone-900 flex flex-col selection:bg-ember-500 selection:text-ink-950">
       
+      <button
+        onClick={() => {
+          mainRef.current?.focus({ preventScroll: true });
+          mainRef.current?.scrollIntoView();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:h-11 focus:px-5 focus:rounded-md focus:bg-white focus:text-ink-950 focus:text-sm focus:font-bold"
+      >
+        Aller au contenu
+      </button>
+
       {/* Navigation with Admin quick access */}
       <Navbar
         onOpenManageBooking={() => setIsManageBookingOpen(true)}
@@ -645,7 +663,7 @@ export const App: React.FC = () => {
         onDiscordLogin={() => startDiscordLogin()}
       />
 
-      <main className="flex-1">
+      <main ref={mainRef} tabIndex={-1} className="flex-1 outline-none scroll-mt-[72px]">
         {effectiveView === 'accueil' && (
           <>
             {/* Accueil : module de réservation en premier */}
