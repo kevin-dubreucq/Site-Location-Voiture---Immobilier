@@ -207,3 +207,9 @@
 - Texte dans `src/data/contract.ts`. Pour le changer, ajouter une version dans `ARTICLES` et passer `CONTRACT_VERSION` (`server/index.mjs`) à cette version : les contrats déjà acceptés gardent leur texte.
 - Deux cases obligatoires en plus des conditions, vérifiées par le serveur : `acceptLiability` (dégâts, actions illégales, fourrière) et `acceptDisclosure` (coordonnées transmises en cas d'affaire en justice).
 - PDF fait dans le navigateur (`src/utils/contractPdf.ts`, mise en page commune avec le reçu dans `src/utils/pdf.ts`), depuis la fenêtre du reçu, côté client et admin. Il suit l'état des dossiers (dates, remise, annulation). Coordonnées du personnage seulement, **jamais le compte Discord** : la page « Données personnelles » (`src/data/privacy.ts`) le promet, garder les deux d'accord. L'effacement d'un client retire aussi `booking.contract`.
+
+## 15. Clavier, pages légales et catalogue en panne (30/12/2026)
+- **Fenêtres :** toute nouvelle fenêtre utilise `useDialog` (`src/utils/useDialog.ts`) sur l'élément qui couvre l'écran : focus à l'ouverture, Tab gardé à l'intérieur, Échap, retour au bouton de départ. L'admin ne se ferme pas avec Échap.
+- **Textes légaux :** `#mentions-legales` et `#conditions` (`TextPage.tsx`, textes dans `src/data/legal.ts`). Une règle de réservation qui change = mettre à jour ce fichier, la FAQ et le contrat.
+- **Places, portes, bagages :** `null` quand la case de la feuille est vide, et rien n'est affiché. Remplir la feuille suffit pour les faire apparaître.
+- **Catalogue sans réponse :** `CatalogStatus` affiche un message et « Réessayer ». Il n'y a plus de véhicules d'exemple côté navigateur.
