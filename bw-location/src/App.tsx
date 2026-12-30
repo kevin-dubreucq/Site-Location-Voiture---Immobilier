@@ -43,6 +43,8 @@ import { PropertyBanner } from './components/PropertyBanner';
 import { PropertiesPage } from './components/PropertiesPage';
 import { CookiesPage } from './components/CookiesPage';
 import { PrivacyPage } from './components/PrivacyPage';
+import { TextPage } from './components/TextPage';
+import { BOOKING_TERMS, LEGAL_SECTIONS } from './data/legal';
 import { FaqSection } from './components/FaqSection';
 import { Footer } from './components/Footer';
 import { VehicleDetailModal } from './components/VehicleDetailModal';
@@ -56,6 +58,9 @@ import { ToastNotification } from './components/ToastNotification';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AddCarModal } from './components/AddCarModal';
+
+const VIEWS = ['accueil', 'resultats', 'catalogue', 'immobilier', 'proposer', 'cookies', 'confidentialite', 'mentions-legales', 'conditions'] as const;
+type View = (typeof VIEWS)[number];
 
 export const App: React.FC = () => {
   // Public catalog state loaded from secure backend API
@@ -248,12 +253,8 @@ export const App: React.FC = () => {
   };
 
   // Pages du site public : accueil (réservation directe), résultats d'une recherche, catalogue complet.
-  // Le hash (#resultats, #catalogue, #immobilier, #proposer, #cookies, #confidentialite) permet d'utiliser le bouton Retour du navigateur.
-  type View = 'accueil' | 'resultats' | 'catalogue' | 'immobilier' | 'proposer' | 'cookies' | 'confidentialite';
-  const viewFromHash = (): View => {
-    const hash = window.location.hash.slice(1);
-    return hash === 'catalogue' || hash === 'resultats' || hash === 'immobilier' || hash === 'proposer' || hash === 'cookies' || hash === 'confidentialite' ? hash : 'accueil';
-  };
+  // Le hash (#resultats, #catalogue, #mentions-legales…) permet d'utiliser le bouton Retour du navigateur.
+  const viewFromHash = (): View => VIEWS.find((v) => v === window.location.hash.slice(1)) ?? 'accueil';
   const [view, setViewState] = useState<View>(viewFromHash);
   const [lastSearch, setLastSearch] = useState<TripSearch | undefined>(undefined);
 
@@ -296,8 +297,9 @@ export const App: React.FC = () => {
       setView('catalogue');
       return;
     }
-    if (sectionId === 'proposer' || sectionId === 'immobilier' || sectionId === 'cookies' || sectionId === 'confidentialite') {
-      setView(sectionId);
+    const page = VIEWS.find((v) => v === sectionId);
+    if (page) {
+      setView(page);
       return;
     }
     if (effectiveView !== 'accueil') {
@@ -727,6 +729,14 @@ export const App: React.FC = () => {
         {effectiveView === 'cookies' && <CookiesPage />}
 
         {effectiveView === 'confidentialite' && <PrivacyPage onOpenCookies={() => setView('cookies')} />}
+
+        {effectiveView === 'mentions-legales' && (
+          <TextPage title={<>Mentions <span className="text-outline">légales</span></>} intro="Qui édite ce site, qui l’héberge et ce qu’il est." sections={LEGAL_SECTIONS} />
+        )}
+
+        {effectiveView === 'conditions' && (
+          <TextPage title={<>Conditions <span className="text-outline">de réservation</span></>} intro="Les règles à accepter pour réserver un véhicule chez B & W, dans le jeu." sections={BOOKING_TERMS} />
+        )}
 
         {effectiveView === 'proposer' && <ListVehiclePage categories={categories} collections={collections} onBrowseCatalog={openCatalog} discord={discord} onDiscordLogin={() => startDiscordLogin()} onSubmit={handleSubmitListing} />}
       </main>

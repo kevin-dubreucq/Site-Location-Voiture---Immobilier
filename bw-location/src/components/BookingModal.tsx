@@ -677,7 +677,9 @@ const BookingModalContent: React.FC<BookingModalProps> = ({
 
               <div className="space-y-3">
                 <TermsCheckbox checked={agreed.terms} onChange={(terms) => setAgreed({ ...agreed, terms })}>
-                  Je confirme l'exactitude de mes coordonnées et j'accepte les conditions générales d'utilisation. Je note que ma demande est gratuite et que je peux l'annuler sans aucun frais jusqu'à 2 heures avant le départ. Je paie toute la location en une fois à la remise des clés ; <strong className="text-petrol-950">ensuite, elle ne peut plus être annulée ni remboursée, même si je rends le véhicule plus tôt.</strong>
+                  Je confirme l'exactitude de mes coordonnées et j'accepte les{' '}
+                  <a href="/#conditions" target="_blank" rel="noreferrer" className="font-semibold text-terracotta-700 underline">conditions de réservation</a>
+                  {' '}(nouvel onglet). Je note que ma demande est gratuite et que je peux l'annuler sans aucun frais jusqu'à 2 heures avant le départ. Je paie toute la location en une fois à la remise des clés ; <strong className="text-petrol-950">ensuite, elle ne peut plus être annulée ni remboursée, même si je rends le véhicule plus tôt.</strong>
                 </TermsCheckbox>
                 <TermsCheckbox checked={agreed.liability} onChange={(liability) => setAgreed({ ...agreed, liability })}>
                   {ACCEPT_LIABILITY}
