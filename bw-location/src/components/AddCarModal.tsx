@@ -1,5 +1,6 @@
 import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
+import { useDialog } from '../utils/useDialog';
 import React, { useState, useEffect } from 'react';
 import { Car, CarCategory, FuelType, DEFAULT_COLLECTIONS, DEFAULT_CATEGORIES } from '../types';
 import { DEPOSIT_AMOUNT } from '../data/deposit';
@@ -81,6 +82,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
   const isEditing = Boolean(carToEdit);
 
   useBackToClose(isOpen, onClose);
+  const dialog = useDialog(isOpen, isEditing ? 'Modifier un véhicule' : 'Ajouter un véhicule', onClose);
   const [brand, setBrand] = useState('Grotti');
   const [model, setModel] = useState('Itali RSX V8 Bi-Turbo Hybrid');
   const [name, setName] = useState('Grotti Itali RSX');
@@ -230,7 +232,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto m-overlay">
+    <div {...dialog} className="outline-none fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto m-overlay">
       <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6 m-panel">
         
         {/* Header */}
@@ -257,6 +259,7 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
 
           <button
             onClick={onClose}
+            aria-label="Fermer"
             className="m-close w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />

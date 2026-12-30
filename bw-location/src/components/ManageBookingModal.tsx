@@ -1,5 +1,6 @@
 import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
+import { useDialog } from '../utils/useDialog';
 import React, { useState } from 'react';
 import type { ClientSession } from '../api';
 import { Booking, ReviewInput, BOOKING_STATUS_LABELS } from '../types';
@@ -45,6 +46,7 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
   onSubmitReview
 }) => {
   useBackToClose(true, onClose);
+  const dialog = useDialog(true, 'Mes réservations', onClose);
   const [searchRef, setSearchRef] = useState('');
   const [searchEmail, setSearchEmail] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -89,13 +91,14 @@ export const ManageBookingModal: React.FC<ManageBookingModalProps> = ({
 
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto m-overlay">
+    <div {...dialog} className="outline-none fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto m-overlay">
       <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6 m-panel">
         
         {/* Header */}
         <div className="bg-petrol-950 text-white p-4 sm:p-6 relative">
           <button
             onClick={onClose}
+            aria-label="Fermer"
             className="absolute top-3 right-3 sm:top-5 sm:right-5 m-close w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />

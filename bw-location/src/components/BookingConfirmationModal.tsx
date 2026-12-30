@@ -1,5 +1,6 @@
 import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
+import { useDialog } from '../utils/useDialog';
 import React, { useEffect, useRef, useState } from 'react';
 import { amountDue, dollars } from '../utils/accounting';
 import { bookingDurationLabel } from '../utils/pricing';
@@ -47,6 +48,7 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
   onCopySuccess
 }) => {
   useBackToClose(booking !== null, onClose);
+  const dialog = useDialog(booking !== null, 'Reçu de réservation', onClose);
   const qrRef = useRef<HTMLCanvasElement>(null);
   const [download, setDownload] = useState<'idle' | 'receipt' | 'contract' | 'failed'>('idle');
 
@@ -104,12 +106,13 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
   };
 
   return (
-    <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto m-overlay">
+    <div {...dialog} className="outline-none fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto m-overlay">
       <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6 m-panel">
         
         {/* Modal Close Button */}
         <button
           onClick={onClose}
+          aria-label="Fermer"
           className="absolute top-4 right-4 z-10 m-close w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 flex items-center justify-center transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />

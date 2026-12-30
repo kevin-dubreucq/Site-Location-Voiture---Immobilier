@@ -2,6 +2,7 @@ import { PrivacyNotice } from './ui/PrivacyNotice';
 import { Logo } from './ui/Logo';
 import React, { useEffect, useRef, useState } from 'react';
 import { useBackToClose } from '../utils/useBackToClose';
+import { useDialog } from '../utils/useDialog';
 import { 
   Car, 
   BookingOptions, 
@@ -217,12 +218,19 @@ const BookingModalContent: React.FC<BookingModalProps> = ({
 
   // Chaque étape s'ouvre en haut ; sur une erreur, on montre le premier champ à corriger
   const bodyRef = useRef<HTMLDivElement>(null);
+  const shownStep = useRef(step);
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: 0 });
+    if (shownStep.current !== step) bodyRef.current?.focus({ preventScroll: true });
+    shownStep.current = step;
   }, [step]);
   useEffect(() => {
-    if (Object.keys(errors).length > 0) bodyRef.current?.querySelector('.border-rose-500')?.scrollIntoView({ block: 'center' });
+    if (Object.keys(errors).length === 0) return;
+    const field = bodyRef.current?.querySelector<HTMLElement>('.border-rose-500');
+    field?.scrollIntoView({ block: 'center' });
+    field?.focus({ preventScroll: true });
   }, [errors]);
+  const dialog = useDialog(true, `Réservation : ${several ? `${cars.length} véhicules` : cars[0].name}`, onClose);
   useBackToClose(true, () => (step > 1 ? setStep((step - 1) as typeof step) : onClose()));
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -256,13 +264,14 @@ const BookingModalContent: React.FC<BookingModalProps> = ({
 
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto m-overlay">
+    <div {...dialog} className="outline-none fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto m-overlay">
       <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6 m-panel">
         
         {/* Header */}
         <div className="bg-petrol-950 text-white p-4 sm:p-6 relative">
           <button
             onClick={onClose}
+            aria-label="Fermer"
             className="absolute top-3 right-3 sm:top-5 sm:right-5 m-close w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -302,7 +311,7 @@ const BookingModalContent: React.FC<BookingModalProps> = ({
         </div>
 
         {/* Body content based on step */}
-        <div ref={bodyRef} className="p-4 sm:p-7 max-h-[62vh] overflow-y-auto m-body m-read">
+        <div ref={bodyRef} tabIndex={-1} role="group" aria-label={`Étape ${step} sur 4`} className="outline-none p-4 sm:p-7 max-h-[62vh] overflow-y-auto m-body m-read">
           
           <div className="mb-5">
             <DiscordAccount session={discord} invite="Pour réserver, connectez-vous avec votre compte Discord." onLogin={() => onDiscordLogin(cars.map((car) => car.id))} />

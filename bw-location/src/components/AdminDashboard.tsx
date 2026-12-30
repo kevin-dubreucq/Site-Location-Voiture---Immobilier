@@ -1,6 +1,7 @@
 import { Logo } from './ui/Logo';
 import { AdminAccounts } from './AdminAccounts';
 import { useBackToClose } from '../utils/useBackToClose';
+import { useDialog } from '../utils/useDialog';
 import { locationLabel } from '../data/agencies';
 import { bookingDurationLabel } from '../utils/pricing';
 import React, { useEffect, useState } from 'react';
@@ -186,6 +187,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : 'jamais';
 
   useBackToClose(true, onClose);
+  const dialog = useDialog(true, 'Espace admin'); // Échap ne quitte pas l'admin : un appui par erreur ferait perdre la saisie
 
   // Category & Collection management state
   const [newCategoryName, setNewCategoryName] = useState('');
@@ -310,7 +312,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-sand-100 flex flex-col overflow-y-auto">
+    <div {...dialog} className="outline-none fixed inset-0 z-50 bg-sand-100 flex flex-col overflow-y-auto">
       
       {/* Admin Top Navigation Bar */}
       <header className="bg-petrol-950 text-white border-b border-petrol-800 sticky top-0 z-20 shadow-md">

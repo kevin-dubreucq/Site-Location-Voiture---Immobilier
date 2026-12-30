@@ -1,6 +1,7 @@
 import { Logo } from './ui/Logo';
 import React from 'react';
 import { useBackToClose } from '../utils/useBackToClose';
+import { useDialog } from '../utils/useDialog';
 import { Car } from '../types';
 import { 
   X, 
@@ -28,11 +29,12 @@ export const CompareModal: React.FC<CompareModalProps> = ({
   onRemoveFromCompare
 }) => {
   useBackToClose(cars.length > 0, onClose);
+  const dialog = useDialog(cars.length > 0, 'Comparateur de véhicules', onClose);
 
   if (cars.length === 0) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto m-overlay">
+    <div {...dialog} className="outline-none fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto m-overlay">
       <div className="relative w-full max-w-5xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6 m-panel">
         
         {/* Header */}
@@ -51,6 +53,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
 
           <button
             onClick={onClose}
+            aria-label="Fermer"
             className="m-close w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />

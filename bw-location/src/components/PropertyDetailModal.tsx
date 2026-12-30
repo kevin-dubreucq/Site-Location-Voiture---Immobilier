@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { MapPin, X } from 'lucide-react';
 import { Property } from '../types';
 import { DEAL_LABELS, propertyFacts, propertyPrice } from '../data/properties';
 import { dollars } from '../utils/accounting';
 import { useBackToClose } from '../utils/useBackToClose';
+import { useDialog } from '../utils/useDialog';
 import { Logo } from './ui/Logo';
 import { PropertyImage } from './ui/PropertyImage';
 import { PropertyContacts } from './PropertyContacts';
@@ -16,20 +17,13 @@ interface PropertyDetailModalProps {
 /** Fiche d'un bien : photos, description et numéros à appeler pour visiter. */
 export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({ property: p, onClose }) => {
   useBackToClose(true, onClose);
+  const dialog = useDialog(true, `Fiche du bien ${p.title}`, onClose);
   const [active, setActive] = useState(0);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6 sm:py-10 bg-black/70 backdrop-blur-xs animate-fadeIn m-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="property-title"
+      {...dialog}
+      className="outline-none fixed inset-0 z-50 flex items-center justify-center px-4 py-6 sm:py-10 bg-black/70 backdrop-blur-xs animate-fadeIn m-overlay"
     >
       <div className="relative w-full max-w-2xl max-h-full flex flex-col bg-white text-stone-700 rounded-2xl shadow-2xl border border-sand-300 overflow-hidden m-panel">
         <div className="shrink-0 flex items-center justify-between gap-4 px-5 py-3 bg-ink-950 border-b border-white/10">
@@ -70,7 +64,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({ proper
                 {DEAL_LABELS[p.deal]} · {p.type}
                 {p.status === 'réservé' && ' · Réservé'}
               </p>
-              <h2 id="property-title" className="mt-1 text-2xl sm:text-3xl font-bold font-serif text-petrol-950 break-words">{p.title}</h2>
+              <h2 className="mt-1 text-2xl sm:text-3xl font-bold font-serif text-petrol-950 break-words">{p.title}</h2>
               <p className="mt-1.5 flex items-center gap-1.5 text-sm text-stone-600"><MapPin className="w-4 h-4 shrink-0" /> {p.district}</p>
             </div>
 

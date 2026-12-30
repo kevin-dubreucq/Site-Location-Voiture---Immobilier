@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useBackToClose } from '../utils/useBackToClose';
+import { useDialog } from '../utils/useDialog';
 import { Car, Review } from '../types';
 import { StarRow } from './ui/Stars';
 import { GtaTuningBadge } from './GtaTuningBadge';
@@ -40,10 +41,11 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
 }) => {
 
   useBackToClose(true, onClose);
+  const dialog = useDialog(true, `Fiche du véhicule ${car.name}`, onClose);
   const [activeImage, setActiveImage] = useState(car.image);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6 sm:py-10 bg-black/70 backdrop-blur-xs animate-fadeIn m-overlay">
+    <div {...dialog} className="outline-none fixed inset-0 z-50 flex items-center justify-center px-4 py-6 sm:py-10 bg-black/70 backdrop-blur-xs animate-fadeIn m-overlay">
       <div className="relative w-full max-w-2xl max-h-full flex flex-col bg-white rounded-2xl shadow-2xl border border-sand-300 overflow-hidden m-panel">
         
         {/* Barre d'en-tête */}

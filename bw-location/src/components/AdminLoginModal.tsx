@@ -1,5 +1,6 @@
 import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
+import { useDialog } from '../utils/useDialog';
 import React, { useState, useEffect } from 'react';
 import { 
   X, 
@@ -25,6 +26,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   onLoginSuccess
 }) => {
   useBackToClose(isOpen, onClose);
+  const dialog = useDialog(isOpen, 'Connexion admin', onClose);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -81,13 +83,14 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 max-sm:items-start bg-black/80 backdrop-blur-xs overflow-y-auto">
+    <div {...dialog} className="outline-none fixed inset-0 z-50 flex items-center justify-center p-4 max-sm:items-start bg-black/80 backdrop-blur-xs overflow-y-auto">
       <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6">
         
         {/* Header */}
         <div className="bg-petrol-950 text-white p-6 relative">
           <button
             onClick={onClose}
+            aria-label="Fermer"
             className="absolute top-5 right-5 m-close w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />

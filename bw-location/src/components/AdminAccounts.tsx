@@ -5,6 +5,7 @@ import { AdminTwoFactor } from './AdminTwoFactor';
 import { ErrorText, Field, INPUT, messageOf, PRIMARY, SECONDARY } from './ui/AdminForm';
 import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
+import { useDialog } from '../utils/useDialog';
 import { generatePassword } from '../utils/password';
 import * as api from '../api';
 
@@ -212,6 +213,7 @@ const AccountRow: React.FC<{ account: api.AdminAccount; onChanged: (data: api.Ad
 
 const AccountsModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   useBackToClose(true, onClose);
+  const dialog = useDialog(true, 'Comptes admin', onClose);
   const [data, setData] = useState<api.AdminAccounts | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
@@ -219,18 +221,13 @@ const AccountsModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   useEffect(() => {
     api.adminAccounts().then(setData).catch((e) => setError(messageOf(e)));
   }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="accounts-title">
+    <div {...dialog} className="outline-none fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4">
       <div className="bg-white text-stone-700 rounded-2xl w-full max-w-lg max-h-full overflow-y-auto p-5 sm:p-6 space-y-6">
         <div className="max-sm:sticky max-sm:-top-5 max-sm:z-10 -mx-5 -mt-5 sm:-mx-6 sm:-mt-6 px-5 sm:px-6 py-3 bg-ink-950 flex items-center justify-between gap-3">
           <Logo className="h-10! shrink-0" />
-          <h2 id="accounts-title" className="flex-1 min-w-0 text-base font-bold font-serif text-white">Comptes admin</h2>
+          <h2 className="flex-1 min-w-0 text-base font-bold font-serif text-white">Comptes admin</h2>
           <button type="button" onClick={onClose} aria-label="Fermer" className="w-11 h-11 -mr-2 shrink-0 inline-flex items-center justify-center rounded-lg text-white hover:bg-white/10 cursor-pointer">
             <X className="w-5 h-5" />
           </button>

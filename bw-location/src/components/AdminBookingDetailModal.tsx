@@ -1,6 +1,7 @@
 import { DiscordContact } from './DiscordAccount';
 import { Logo } from './ui/Logo';
 import { useBackToClose } from '../utils/useBackToClose';
+import { useDialog } from '../utils/useDialog';
 import React from 'react';
 import { selectedOptionLabels } from '../data/rentalOptions';
 import { bookingDurationLabel } from '../utils/pricing';
@@ -56,6 +57,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
   onPrintVoucher
 }) => {
   useBackToClose(booking !== null, onClose);
+  const dialog = useDialog(booking !== null, `Dossier ${booking?.id ?? ''}`, onClose);
 
   if (!booking) return null;
   const late = lateLabel(booking);
@@ -122,7 +124,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto m-overlay">
+    <div {...dialog} className="outline-none fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto m-overlay">
       <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-sand-300 overflow-hidden my-6 m-panel">
         
         {/* Header */}
@@ -150,6 +152,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
 
           <button
             onClick={onClose}
+            aria-label="Fermer"
             className="m-close w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
