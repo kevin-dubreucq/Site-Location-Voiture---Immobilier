@@ -215,7 +215,7 @@ export const BookingConfirmationModal: React.FC<BookingConfirmationModalProps> =
                 {booking.car.name}
               </h4>
               <p className="text-stone-500 text-[11px]">
-                {booking.car.brand} • {booking.car.fuelType} • {booking.car.seats} places
+                {booking.car.brand} • {booking.car.fuelType}{booking.car.seats !== null && ` • ${booking.car.seats} places`}
               </p>
               <div className="pt-1 flex flex-wrap gap-2 text-[11px] text-stone-700">
                 <span className="bg-white px-2 py-0.5 rounded border border-sand-200">

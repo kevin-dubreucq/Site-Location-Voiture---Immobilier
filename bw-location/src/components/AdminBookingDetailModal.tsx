@@ -339,7 +339,7 @@ export const AdminBookingDetailModal: React.FC<AdminBookingDetailModalProps> = (
                   {booking.car.name}
                 </h4>
                 <p className="text-stone-500 text-[11px]">
-                  {booking.car.brand} • {booking.car.fuelType} • {booking.car.seats} places
+                  {booking.car.brand} • {booking.car.fuelType}{booking.car.seats !== null && ` • ${booking.car.seats} places`}
                 </p>
                 <div className="text-[11px] text-stone-700 pt-1">
                   Tarif journalier : <strong className="text-petrol-950">{booking.car.pricePerDay} $ / jour</strong> (Caution : {booking.car.depositAmount} $)

@@ -54,9 +54,9 @@ export interface Car {
   originalPrice?: number;
   transmission?: string;
   tuning: TuningSpecs; // Performance GTA Tuning (1 à 5)
-  seats: number;
-  doors: number;
-  luggage: number;
+  seats: number | null; // null : pas renseigné dans la feuille, donc pas affiché
+  doors: number | null;
+  luggage: number | null;
   fuelType: FuelType;
   autonomyOrConsumption?: string;
   power?: string;

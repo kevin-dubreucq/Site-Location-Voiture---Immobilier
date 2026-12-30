@@ -284,9 +284,9 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ cars, categories, 
                       <p className="text-[13px] text-white/50 mt-1 line-clamp-1">{car.highlightText}</p>
 
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-white/60 mt-4">
-                        <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-white/35" />{car.seats} places</span>
-                        <span className="flex items-center gap-1.5"><DoorOpen className="w-3.5 h-3.5 text-white/35" />{car.doors} portes</span>
-                        <span className="flex items-center gap-1.5"><Briefcase className="w-3.5 h-3.5 text-white/35" />{car.luggage} bagages</span>
+                        {car.seats !== null && <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-white/35" />{car.seats} places</span>}
+                        {car.doors !== null && <span className="flex items-center gap-1.5"><DoorOpen className="w-3.5 h-3.5 text-white/35" />{car.doors} portes</span>}
+                        {car.luggage !== null && <span className="flex items-center gap-1.5"><Briefcase className="w-3.5 h-3.5 text-white/35" />{car.luggage} bagages</span>}
                         <span className="flex items-center gap-1.5">
                           {car.fuelType === 'Électrique' ? <Zap className="w-3.5 h-3.5 text-ember-400" /> : <Fuel className="w-3.5 h-3.5 text-white/35" />}
                           {car.fuelType}

@@ -133,9 +133,9 @@ export const AddCarModal: React.FC<AddCarModalProps> = ({
       setBrakesLevel(carToEdit.tuning?.brakesLevel ?? 3);
       setSuspensionLevel(carToEdit.tuning?.suspensionLevel ?? 3);
       setTurbo(Boolean(carToEdit.tuning?.turbo));
-      setSeats(carToEdit.seats);
-      setDoors(carToEdit.doors);
-      setLuggage(carToEdit.luggage);
+      setSeats(carToEdit.seats ?? 2);
+      setDoors(carToEdit.doors ?? 2);
+      setLuggage(carToEdit.luggage ?? 1);
       setIncludedKm(carToEdit.includedKm);
       setTag(carToEdit.tag || '');
       setHighlightText(carToEdit.highlightText);

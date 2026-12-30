@@ -247,6 +247,9 @@ function num(value, min, max, { integer = false } = {}) {
   return integer ? Math.round(n) : n;
 }
 
+// Nombre facultatif : null s'il n'est pas renseigné (Number('') vaudrait 0)
+const optionalCount = (value, min, max) => (value == null || String(value).trim() === '' ? null : num(value, min, max, { integer: true }));
+
 // Seuls les liens https:// sont acceptés pour les images (bloque javascript:, data:, http:)
 export function safeHttpsUrl(value, max = 1000) {
   const s = cleanStr(value, max + 1);
@@ -346,9 +349,9 @@ export function validateCar(input, id) {
       suspensionLevel: level(t.suspensionLevel),
       turbo: Boolean(t.turbo),
     },
-    seats: num(input.seats, 1, 20, { integer: true }) ?? 2,
-    doors: num(input.doors, 0, 10, { integer: true }) ?? 2,
-    luggage: num(input.luggage, 0, 20, { integer: true }) ?? 0,
+    seats: optionalCount(input.seats, 1, 20),
+    doors: optionalCount(input.doors, 0, 10),
+    luggage: optionalCount(input.luggage, 0, 20),
     fuelType,
     image,
     gallery: gallery.length ? gallery : [image],

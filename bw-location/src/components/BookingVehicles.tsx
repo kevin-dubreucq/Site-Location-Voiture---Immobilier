@@ -47,7 +47,7 @@ export const BookingVehicles: React.FC<BookingVehiclesProps> = ({ selected, flee
             <CarImage src={car.image} alt={car.name} className="w-20 h-14 rounded-xl shrink-0" />
             <div className="text-xs min-w-0 flex-1">
               <span className="font-bold text-petrol-950 text-sm">{car.name}</span>
-              <div className="text-stone-500">{car.fuelType} • {car.seats} places</div>
+              <div className="text-stone-500">{car.fuelType}{car.seats !== null && ` • ${car.seats} places`}</div>
               <div className="text-[10px] text-terracotta-800 font-mono font-bold mt-0.5">
                 Config GTA : Moteur Nv.{car.tuning?.engineLevel || 3} • Trans. Nv.{car.tuning?.transmissionLevel || 3} • Freins Nv.{car.tuning?.brakesLevel || 3} • Susp. Nv.{car.tuning?.suspensionLevel || 3}
               </div>

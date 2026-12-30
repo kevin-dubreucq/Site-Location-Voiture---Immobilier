@@ -155,8 +155,8 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                 <td className="p-1.5 sm:p-3 font-semibold text-stone-500">Capacité & Coffre</td>
                 {cars.map(car => (
                   <td key={car.id} className="p-1.5 sm:p-3 text-center">
-                    <div>{car.seats} passagers</div>
-                    <div className="text-[11px] text-stone-500">{car.luggage} grandes valises</div>
+                    <div>{car.seats !== null ? `${car.seats} passagers` : 'Non précisé'}</div>
+                    {car.luggage !== null && <div className="text-[11px] text-stone-500">{car.luggage} grandes valises</div>}
                   </td>
                 ))}
               </tr>

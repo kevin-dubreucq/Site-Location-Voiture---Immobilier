@@ -233,9 +233,9 @@ export const FleetCatalog: React.FC<FleetCatalogProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-white/55 mb-4">
-            <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-white/35" />{car.seats}</span>
-            <span className="flex items-center gap-1.5"><DoorOpen className="w-3.5 h-3.5 text-white/35" />{car.doors}</span>
-            <span className="flex items-center gap-1.5"><Briefcase className="w-3.5 h-3.5 text-white/35" />{car.luggage}</span>
+            {car.seats !== null && <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-white/35" />{car.seats}</span>}
+            {car.doors !== null && <span className="flex items-center gap-1.5"><DoorOpen className="w-3.5 h-3.5 text-white/35" />{car.doors}</span>}
+            {car.luggage !== null && <span className="flex items-center gap-1.5"><Briefcase className="w-3.5 h-3.5 text-white/35" />{car.luggage}</span>}
             <span className="flex items-center gap-1.5">
               {car.fuelType === 'Électrique' ? <Zap className="w-3.5 h-3.5 text-amber-300" /> : <Fuel className="w-3.5 h-3.5 text-white/35" />}
               {car.fuelType}

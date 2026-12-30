@@ -249,9 +249,10 @@ export function carsFromCsv(text, { defaultPhoto = DEFAULT_PHOTO } = {}) {
           suspensionLevel: tuningLevel(get(row, 'suspension')),
           turbo,
         },
-        seats: get(row, 'seats') || 2,
-        doors: get(row, 'doors') || 2,
-        luggage: get(row, 'luggage') || 1,
+        // Case vide = inconnu : le site n'affiche rien plutôt qu'un chiffre inventé
+        seats: get(row, 'seats'),
+        doors: get(row, 'doors'),
+        luggage: get(row, 'luggage'),
         fuelType: fuel,
         image: photo,
         gallery: [photo],

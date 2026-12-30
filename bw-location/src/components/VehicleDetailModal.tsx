@@ -128,35 +128,41 @@ const VehicleDetailModalContent: React.FC<Omit<VehicleDetailModalProps, 'car'> &
           
           {/* Key Specs Row */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-sand-100/60 p-4 rounded-2xl border border-sand-200">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-white border border-sand-300 flex items-center justify-center text-stone-700">
-                <Users className="w-4 h-4 text-terracotta-600" />
+            {car.seats !== null && (
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-white border border-sand-300 flex items-center justify-center text-stone-700">
+                  <Users className="w-4 h-4 text-terracotta-600" />
+                </div>
+                <div>
+                  <span className="text-[11px] text-stone-500 block">Capacité</span>
+                  <span className="text-xs sm:text-sm font-bold text-petrol-950">{car.seats} passagers</span>
+                </div>
               </div>
-              <div>
-                <span className="text-[11px] text-stone-500 block">Capacité</span>
-                <span className="text-xs sm:text-sm font-bold text-petrol-950">{car.seats} passagers</span>
-              </div>
-            </div>
+            )}
 
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-white border border-sand-300 flex items-center justify-center text-stone-700">
-                <Briefcase className="w-4 h-4 text-terracotta-600" />
+            {car.luggage !== null && (
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-white border border-sand-300 flex items-center justify-center text-stone-700">
+                  <Briefcase className="w-4 h-4 text-terracotta-600" />
+                </div>
+                <div>
+                  <span className="text-[11px] text-stone-500 block">Bagages</span>
+                  <span className="text-xs sm:text-sm font-bold text-petrol-950">{car.luggage} grandes valises</span>
+                </div>
               </div>
-              <div>
-                <span className="text-[11px] text-stone-500 block">Bagages</span>
-                <span className="text-xs sm:text-sm font-bold text-petrol-950">{car.luggage} grandes valises</span>
-              </div>
-            </div>
+            )}
 
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-white border border-sand-300 flex items-center justify-center text-stone-700">
-                <ShieldCheck className="w-4 h-4 text-terracotta-600" />
+            {car.doors !== null && (
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-white border border-sand-300 flex items-center justify-center text-stone-700">
+                  <ShieldCheck className="w-4 h-4 text-terracotta-600" />
+                </div>
+                <div>
+                  <span className="text-[11px] text-stone-500 block">Portes</span>
+                  <span className="text-xs sm:text-sm font-bold text-petrol-950">{car.doors} portes</span>
+                </div>
               </div>
-              <div>
-                <span className="text-[11px] text-stone-500 block">Portes</span>
-                <span className="text-xs sm:text-sm font-bold text-petrol-950">{car.doors} portes</span>
-              </div>
-            </div>
+            )}
 
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-white border border-sand-300 flex items-center justify-center text-stone-700">
